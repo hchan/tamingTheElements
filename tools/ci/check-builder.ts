@@ -2,7 +2,8 @@
  * `pnpm check:builder [--base <ref>]`: the builder-only targeted check (always-5 S7). Changed files (vs base, default main, plus
  * untracked) -> `vitest related --run` + `tsc -b` + eslint on the changed files, run one after another under cpu-slot.ts so only
  * TTE_CPU_SLOTS run at once. A risky path (risk-paths.ts) prints "risky: run full gate:fast" and runs gate:fast instead. The
- * vitest worker cap (VITEST_MAX_WORKERS, load-aware via loadEnv) applies. The merger still runs gate:fast (docs/TESTING.md).
+ * vitest worker cap (VITEST_MAX_WORKERS, load-aware via loadEnv) applies. What the merger runs after the merge depends on its switches
+ * (tools/ci/merge-queue-pure.ts `postMergeSteps`; docs/PROCESS-FLOW.md): not always gate:fast.
  */
 import { spawnSync, execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -284,7 +285,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     if (r.status !== 0) { console.log(`check:builder FAIL: pnpm ${args.slice(0, 3).join(' ')}`); return r.status ?? 1; }
   }
   if (ctx) record(ctx, 'builder');
-  console.log('check:builder pass (the merger still runs gate:fast)');
+  console.log('check:builder pass (merge:queue runs its own post-merge check)');
   return 0;
 }
 
