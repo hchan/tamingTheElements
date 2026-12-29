@@ -318,3 +318,16 @@ describe('online chat view with text written by a browser extension', () => {
     expect(sent).toEqual([]);
   });
 });
+
+describe('online chat scroll boxes', () => {
+  it('names the panel and the log, which Firefox makes Tab stops when they scroll', () => {
+    make();
+    const box = q('chatPanel') as HTMLElement | null;
+    expect(box?.getAttribute('role')).toBe('group');
+    expect(box?.getAttribute('aria-label')).toBe('Chat');
+    // No tabindex=-1: that would take away keyboard scrolling of the box.
+    expect(box?.hasAttribute('tabindex')).toBe(false);
+    expect(q('chatLog').getAttribute('aria-label')).toBe('Chat history');
+    expect(q('chatLog').hasAttribute('tabindex')).toBe(false);
+  });
+});
