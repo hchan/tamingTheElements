@@ -3,6 +3,7 @@ import '@ui/styles/online-leave.css';
 import { getPadOverrides, padButtonFor, padButtonLabel } from '../platform/input/pad-bindings';
 import { createPadPress } from '../platform/input/pad-hand';
 import { firstPad, type PadSnapshot } from '../platform/input/pad-select';
+import { screenCovered } from '../platform/input/screen-cover';
 
 /**
  * A gamepad's way out of a live online match: the pause button opens a small Leave prompt. An online match never pauses, so
@@ -114,7 +115,7 @@ export function createPadLeave(screen: HTMLElement, onLeave: () => void): PadLea
     }
     raf = requestAnimationFrame(poll);
     const pads = listPads();
-    if (!pausePressed(pads, firstPad(pads))) return;
+    if (!pausePressed(pads, firstPad(pads)) || screenCovered()) return;
     if (!prompt) open();
     // A pause button rebound to A or B is a menu key while the prompt is up.
     else if (padButtonFor(getPadOverrides(), 'pause') > 1) close();

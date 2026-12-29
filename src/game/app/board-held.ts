@@ -25,3 +25,19 @@ export class BoardKeys {
     return out;
   }
 }
+
+/**
+ * The two losses of a key-up that Phaser's game BLUR does not report: a browser menu that opens (the canvas cancels its
+ * own) and a tab hidden with no blur. Calls `drop` for either, as the Arena keyboard agent does; returns the detach.
+ */
+export function watchLostKeyUps(source: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>, drop: () => void): () => void {
+  const menu = (e: Event): void => {
+    if (!e.defaultPrevented) drop();
+  };
+  source.addEventListener('contextmenu', menu);
+  source.addEventListener('visibilitychange', drop);
+  return () => {
+    source.removeEventListener('contextmenu', menu);
+    source.removeEventListener('visibilitychange', drop);
+  };
+}

@@ -29,7 +29,8 @@ function p1Keys(b: Bindings): readonly (readonly [string, string])[] {
   return [
     ['Move', (['up', 'left', 'down', 'right'] as const).map(last).join(' ')], ['Attack', last('slot1')], ['2nd attack', last('slot2')],
     ['Dash', first('dash')], ['Guard', first('guard')], ['Super', first('super')], ['Weather', first('weather')],
-    ['Charge', first('charge')], ['Trap', first('trap')], ['Element', first('elemental')], ['Tag', first('slot3')], ['Tag 2', first('slot4')],
+    ['Charge', first('charge')], ['Trap', first('trap')], ['Element', first('elemental')], ['Cleanse', first('cleanse')], ['Run', first('run')], ['Bench Heal', first('benchHeal')],
+    ['Tag', first('slot3')], ['Tag 2', first('slot4')],
   ];
 }
 /** The names of fixed physical keys, as the player's keyboard layout prints them. */
@@ -38,7 +39,8 @@ function p2Keys(): readonly (readonly [string, string])[] {
   return [
     ['Move', named('KeyI', 'KeyJ', 'KeyK', 'KeyL')], ['Attack', named('KeyU')], ['2nd attack', named('KeyO')], ['Dash', named('KeyY')],
     ['Guard', named('KeyN')], ['Super', named('KeyB')], ['Weather', named('KeyT')], ['Charge', named('KeyG')], ['Trap', named('KeyM')],
-    ['Element', named('Semicolon')], ['Tag', named('Period')], ['Tag 2', named('Comma')],
+    ['Element', named('Semicolon')], ['Cleanse', named('Quote')], ['Run', named('Slash')], ['Bench Heal', named('BracketRight')],
+    ['Tag', named('Period')], ['Tag 2', named('Comma')],
   ];
 }
 /** The picker's own keys (not the battle keys): move the cursor, pick, undo the last pick, swap it with the hero before. */

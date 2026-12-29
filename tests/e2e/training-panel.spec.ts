@@ -65,6 +65,27 @@ test('Training panel toggles flip state and Reset restarts the match', async ({ 
     if (!box) throw new Error(`no ${line} box`);
     expect(box.x + box.width, `${line} stays left of the panel`).toBeLessThanOrEqual(panel.x + 1);
   }
+  // screens-fit-720-1229: every panel button, Back, the keys and the history are on the first screen, with no page scroll.
+  await page.keyboard.down('ArrowRight');
+  await expect(page.locator('#inputList1 li').first()).toBeAttached();
+  await page.keyboard.up('ArrowRight');
+  // training-and-online-fit-leftovers-1229: with all 6 history lines filled the page still scrolled and Motion sat on the edge.
+  for (const key of ['ArrowDown', 'ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft']) {
+    await page.keyboard.down(key);
+    // The newest history line names the direction once a sim tick has read it, so each press becomes its own line.
+    await expect(page.locator('#inputList1 li').first()).toHaveAttribute('aria-label', new RegExp(`^${key.slice(5).toLowerCase()},`));
+    await page.keyboard.up(key);
+  }
+  await expect(page.locator('#inputList1 li')).toHaveCount(6);
+  for (const [width, height] of [[1366, 768], [1280, 720]] as const) {
+    await page.setViewportSize({ width, height });
+    expect(await page.evaluate(`document.querySelector('#menu').scrollHeight - document.querySelector('#menu').clientHeight`), `no scroll at ${String(width)}x${String(height)}`).toBeLessThanOrEqual(0);
+    await expect(page.locator('.trainingMotion'), 'Motion line').toBeInViewport({ ratio: 1 });
+    for (const sel of ['[data-row=drillCycle]', '.trainingPage > .menuLink', '#trainingInput', '.trainingHistory']) {
+      await expect(page.locator(sel), `${sel} at ${String(width)}x${String(height)}`).toBeInViewport({ ratio: 1 });
+    }
+  }
+  if (process.env['SHOT_DIR']) await page.screenshot({ path: `${process.env['SHOT_DIR']}/training-fixed-1280.png` });
   for (const row of ['clipRecord', 'drillCycle']) await page.locator(`[data-row=${row}]`).click({ trial: true, timeout: 10_000 });
   const toggles = [
     { row: 'infiniteMeter', label: 'Infinite meter', start: false },

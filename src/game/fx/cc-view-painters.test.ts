@@ -176,12 +176,13 @@ describe('drawPuff', () => {
   it('rises and grows with age, reduced motion holds still, and a faded puff draws nothing', () => {
     const { s, arena } = makePaint();
     s.puffY[0] = 300;
+    s.puffDir[0] = 1;
     drawPuff(s, 0, 7, CC_DEPTH);
-    expect(arena.imgs[0]?.y).toBeCloseTo(300 - 0.5 * 12, 9);
+    expect(arena.imgs[0]?.y).toBeCloseTo(300 + 0.02 * 87 - 0.5 * 12, 9);
     expect(arena.imgs[0]?.sx).toBeCloseTo((87 * 0.82) / 32, 9);
     s.reducedNow = true;
     drawPuff(s, 0, 2, CC_DEPTH);
-    expect(arena.imgs[10]?.y).toBe(300);
+    expect(arena.imgs[10]?.y).toBeCloseTo(300 + 0.02 * 84, 9);
     const n = s.usedParts;
     drawPuff(s, 0, 14, CC_DEPTH);
     expect(s.usedParts).toBe(n);

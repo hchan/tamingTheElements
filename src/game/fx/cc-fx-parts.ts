@@ -12,7 +12,10 @@ interface CcTierCaps {
   readonly parts: number;
   readonly segs: number;
 }
-/** Per hero; four heroes at the full tier stay under MAX_CC_PARTS_TOTAL and MAX_CC_SEGS_TOTAL. */
+/**
+ * Per hero; four heroes at the full tier stay under MAX_CC_PARTS_TOTAL and MAX_CC_SEGS_TOTAL. Wall puffs (10 parts each)
+ * share the parts total; they are Arcade only, where one hero a side is on stage.
+ */
 export const CC_TIER_CAPS: Readonly<Record<IdleTier, CcTierCaps>> = {
   full: { parts: 24, segs: 40 },
   phone: { parts: 12, segs: 20 },

@@ -5,6 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Taming the Elements</title>
     <link rel="icon" type="image/png" href="/favicon.png" />
+    <noscript>
+      <style>
+        #loadingMessage { display: none; }
+      </style>
+    </noscript>
     <script>
       // If the game's entry file does not load, or fails before it takes over, "Loading..." would stay for ever.
       // The same for its style file, without which the game looks broken: it is asked for once more, then said.
@@ -18,13 +23,19 @@
           text.textContent = navigator.onLine === false
             ? what + ' Your connection is down. Reload the page when it is back.'
             : what + ' Reload the page to fix it.';
+          // A file this browser cannot read: a reload only helps if the download was cut short.
+          if (navigator.onLine !== false && /SyntaxError/.test(e.message)) {
+            text.textContent = what + ' Reload the page. If that does not help, update your browser.';
+          }
           var reload = document.createElement('button');
           reload.type = 'button';
           reload.className = 'menuButton';
           reload.textContent = 'Reload page';
           reload.onclick = function () { location.reload(); };
           into.setAttribute('role', 'alert');
-          into.replaceChildren(text, reload);
+          // Not replaceChildren: browsers too old for the game do not all have it.
+          into.textContent = '';
+          into.append(text, reload);
         }
         if (sheet) {
           var old = e.target;
@@ -54,10 +65,16 @@
     <div id="app">
       <div id="loadingView">
         <div id="loadingMessage">Loading...</div>
+        <!-- Beside the box, not in it: the script above takes a box with an element inside as already answered. -->
+        <noscript><p>The game needs JavaScript. Turn it on, then reload the page.</p></noscript>
       </div>
       <div id="menu"></div>
       <div id="game"></div>
     </div>
+    <!-- A browser without module scripts skips the game's file and raises no error. -->
+    <script nomodule>
+      document.getElementById('loadingMessage').textContent = 'This browser is too old to run the game. Update it, or use a newer one.';
+    </script>
     <script type="module" src="/src/game/app/main.ts"></script>
   </body>
 </html>

@@ -161,6 +161,31 @@ describe('wall-bounce puff', () => {
     expect(new Set(f.puffs().map((i) => i.x)).size).toBeGreaterThan(3);
   });
 
+  // The floor is where the action bar starts and the ceiling is under the health rows: the dust stays between them.
+  it.each([
+    ['top', false, PF.y + 30, -HEAVY],
+    ['bottom', false, MAX_Y - 30, HEAVY],
+    ['top', true, PF.y + 30, -HEAVY],
+    ['bottom', true, MAX_Y - 30, HEAVY],
+  ])('the %s wall dust stays on the play side for its whole life, touching the wall (Reduce motion %s)', (wall, reduced, y, vy) => {
+    const f = fight([PF.x + 300, MID_Y], [PF.x + 900, y], reduced);
+    f.fly(0, vy);
+    const start = f.bounce();
+    expect(start).toBeDefined();
+    const edge = start?.y ?? 0;
+    let frames = 0;
+    for (let cloud = f.puffs().filter((p) => p.frame === 'mote'); cloud.length > 0 && frames < 30; cloud = f.puffs().filter((p) => p.frame === 'mote')) {
+      // A mote's drawn disc is 13 px of its 32 px cell.
+      const gaps = cloud.map((p) => (wall === 'top' ? p.y - p.sx * 13 - edge : edge - p.y - p.sx * 13));
+      expect(Math.min(...gaps)).toBeGreaterThanOrEqual(-0.01);
+      if (frames === 0) expect(Math.min(...gaps)).toBeLessThanOrEqual(1);
+      frames++;
+      step(f.w, [0, 0]);
+      f.draw();
+    }
+    expect(frames).toBeGreaterThan(3);
+  });
+
   it('a diagonal throw into a corner puffs in that corner', () => {
     const f = fight([PF.x + 600, MID_Y], [PF.x + 20, PF.y + 20]);
     f.fly(-HEAVY, -HEAVY);

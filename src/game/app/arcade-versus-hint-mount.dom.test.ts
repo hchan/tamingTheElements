@@ -4,7 +4,8 @@ import { JOIN_IN_ID } from './join-in-screen';
 import { ARCADE_CHANGE_ID, ARCADE_REMATCH_ID } from '@ui/screens/arcade-versus-results';
 import { ARCADE_KEYS_HINT_ID, keysHint } from './arcade-keys-hint';
 import { FIGHT_OVER_EVENT } from '../platform/battle-window-events';
-import { DEFAULT_BINDINGS, SF_PRESET_BINDINGS, setBindings } from '../platform/input/bindings';
+import { codeLabel, DEFAULT_BINDINGS, getBindings, SF_PRESET_BINDINGS, setBindings } from '../platform/input/bindings';
+import { playerOneForLocalTwo } from '../input/local-two';
 import { arcadeVersusScreen, mountArcade, unmountArcade } from './arcade-versus';
 import { flush } from './flow-kit';
 import { ctx, deps, h, installArcadeHooks, lastOpts, result, setSel, submit } from './arcade-versus-test-helpers';
@@ -106,6 +107,27 @@ describe('arcade versus screen: key hint, join-in, errors and mounting', () => {
       const dash = [...ctx.host.querySelectorAll('#arcadeLocalHelp .vsKeysPlayer:first-child .vsKeyList > div')]
         .find((r) => r.querySelector('dt')?.textContent === 'Dash');
       expect(dash?.querySelector('dd')?.textContent).toBe('7');
+    } finally {
+      setBindings(DEFAULT_BINDINGS);
+    }
+  });
+
+  it('the two-player key sheet shows the spare key a Cleanse, Run or Bench Heal got, as the fight does', () => {
+    // All three sit on Player 2's keys and their default keys are taken, so each gets a spare.
+    setBindings({
+      ...DEFAULT_BINDINGS, cleanse: ['KeyY'], run: ['KeyN'], benchHeal: ['KeyB'],
+      slot1: ['Space', 'Equal'], slot2: ['Enter', 'Backquote'], guard: ['KeyQ', 'BracketLeft'],
+    });
+    try {
+      const fight = playerOneForLocalTwo(getBindings());
+      arcadeVersusScreen(deps()).mount(ctx.host);
+      setSel('arcadeMode', 'local');
+      const rows = [...ctx.host.querySelectorAll('#arcadeLocalHelp .vsKeysPlayer:first-child .vsKeyList > div')];
+      for (const [word, action] of [['Cleanse', 'cleanse'], ['Run', 'run'], ['Bench Heal', 'benchHeal']] as const) {
+        const code = fight[action][0] ?? '';
+        expect(code, word).not.toBe('');
+        expect(rows.find((r) => r.querySelector('dt')?.textContent === word)?.querySelector('dd')?.textContent, word).toBe(codeLabel(code));
+      }
     } finally {
       setBindings(DEFAULT_BINDINGS);
     }
