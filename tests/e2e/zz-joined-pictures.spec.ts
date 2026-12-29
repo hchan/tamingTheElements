@@ -65,7 +65,7 @@ test('a watched replay names the players', async ({ page }) => {
   await page.getByRole('button', { name: 'Fight!' }).click();
   await waitForArena(page);
   // Player 1 stands still, so the computer wins both rounds with real blows a replay can repeat.
-  for (let i = 0; i < 200 && (await page.evaluate('!!window.__TTE__.arena')); i++) await page.evaluate('window.__TTE__.arena?.step(100)');
+  for (let i = 0; i < 200 && (await page.evaluate('!!window.__TTE__.arena')); i++) await page.evaluate('window.__TTE__.arena?.stepLive(100)');
   await expect.poll(() => page.evaluate('window.__TTE__.state().route'), { timeout: 60_000 }).not.toBe('#loading');
   await page.evaluate('window.__TTE__.settled()');
   await page.goto('/?ff=arcade#replay');
