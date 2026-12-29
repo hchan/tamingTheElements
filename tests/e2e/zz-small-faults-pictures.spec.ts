@@ -90,6 +90,7 @@ test('career defeat result page, reached by the #newGame address', async ({ page
   await waitForRoute(page, '#victory');
   await expect(page.locator('#menu h1.heading')).toHaveText('Defeat');
   await page.evaluate(`window.__TTE__.settled()`);
+  await page.evaluate(`Promise.all(document.querySelector('#menu h1.heading').getAnimations().map((a) => a.finished)).then(() => true)`);
   await shot(page, 'career-defeat');
   console.log(`career defeat: title=${JSON.stringify(await page.title())} hash=${await page.evaluate<string>('window.location.hash')}`);
   expect(errors).toEqual([]);
