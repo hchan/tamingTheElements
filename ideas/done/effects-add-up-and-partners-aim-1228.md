@@ -13,6 +13,7 @@ One SIM_VERSION 191 batch, Arcade only. Classic goldens change only in the simVe
 `src/core/version.ts`
 `src/ui/screens/signature-traps.ts`
 `tests/repo/help-words-match-rules.test.ts`
+`tests/repo/super-chain-one-lock.test.ts`
 `docs/design/archon-magic.md`
 `src/core/sim/view.ts`
 `src/core/sim/systems/status.ts`

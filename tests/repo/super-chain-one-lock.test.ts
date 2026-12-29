@@ -29,7 +29,7 @@ describe('scripted locks', () => {
   // Dark (flag experimentalRunStunBreak): a victim that taps Run in a stun gets out of a plain loop, not out of Supers.
   it('with the stun break on, tapping Run shortens a plain lock and changes nothing under repeated Supers', () => {
     const simFlags = { experimentalRunStunBreak: true };
-    const plain: LockSetup = { ...base, team0: ['hyalia'], team1: ['pax'], where: 'wall', loop: ['b', 'af'], victim: 'runTap', ticks: 400, meter: 0 };
+    const plain: LockSetup = { ...base, team0: ['hyalia'], team1: ['pax'], where: 'wall', loop: ['a', 'b'], victim: 'runTap', ticks: 400, meter: 0 };
     expect(runLock(plain).lockGame).toBeGreaterThanOrEqual(20);
     expect(runLock({ ...plain, simFlags }).lockGame).toBeLessThanOrEqual(11);
     for (const setup of [solo, soloEmber, chain]) {
