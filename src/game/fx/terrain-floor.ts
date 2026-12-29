@@ -35,8 +35,9 @@ const PAINT_H = 720 - WALL_Y;
 const paintFrame = (stage: number): string => `floor${String(stage)}`;
 const mirrorFrame = (stage: number): string => `floorm${String(stage)}`;
 /**
- * The mirrored copy starts one px up, over the painted floor's last row, and its frame stops one row short of the stage's own
- * floor: linear filtering at either edge would otherwise pull in the next stage's dark wall shadow as a line at the seam.
+ * The painted frame stops one row short of the stage's own floor and the mirrored copy starts there, and its frame stops short too:
+ * linear filtering at either edge would otherwise pull in the next stage's dark wall shadow as a line at the seam. They do not
+ * overlap: a fading floor drawn twice on one row shows as a bright line.
  */
 const SEAM = 1;
 /**
@@ -122,7 +123,7 @@ function mountPaint(scene: Phaser.Scene, depth: number): PaintStack {
   const tex = scene.textures.get(PAINT_TEXTURE);
   const w = arcadePlayfield().w;
   for (let k = 1; k <= 4; k++) {
-    if (!tex.has(paintFrame(k))) tex.add(paintFrame(k), 0, 0, (k - 1) * PAINT_H, w, PAINT_H);
+    if (!tex.has(paintFrame(k))) tex.add(paintFrame(k), 0, 0, (k - 1) * PAINT_H, w, PAINT_H - SEAM);
     if (!tex.has(mirrorFrame(k))) tex.add(mirrorFrame(k), 0, 0, k * PAINT_H - FLOOR_OVERHANG_H - SEAM, w, FLOOR_OVERHANG_H);
   }
   const edge = scene.add.rectangle(0, 720, w, EDGE_EXTRA_H, edgeColor(1)).setOrigin(0, 0).setDepth(depth - 0.006);

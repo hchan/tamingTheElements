@@ -108,7 +108,7 @@ export function mountAmbientOverlays(scene: Phaser.Scene, view: RenderView, seed
     }
     flash = lightning.alpha(seed, state, tick, reduced);
     if (flash > 0) {
-      wash ??= scene.add.rectangle(0, 0, w, LOGICAL_HEIGHT + FLOOR_OVERHANG_H, 0xdfe6ea).setOrigin(0, 0).setDepth(FLASH_DEPTH);
+      wash ??= scene.add.rectangle(0, -FLOOR_OVERHANG_H, w, LOGICAL_HEIGHT + 2 * FLOOR_OVERHANG_H, 0xdfe6ea).setOrigin(0, 0).setDepth(FLASH_DEPTH);
       wash.setAlpha(flash).setVisible(true);
     } else wash?.setVisible(false);
   };

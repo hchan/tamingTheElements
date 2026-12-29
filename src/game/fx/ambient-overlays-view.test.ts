@@ -42,7 +42,9 @@ interface FakeEmitter {
   paused: boolean;
   destroyed: boolean;
 }
-interface FakeWash { height: number;
+interface FakeWash {
+  y: number;
+  height: number;
   visible: boolean;
   alpha: number;
   destroyed: boolean;
@@ -78,8 +80,9 @@ function fakeScene(): { scene: Phaser.Scene; events: Emitter; emitters: FakeEmit
         emitters.push(e);
         return e;
       },
-      rectangle: (_x: number, _y: number, _w: number, h: number) => {
+      rectangle: (_x: number, y: number, _w: number, h: number) => {
         const r: FakeWash & Record<string, unknown> = {
+          y,
           height: h,
           visible: true,
           alpha: 1,
@@ -207,7 +210,9 @@ describe('ambient overlays view handle', () => {
     events.emit('postupdate');
     expect(washes).toHaveLength(1);
     expect(washes[0]?.visible).toBe(true);
-    expect(washes[0]?.height).toBeGreaterThanOrEqual(360 + 360 / CAMERA_ZOOM_MIN); // down to the lowest the camera sees
+    // The whole zoomed-out view, with room for the camera shake: the camera is centred on 360.
+    expect(washes[0]?.y).toBeLessThanOrEqual(360 - 360 / CAMERA_ZOOM_MIN - 15);
+    expect((washes[0]?.y ?? 0) + (washes[0]?.height ?? 0)).toBeGreaterThanOrEqual(360 + 360 / CAMERA_ZOOM_MIN + 15);
     expect(ambientOverlayState(scene)).toMatchObject({ flashes: 1 });
     expect(ambientOverlayState(scene)?.flash).toBe(0.3);
     view.tick = strike + 50;
