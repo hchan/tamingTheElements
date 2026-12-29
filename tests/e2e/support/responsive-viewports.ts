@@ -1,3 +1,4 @@
+import { HASH_AFTER_50 } from './demo-hash';
 import { expect, test, type Page } from '@playwright/test';
 import {
   START,
@@ -27,9 +28,6 @@ const ALL: readonly Vp[] = [
   { name: '2560x1440 dsf2', w: 2560, h: 1440, dsf: 2 },
   { name: '3440x1440 ultrawide', w: 3440, h: 1440, dsf: 1 },
 ];
-
-/** Sim hash after 50 manual ticks of the arena demo (no input). It must not depend on the viewport. SIM_VERSION 7 hash. */
-export const HASH_AFTER_50 = 1799425776;
 
 export const RECT = `(() => { const r = document.querySelector('#game canvas').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, bw: document.querySelector('#game canvas').width, bh: document.querySelector('#game canvas').height }; })()`;
 export const SCROLL = `({ sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight, iw: window.innerWidth, ih: window.innerHeight })`;
