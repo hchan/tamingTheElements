@@ -129,6 +129,14 @@ export function isBindableCode(code: string): boolean {
 }
 
 /**
+ * A browser or system shortcut (Ctrl+R, Cmd+L, Alt+Left): while a capture is open it is not the new key, and the browser
+ * keeps it. A modifier pressed on its own is not one (the capture refuses it in words).
+ */
+export function isShortcut(e: { readonly code: string; readonly ctrlKey: boolean; readonly metaKey: boolean; readonly altKey: boolean }): boolean {
+  return (e.ctrlKey || e.metaKey || e.altKey) && !/^(Control|Meta|Alt)/.test(e.code);
+}
+
+/**
  * Human label for a `KeyboardEvent.code`: `KeyW` -> `W`, `Digit1` -> `1`, `ArrowUp` -> `Up`. A letter or punctuation key is named
  * by what the player's keyboard layout prints on it, when known (AZERTY `KeyQ` -> `A`), else by the US name.
  */
