@@ -188,8 +188,7 @@ export class ProjectileView {
     this.image.setPosition(lerp(p.px, p.x, a) + p.w / 2 + (follow?.dx ?? 0) + (fwd?.dx ?? 0), lerp(p.py, p.y, a) + p.h / 2 + (follow?.dy ?? 0) + (fwd?.dy ?? 0));
     if (clock && kind === 'spin') look.angle += (hurricaneSpin(ageMs, reduced) * 180) / Math.PI;
     this.image.setAngle(look.angle);
-    const dz = FX_DRAW_TWEAKS[p.sprite]?.depth;
-    if (dz !== undefined) this.image.setDepth(dz);
+    this.image.setDepth(FX_DRAW_TWEAKS[p.sprite]?.depth ?? 0);
     this.drawGlow(p, look, fade, melee);
   }
 
