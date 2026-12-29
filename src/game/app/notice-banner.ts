@@ -30,7 +30,8 @@ export function mountNoticeBanner(doc: Document = document, onReload?: () => voi
   dismiss.type = 'button';
   dismiss.textContent = 'Dismiss';
   dismiss.setAttribute('aria-label', 'Dismiss notice');
-  const shown: string[] = [];
+  /** The words on show, keyed by the words as raised: what is shown changes when the browser goes offline. */
+  const shown = new Map<string, string>();
   // The game screens read Enter and Space on the window: a press meant for a banner button must not also move a piece.
   const keepKeys = (button: HTMLButtonElement): void => {
     button.addEventListener('keydown', (e) => {
@@ -39,7 +40,9 @@ export function mountNoticeBanner(doc: Document = document, onReload?: () => voi
   };
   /** The Reload button and the space after it, made when a notice first asks for one. */
   let reload: readonly [HTMLButtonElement, Text] | undefined;
+  let reloadShown = false;
   const addReload = (): void => {
+    if (reloadShown) return; // moving a button takes the focus off it
     if (!reload) {
       const button = reloadButton(onReload, doc);
       button.removeAttribute('class'); // the banner's buttons are the plain small ones
@@ -47,14 +50,20 @@ export function mountNoticeBanner(doc: Document = document, onReload?: () => voi
       reload = [button, doc.createTextNode(' ')];
     }
     dismiss.before(...reload);
+    reloadShown = true;
+  };
+  const dropReload = (): void => {
+    if (!reloadShown) return;
+    for (const node of reload ?? []) node.remove();
+    reloadShown = false;
   };
   dismiss.addEventListener('click', () => {
     // A hidden button cannot keep focus; hand it to the screen heading instead of letting it fall to <body>.
     const hadFocus = doc.activeElement === dismiss;
     banner.hidden = true;
-    shown.length = 0;
+    shown.clear();
     text.textContent = '';
-    for (const node of reload ?? []) node.remove();
+    dropReload();
     publishHeight(doc, banner);
     if (hadFocus) focusHeading(doc);
   });
@@ -62,17 +71,15 @@ export function mountNoticeBanner(doc: Document = document, onReload?: () => voi
   banner.append(text, ' ', dismiss);
   doc.body.prepend(banner);
   const off = onNotice((message, withdrawn) => {
-    const said = reloadAdvice(message);
-    const at = shown.indexOf(said);
     if (withdrawn) {
-      if (at < 0) return;
-      shown.splice(at, 1);
-    } else {
-      if (at < 0) shown.push(said);
-      if (asksReload(said)) addReload();
-    }
-    text.textContent = shown.join('\n');
-    banner.hidden = shown.length === 0;
+      if (!shown.delete(message)) return;
+    } else shown.set(message, reloadAdvice(message));
+    if ([...shown.keys()].some(asksReload)) addReload();
+    else dropReload();
+    const lines = [...shown.values()].join('\n');
+    // Writing the same words again would have a screen reader say them again.
+    if (text.textContent !== lines) text.textContent = lines;
+    banner.hidden = shown.size === 0;
     publishHeight(doc, banner);
   });
   // The text rewraps when the window or the text size changes.

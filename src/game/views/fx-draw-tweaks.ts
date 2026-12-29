@@ -24,13 +24,23 @@ interface FxDrawTweak {
   readonly headingRotate?: boolean;
   /** Shift the drawn sprite this many px along the heading, off the hero. */
   readonly forwardPx?: number;
+  /** Part of the art to draw (x, y, w, h in the sprite's own frame), for art that does not sit in the middle of it. */
+  readonly crop?: readonly [number, number, number, number];
+  /** Extra clockwise degrees on the heading, for art whose long axis stands across its flight. */
+  readonly turn?: number;
+  /** Multiplier on the art's own width (across the flight once turned), for art far wider than a thin hit strip. */
+  readonly widthMul?: number;
 }
 
 export const FX_DRAW_TWEAKS: Readonly<Record<string, FxDrawTweak>> = {
   cinderSpray: { scale: 1.5, minAlpha: 1, alphaMul: 1, additive: true },
-  abyssFlash: { scale: 1.8, minAlpha: 0, alphaMul: 0.9, additive: true },
+  // The burst sits left of the middle of its 80x80 art, with a stray piece at the right edge: draw the 57 px square round the burst
+  // (scale 1.8 * 57 / 80, so it is as big as before) and it lands on the hit box.
+  abyssFlash: { scale: 1.28, minAlpha: 0, alphaMul: 0.9, additive: true, crop: [0, 11, 57, 57] },
   // forgeGore read as a symmetric starburst on the target: turn it to the heading, push it 20 px ahead, and draw it 15% smaller so the damage number shows.
   forgeGore: { scale: 0.85, minAlpha: 0, alphaMul: 1, additive: false, headingRotate: true, forwardPx: 20 },
+  // An upright S-whip in square art on a 110x10 strip: unturned it was drawn 95 px tall. Lay it along the flight, narrow.
+  stingingFilament: { scale: 1, minAlpha: 0, alphaMul: 1, additive: false, turn: 90, widthMul: 0.4 },
   // The 8-frame loop is a dark-teal worm that starts inside Abyssor's teal body. Additive/tint on dark art shows nothing (captured), so
   // it stays a normal-blend 1.5x worm and gets a pale-teal flat silhouette halo that separates it from the body and the floor.
   abyssalPull: { scale: 1.5, minAlpha: 0, alphaMul: 0.95, additive: false, haloFill: 0xbff4f0, haloAlpha: 0.85, haloScale: 1.35, depth: 400 },

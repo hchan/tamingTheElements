@@ -39,7 +39,7 @@ import { describeError } from '../../game/platform/storage/export-import';
 import { tester } from '../../game/platform/tester/session';
 import { withdraw } from '../../game/platform/storage/notices';
 import { SAVE_UNREADABLE, isDamaged, type SaveStore } from '../../game/platform/storage/save-store';
-import { el, navigateHash } from '../dom';
+import { announceLater, el, navigateHash } from '../dom';
 import { installTabWrap } from '../tab-wrap';
 import { loadSave as readSave } from './main-menu';
 import type { Screen } from './screen';
@@ -189,6 +189,11 @@ function advancedSection(
   return advanced;
 }
 
+/** Scrolls a status line into view: Settings is taller than the window. */
+function reveal(line: HTMLElement): void {
+  if (typeof line.scrollIntoView === 'function') line.scrollIntoView({ block: 'center' });
+}
+
 function submitHandler(
   store: SaveStore,
   form: HTMLFormElement,
@@ -197,6 +202,11 @@ function submitHandler(
   isAlive: () => boolean,
 ): (e: Event) => void {
   let inFlight = false;
+  // The line is at the top of the form and Save is in a bar that follows the player down.
+  const failed = (words: string): void => {
+    status.textContent = words;
+    reveal(status);
+  };
   return (e) => {
     e.preventDefault();
     if (inFlight) return;
@@ -208,14 +218,14 @@ function submitHandler(
     void store.load().then(async (r) => {
       if (!isAlive()) return;
       if (!r.ok) {
-        status.textContent = `Could not load your save, so nothing was changed. ${describeError(r.error)}`;
+        failed(`Could not load your save, so nothing was changed. ${describeError(r.error)}`);
         return;
       }
       const change = (latest: SaveV2): SaveV2 => applySettings(latest, values);
       let next = change(r.value);
       const w = await store.save(next, (latest) => (next = change(latest)));
       if (!w.ok) {
-        if (isAlive()) status.textContent = `Could not save settings. ${describeError(w.error)}`;
+        if (isAlive()) failed(`Could not save settings. ${describeError(w.error)}`);
         return;
       }
       // The write succeeded, so the global effects apply even if the player already left the screen.
@@ -226,7 +236,7 @@ function submitHandler(
       if (isAlive()) navigateHash('main');
     }).catch(() => {
       // A rejecting store (not a failed Result) must still tell the user the save did not happen.
-      if (isAlive()) status.textContent = 'Could not save settings.';
+      if (isAlive()) failed('Could not save settings.');
     }).finally(() => {
       inFlight = false;
     });
@@ -289,6 +299,12 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
     if (lostFocus) {
       heading.tabIndex = -1;
       heading.focus();
+    }
+    // What an import or a new save did is said far down, in Advanced; filled late, so a screen reader reads it.
+    const told = notice === '' ? null : advanced.querySelector<HTMLElement>('.settingsTransfer .settingsStatus');
+    if (told) {
+      announceLater(told, notice);
+      reveal(told);
     }
   }
 

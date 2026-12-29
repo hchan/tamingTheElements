@@ -48,7 +48,7 @@ describe('arena pan camera glue', () => {
     Object.assign(scene.scale, { parentSize: { width: 1280, height: 720 }, on: () => undefined, off: () => undefined, setGameSize: () => undefined });
     Object.assign(scene, { events });
     const fighter = (team: number, x: number) => ({ team, flags: 0, x, px: x, w: 80, h: 80, sprite: 'fiara' });
-    const view = { tick: 1, forEachCharacter: (visit: (c: object) => void) => { visit(fighter(0, 500)); visit(fighter(1, 700)); } };
+    const view = { tick: 1, arcade: () => undefined, forEachCharacter: (visit: (c: object) => void) => { visit(fighter(0, 500)); visit(fighter(1, 700)); } };
     mountArenaPan(scene, view as never, () => 1, () => false);
     koPunch(scene);
     events.emit('update', 0, 200);

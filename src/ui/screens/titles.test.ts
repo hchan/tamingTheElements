@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LADDER_START_RATING } from '@core/index';
+import { LADDER_START_RATING, advanceChapter } from '@core/index';
 import { titleForChapter, titleForRating, titleForTourClears } from './titles';
 
 describe('titleForTourClears', () => {
@@ -19,12 +19,11 @@ describe('titleForChapter', () => {
   });
 
   it('maps each chapter to its title', () => {
-    expect([1, 2, 3, 4, 5, 6].map(titleForChapter)).toEqual([
+    expect([1, 2, 3, 4, 5].map(titleForChapter)).toEqual([
       'Wanderer',
       'Spark Tamer',
       'Tide Caller',
       'Gale Rider',
-      'Stone Warden',
       'Elemental Master',
     ]);
   });
@@ -32,10 +31,12 @@ describe('titleForChapter', () => {
   it('rounds fractional chapters down', () => {
     expect(titleForChapter(1.9)).toBe('Wanderer');
     expect(titleForChapter(2.5)).toBe('Spark Tamer');
-    expect(titleForChapter(5.99)).toBe('Stone Warden');
+    expect(titleForChapter(5.99)).toBe('Elemental Master');
   });
 
-  it('caps at Elemental Master', () => {
+  // Finishing the story stops at chapter 5 (advanceChapter): a title above it could never be earned.
+  it('caps at Elemental Master, the title of a finished story', () => {
+    expect(titleForChapter(advanceChapter({ chapter: 4, garrison: [], completeTime: 1 }))).toBe('Elemental Master');
     expect(titleForChapter(6)).toBe('Elemental Master');
     expect(titleForChapter(99)).toBe('Elemental Master');
   });

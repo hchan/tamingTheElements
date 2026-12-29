@@ -6,7 +6,9 @@ import { createMemoryStorage, type Result, type SaveStore } from '../platform/st
 import type { ArenaLaunch } from '../scenes/launch';
 import { DOWNLOAD_REPLAY_ID } from '@ui/screens/arcade-versus-results';
 import { REPLAY_PROMPT, REPLAY_STATUS_ID } from './replay-viewer';
-import { clock, createRigs, fakeGame, flush, FAKE_REPLAY, WIN, launchOf as launchOfKit, newSession, started as startedKit } from './flow-kit';
+import { advancedSave, objectivesView } from '@ui/screens/objectives';
+import { titleForChapter } from '@ui/screens/titles';
+import { clock, createRigs, fakeGame, flush, FAKE_REPLAY, WIN, launchOf as launchOfKit, newSession, started as startedKit, uiFor } from './flow-kit';
 
 const m = vi.hoisted(() => ({
   webgl: true,
@@ -250,5 +252,64 @@ describe('battle screen', () => {
     r.screens.victory(null).mount(page);
     expect(page.textContent).toContain('Match result lost');
     expect(page.textContent).toContain('Could not apply the match result');
+  });
+});
+
+// The arena reports the knockout (`onDecided`) a beat before `onEnd`, and leaving in that beat cancels `onEnd`.
+describe('story fight record', () => {
+  async function fought(): Promise<{ r: Awaited<ReturnType<typeof pendingRig>>; s: ReturnType<typeof r.screens.loading>; xp: () => Promise<number | undefined> }> {
+    m.createGame.mockReturnValue(fakeGame());
+    const r = await pendingRig();
+    const s = r.screens.loading(null);
+    s.mount(r.host);
+    await started();
+    const xp = async (): Promise<number | undefined> => {
+      const loaded = await r.store.load();
+      return loaded.ok ? loaded.value.garrison[0]?.experience : undefined;
+    };
+    return { r, s, xp };
+  }
+
+  it('is saved when the player leaves in the beat after the knockout', async () => {
+    const { r, s, xp } = await fought();
+    const before = await xp();
+    launchOf().onDecided?.(WIN);
+    s.unmount();
+    await flush();
+    expect(await xp()).toBe((before ?? 0) + 1);
+    expect(r.navigate).not.toHaveBeenCalledWith('victory');
+  });
+
+  it('counts once and waits for the end of the beat to show the results', async () => {
+    const { r, xp } = await fought();
+    const before = await xp();
+    launchOf().onDecided?.(WIN);
+    await flush();
+    expect(r.navigate).not.toHaveBeenCalledWith('victory');
+    launchOf().onEnd?.(WIN);
+    await flush();
+    expect(await xp()).toBe((before ?? 0) + 1);
+    expect(r.navigate).toHaveBeenCalledWith('victory');
+  });
+
+  it('beating the Eternal Void shows the chapter 4 objective done and earns the last title', async () => {
+    m.createGame.mockReturnValue(fakeGame());
+    const r = await rig();
+    await r.store.save({ ...r.save, chapter: 4 });
+    (r.flow as unknown as { ctx: { state: { pending: unknown } } }).ctx.state.pending = {
+      ui: { ...uiFor(r.save), opponents: [{ id: 'boss', experience: 100, characterName: 'Eternal Void' }] },
+      seed: 5,
+    };
+    r.screens.loading(null).mount(r.host);
+    await started();
+    launchOf().onDecided?.(WIN);
+    launchOf().onEnd?.(WIN);
+    await flush();
+    const loaded = await r.store.load();
+    if (!loaded.ok) throw new Error('the save loads');
+    const view = objectivesView(loaded.value);
+    expect(view.lines).toEqual(['The dark menace is defeated - objective complete']);
+    expect(view.canAdvance).toBe(true);
+    expect(titleForChapter(advancedSave(loaded.value).chapter)).toBe('Elemental Master');
   });
 });

@@ -66,11 +66,14 @@ describe('lure orb rings and hoof crash shockwave', () => {
     expect(a?.ry ?? 1).toBeLessThan((a?.rx ?? 0) / 2);
     expect(hoofShockwave(0, 0, 70, HOOF_TICKS + 1, 5, false)).toBeUndefined();
   });
-  it('shockwave is wider than the box from its first frame and clearly drawn at its peak (visible past the fighters)', () => {
-    expect(hoofShockwave(0, 0, 70, 0, 5, false)?.rx ?? 0).toBeGreaterThan(70);
-    expect(hoofShockwave(0, 0, 70, HOOF_TICKS, 5, false)?.rx ?? 0).toBeCloseTo(70 * HOOF_REACH_MUL, 5);
-    expect(hoofShockwave(0, 0, 70, 7, 5, false)?.alpha ?? 0).toBeGreaterThan(0.6);
-    expect(hoofShockwave(0, 0, 70, 7, 5, false)?.ry ?? 0).toBeGreaterThan(20);
+  it('shockwave peaks about as wide as the hit box, not beyond it, and stays clearly drawn', () => {
+    const half = 70 / 2;
+    const peak = hoofShockwave(0, 0, half, HOOF_TICKS, 5, false)?.rx ?? 0;
+    expect(peak).toBeCloseTo(half * HOOF_REACH_MUL, 5);
+    expect(peak * 2).toBeGreaterThanOrEqual(70);
+    expect(peak * 2).toBeLessThanOrEqual(70 * 1.25);
+    expect(hoofShockwave(0, 0, half, 7, 5, false)?.alpha ?? 0).toBeGreaterThan(0.6);
+    expect(hoofShockwave(0, 0, half, 7, 5, false)?.ry ?? 0).toBeGreaterThanOrEqual(12);
   });
 });
 

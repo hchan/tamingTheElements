@@ -14,6 +14,7 @@ import {
   type KeyState,
   reduceKey,
 } from './key-map';
+import { createPressQueue } from './press-queue';
 
 interface KeyboardAgentOptions {
   /** Whether a capture may be sent this tick (as legacy: capture only when the target is capturable). */
@@ -119,8 +120,11 @@ export class KeyboardAgent implements Agent {
   private state: KeyState = INITIAL_KEY_STATE;
   private bindings: Bindings;
   private pressed: Command = 0;
-  /** Keys pressed since the last observation, so a tap that is released before the next tick still counts once. */
-  private tapped = new Set<string>();
+  /** Each press of a key since the last observation, so one released before the next tick still counts, and two count twice. */
+  private tapped: string[] = [];
+  private readonly queue = createPressQueue();
+  /** Pad buttons and d-pad held at the last poll, as command bits. All set at first, as `padSwapDown`. */
+  private padDown: Command = -1;
   /** True at first: a Start still held from the screen that started the fight is not a press. */
   private startDown = true;
   /** Swap presses waiting for the next observation (a press shorter than a tick, or a retry after a held clock). */
@@ -162,11 +166,16 @@ export class KeyboardAgent implements Agent {
     // OS key repeat is not a press: it must not re-latch a swap (or any tap) while the key is held.
     // Only a key the state took: a browser shortcut (Ctrl+S) is not a press.
     if (input.type === 'down' && r.state.held.has(input.code) && !input.repeat) {
-      this.tapped.add(input.code);
-      if (actionForCode(this.bindings, input.code) !== undefined) this.opts.onKeyUse?.();
+      const action = actionForCode(this.bindings, input.code);
+      // A second key for an action already held is no new press: two keys for Left are not a double tap.
+      const twin = action !== undefined && [...r.state.held].some((c) => c !== input.code && actionForCode(this.bindings, c) === action);
+      if (!twin) this.tapped.push(input.code);
+      if (action !== undefined) this.opts.onKeyUse?.();
     }
     if (input.type === 'blur') {
-      this.tapped = new Set();
+      this.tapped = [];
+      this.queue.drop(-1);
+      this.padDown = -1;
       this.swapLatched = 0;
       this.tag2Latched = false;
       this.sent = undefined;
@@ -190,7 +199,7 @@ export class KeyboardAgent implements Agent {
     return this.opts.arcade ? SWAP_MASK & ~(Cmd.elemental | Cmd.cleanse) : SWAP_MASK;
   }
 
-  /** Latches a pad swap button's press edge, so a tap shorter than a frame is still sent on the next tick. */
+  /** Latches the pad's press edges, so a tap seen by a frame that ran no tick is still sent on the next one. */
   private latchPad(): Command {
     const p = this.opts.gamepad?.() ?? null;
     const assist = this.opts.assist === true;
@@ -203,6 +212,11 @@ export class KeyboardAgent implements Agent {
       this.assistFlick.cancel(); // the stick was Tag's modifier, not a flick
     }
     this.padSwapDown = down;
+    // Buttons and d-pad only (an endless deadzone leaves the stick out): a stick wobbling on its threshold is not a press to keep.
+    const cfg = { ...padConfigFor(this.opts.arcade === true), deadzone: Number.POSITIVE_INFINITY };
+    const buttons = commandFromPad(p, true, cfg) & ~this.swapMask();
+    this.queue.add(buttons & ~this.padDown);
+    this.padDown = buttons;
     return down;
   }
 
@@ -230,10 +244,17 @@ export class KeyboardAgent implements Agent {
     this.assistFlick.tick();
     const pad = commandFromPad(this.opts.gamepad?.() ?? null, capturable, padConfigFor(arcade === true));
     // Movement and abilities follow the held keys; a swap is an edge: only keys pressed since the last tick (not repeats).
-    const held = this.tapped.size === 0 ? this.state.held : new Set([...this.state.held, ...this.tapped]);
     const swapMask = this.swapMask();
     const snagCmd = arcade ? snagCommand(view.arcade?.snagSlot) : 0;
-    const taps = commandFromHeld(this.bindings, this.tapped, capturable, arcade, snagCmd) & swapMask;
+    const bitsOf = (codes: ReadonlySet<string>): Command =>
+      commandFromHeld(this.bindings, codes, capturable, arcade, snagCmd) |
+      (arcade && this.opts.tabRun && codes.has(TAB) ? Cmd.run : 0) |
+      (this.opts.assist === true ? assistFromHeld(this.bindings, codes, true) : 0);
+    const taps = bitsOf(new Set(this.tapped)) & swapMask;
+    // A pad's capture press was latched before the view was known; keys were filtered by it already.
+    if (!capturable && !arcade) this.queue.drop(Cmd.capture);
+    for (const code of this.tapped) this.queue.add(bitsOf(new Set([code])) & ~swapMask);
+    this.queue.add(this.pressed & ~swapMask);
     // Only while a second benched hero can come in (3v3, both benched heroes up); otherwise Tag is Tag 1 as ever.
     const tag2 = this.tag2Latched && this.partner2Up;
     const padSwaps = tag2 ? (this.swapLatched & ~Cmd.swap1) | Cmd.swap2 : this.swapLatched;
@@ -247,11 +268,10 @@ export class KeyboardAgent implements Agent {
     if (was && clock !== undefined && clock === was.clock && was.retries < SWAP_RETRY_TICKS) {
       swaps |= was.bits; // the sim held its clock on that tick and never looked at the swap: send it again
     }
-    this.tapped = new Set();
-    const tabRun = arcade && this.opts.tabRun && held.has(TAB) ? Cmd.run : 0;
-    const assist = this.opts.assist === true ? assistFromHeld(this.bindings, held, true) | (this.flickLatched ? Cmd.assist : 0) : 0;
+    this.tapped = [];
+    const down = this.queue.take((bitsOf(this.state.held) | pad) & ~swapMask);
+    const cmd = down | swaps | (this.flickLatched ? Cmd.assist : 0);
     this.flickLatched = false;
-    const cmd = ((commandFromHeld(this.bindings, held, capturable, arcade, snagCmd) | pad | this.pressed | tabRun) & ~swapMask) | swaps | assist;
     this.pressed = 0;
     if (swaps !== 0 && clock !== undefined) this.sent = { bits: swaps, clock, retries: was && swaps === was.bits ? was.retries + 1 : 0 };
     if (fresh !== 0) this.opts.onSwap?.(fresh);

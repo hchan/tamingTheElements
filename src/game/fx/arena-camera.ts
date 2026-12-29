@@ -26,7 +26,7 @@ export interface CameraInput {
   readonly reach?: number;
   /** Logical viewport width at zoom 1 (1280). */
   readonly viewWidth: number;
-  /** Reduced motion: no smoothing, no zoom change (zoom fixed at 1, pan snaps). */
+  /** Reduced motion: no smoothing, the pan snaps; zoom stays 1 while both bodies fit, else it cuts to the widest view. */
   readonly reducedMotion?: boolean;
   /** Highest zoom (default 1: never closer than viewWidth world px). Portrait play's tall view allows more, since it has spare height. */
   readonly zoomMax?: number;
@@ -41,23 +41,39 @@ export function clampCenter(centerX: number, zoom: number, worldWidth: number, v
   return Math.min(worldWidth - half, Math.max(half, centerX));
 }
 
+/** The widest framing: never past the world itself (a 1280 world stays at zoom 1, the same picture as the fixed camera). */
+export function zoomFloor(worldWidth: number, viewWidth: number): number {
+  return Math.min(1, Math.max(CAMERA_ZOOM_MIN, viewWidth / worldWidth));
+}
+
 /** The framing the camera wants this instant (no smoothing). */
 export function idealFraming(i: CameraInput): CameraFraming {
-  // Never zoom out past the world itself (a 1280 world stays at zoom 1: the picture is identical to the fixed camera).
-  const floor = Math.min(1, Math.max(CAMERA_ZOOM_MIN, i.viewWidth / i.worldWidth));
+  const floor = zoomFloor(i.worldWidth, i.viewWidth);
   const top = Math.max(1, i.zoomMax ?? 1);
-  const zoom = i.reducedMotion ? 1 : Math.min(top, Math.max(floor, i.viewWidth / (Math.abs(i.x1 - i.x2) + 2 * ((i.margin ?? CAMERA_MARGIN) + Math.max(0, (i.reach ?? 40) - 40)))));
+  const reach = i.reach ?? 40;
+  const apart = Math.abs(i.x1 - i.x2);
+  const fitted = Math.min(top, Math.max(floor, i.viewWidth / (apart + 2 * ((i.margin ?? CAMERA_MARGIN) + Math.max(0, reach - 40)))));
+  // Reduced motion keeps zoom 1 until a body would leave the picture: nobody may be off screen.
+  const zoom = i.reducedMotion ? (apart + 2 * reach <= i.viewWidth ? 1 : floor) : fitted;
+  return { centerX: clampCenter((i.x1 + i.x2) / 2, zoom, i.worldWidth, i.viewWidth), zoom };
+}
+
+/** After a reduced-motion cut to the widest view, stay there until both fit inside the margin again (no flicker at the edge). */
+function reducedFraming(i: CameraInput, ideal: CameraFraming, prev: CameraFraming): CameraFraming {
+  if (prev.zoom >= 1 || ideal.zoom < 1 || idealFraming({ ...i, reducedMotion: false }).zoom >= 1) return ideal;
+  const zoom = zoomFloor(i.worldWidth, i.viewWidth);
   return { centerX: clampCenter((i.x1 + i.x2) / 2, zoom, i.worldWidth, i.viewWidth), zoom };
 }
 
 /**
- * Next framing. `prev` undefined, `snap` (round reset) or reduced motion returns the ideal framing directly;
+ * Next framing. `prev` undefined or `snap` (round reset) returns the ideal framing directly, and reduced motion never eases;
  * otherwise centre and zoom ease exponentially (frame-rate independent in `dtSeconds`). The eased centre is
  * re-clamped at the eased zoom so a wall is never left uncovered mid-ease.
  */
 export function cameraTarget(i: CameraInput, prev: CameraFraming | undefined, dtSeconds: number, snap = false): CameraFraming {
   const ideal = idealFraming(i);
-  if (!prev || snap || i.reducedMotion) return ideal;
+  if (!prev || snap) return ideal;
+  if (i.reducedMotion) return reducedFraming(i, ideal, prev);
   const a = 1 - Math.exp(-CAMERA_EASE_RATE * Math.max(0, dtSeconds));
   const zoom = prev.zoom + (ideal.zoom - prev.zoom) * a;
   const eased = clampCenter(prev.centerX + (ideal.centerX - prev.centerX) * a, zoom, i.worldWidth, i.viewWidth);
@@ -81,6 +97,17 @@ export function keepInView(centerX: number, zoom: number, i: CameraInput): numbe
   if (lo < c - half) c = lo + half;
   else if (hi > c + half) c = hi - half;
   return clampCenter(c, zoom, i.worldWidth, i.viewWidth);
+}
+
+/**
+ * The world x the K.O. punch-in zooms about, moved just enough that everyone still standing (drawn extent `[lo, hi]`) stays
+ * in the picture. `centerX` is the framing it zooms over, `z` the punch zoom, `half` half the zoomed window (world px).
+ */
+export function punchKeeping(px: number, centerX: number, z: number, half: number, lo: number, hi: number): number {
+  if (!(z > 1) || !(hi - lo <= half * 2)) return px;
+  const wanted = px - (px - centerX) / z;
+  const kept = Math.min(lo + half, Math.max(hi - half, wanted));
+  return kept === wanted ? px : (kept - centerX / z) / (1 - 1 / z);
 }
 
 /**

@@ -137,8 +137,9 @@ function askTwice(view: HTMLElement, onGiveUp: () => void): void {
   status.setAttribute('role', 'status');
   view.append(status);
   let armed = false;
-  button.addEventListener('click', () => {
+  button.addEventListener('click', (e) => {
     if (armed) {
+      if (e.detail > 1) return; // the second half of a double-click is not an answer to the question
       onGiveUp();
       return;
     }

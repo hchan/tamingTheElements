@@ -27,10 +27,10 @@ describe('fx draw tweaks seam in ProjectileView (abyssFlash, emberBite untouched
     } as unknown as Phaser.Scene;
     return { view: new ProjectileView(scene), log };
   }
-  it('draws abyssFlash 1.8x, additive, alpha 0.9, without touching the hit box', () => {
+  it('draws abyssFlash larger, additive, alpha 0.9, without touching the hit box', () => {
     const { view, log } = setup();
     view.apply({ id: 1, team: 0, sprite: 'abyssFlash', dir: 0, x: 0, y: 0, px: 0, py: 0, w: 100, h: 100 }, 1, true);
-    expect(log.size.at(-1)).toEqual([180, 180]);
+    expect(log.size.at(-1)).toEqual([128, 128]);
     expect(log.blend.at(-1)).toBe(1);
     expect(view.image.alpha).toBeCloseTo(0.9);
   });
@@ -41,5 +41,17 @@ describe('fx draw tweaks seam in ProjectileView (abyssFlash, emberBite untouched
     expect(log.blend.at(-1)).toBe(0);
     view.apply({ id: 2, team: 0, sprite: 'iceShock', dir: 0, x: 0, y: 0, px: 0, py: 0, w: 100, h: 40 }, 1, true);
     expect(log.blend.at(-1)).toBe(0);
+  });
+});
+
+describe('abyssFlash art sits left of the middle of its frame', () => {
+  it('is cut to the square round the burst, so it lands centred on the hit box', () => {
+    const added: number[][] = [];
+    const scene = {
+      add: { image: () => fakeImage() },
+      textures: { get: () => ({ has: () => false, add: (_n: string, _i: number, ...rect: number[]) => { added.push(rect); } }), exists: () => false },
+    } as unknown as Phaser.Scene;
+    new ProjectileView(scene).apply({ id: 1, team: 0, sprite: 'abyssFlash', dir: 0, x: 0, y: 0, px: 0, py: 0, w: 100, h: 100 }, 1, true);
+    expect(added).toEqual([[0, 11, 57, 57]]);
   });
 });

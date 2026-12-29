@@ -136,12 +136,13 @@ export class HudPortraits {
     this.bars.drawTrail(gfx, cb, c);
   }
 
-  /** Small heal plus in the chip's top corner: bright when the bench heal is ready, dim while cooling (static; white under high contrast). */
+  /** Small heal plus in the chip's top corner: bright when a bench heal would be cast, dim while cooling or short of an orb (static; white under high contrast). */
   private drawHealPip(gfx: Phaser.GameObjects.Graphics, view: RenderView | undefined, team: number, c: HudCharacter, r: { x: number; y: number; size: number }): void {
     const arcade = view?.arcade();
     if (!arcade) return;
     const st = arcade.benchHealState(team);
-    const pip = benchHealPip({ readyIn: arcade.supportReadyIn(team), hasPartner: st.hasPartner, full: st.full, dead: c.dead });
+    const magic = view?.magicCleanse ? arcade.magic[team === 1 ? 1 : 0] : undefined;
+    const pip = benchHealPip({ readyIn: arcade.supportReadyIn(team), hasPartner: st.hasPartner, full: st.full, dead: c.dead, magic });
     if (!pip) return;
     const cx = r.x + r.size - 8;
     const cy = r.y + 8;

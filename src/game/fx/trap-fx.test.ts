@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { TrapKind } from '@core/index';
-import { TRAP_BLINK_TICKS, TRAP_COLORS, TRAP_DECAL_HALF_PX, TRAP_RANGE_PX, TRAP_WORDS, WALL_MARGIN, labelX, trapAlpha, trapLabel, trapPhase, trapRangeDashes } from './trap-fx';
+import { CHIME_OWNER, DEVIL_OWNER, FLUTTER_OWNER, GNARL_OWNER, LEECH_OWNER, SHELL_OWNER, TRAP_BOX_PX, TrapKind } from '@core/index';
+import { TRAP_BLINK_TICKS, TRAP_COLORS, TRAP_DECAL_HALF_PX, TRAP_RANGE_PX, TRAP_WORDS, WALL_MARGIN, labelX, trapAlpha, trapLabel, trapPhase, trapRangeDashes, trapReachPx } from './trap-fx';
 import { TRAP_DECAL_R } from './trap-paint';
 import { clampSpanX } from '../views/hero-scale';
 
@@ -114,5 +114,23 @@ describe('decal tuck and label clamp', () => {
   });
   it('the half width covers the painted radius with its soft edge', () => {
     expect(TRAP_DECAL_HALF_PX).toBeGreaterThanOrEqual(Math.max(TRAP_DECAL_R * 1.1, TRAP_DECAL_R + 3.5));
+  });
+});
+
+describe('trapReachPx: the ring spans what the sim can hurt', () => {
+  // The sim values behind 140, 156 and 56 are pinned by tests/repo/trap-ring-reach-pins-sim.test.ts.
+  it('follows each signature trap', () => {
+    expect(trapReachPx(TrapKind.spike, GNARL_OWNER)).toBe(140);
+    expect(trapReachPx(TrapKind.gust, CHIME_OWNER, false, true)).toBe(156);
+    expect(trapReachPx(TrapKind.gust, CHIME_OWNER)).toBe(TRAP_RANGE_PX);
+    expect(trapReachPx(TrapKind.fireBomb, FLUTTER_OWNER)).toBe(56);
+    expect(trapReachPx(TrapKind.gust, DEVIL_OWNER)).toBe(TRAP_BOX_PX);
+    expect(trapReachPx(TrapKind.puddle, LEECH_OWNER)).toBe(TRAP_BOX_PX);
+    expect(trapReachPx(TrapKind.puddle, LEECH_OWNER, true)).toBe(0);
+    expect(trapReachPx(TrapKind.spike, SHELL_OWNER)).toBe(0);
+    expect(trapReachPx(TrapKind.spike, '')).toBe(TRAP_RANGE_PX);
+  });
+  it('draws no ring at all for a trap that cannot hurt', () => {
+    expect(trapRangeDashes(600, 400, 0, 1920, 3, 0)).toEqual([]);
   });
 });

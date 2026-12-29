@@ -241,8 +241,8 @@ export const HOOF_SPRITE = 'hoofCrash';
 export const HOOF_TICKS = 14;
 export const HOOF_CHIPS = 6;
 export const HOOF_COLOR = 0xa8916a;
-/** The ring spans this many box half-widths at its peak, so it clears the fighters standing over the box (it was hidden under them at 1x). */
-export const HOOF_REACH_MUL = 2.6;
+/** The ring peaks this many box half-widths wide: just past the hit box, so it never promises reach the kick does not have. */
+export const HOOF_REACH_MUL = 1.15;
 /** Ring line width and the share of the ring alpha used for the dust fill inside it. */
 export const HOOF_RING_W = 6;
 export const HOOF_FILL = 0.35;
@@ -277,7 +277,7 @@ export function hoofShockwave(x: number, y: number, reach: number, age: number, 
     const s = Math.sin(rot) * r;
     chips.push({ pts: [cx - c, cy - s, cx + s, cy - c, cx + c, cy + s, cx - s, cy + c], alpha: 0.8 * (1 - t) });
   }
-  return { rx, ry: rx * 0.28, alpha: 0.95 * (1 - t * t), chips };
+  return { rx, ry: rx * 0.4, alpha: 0.95 * (1 - t * t), chips };
 }
 
 /**

@@ -15,11 +15,16 @@ describe('ci.yml job time limits', () => {
   });
 });
 
-// Linting the whole repo with type information outgrew Node's default 4 GB heap on the runner (2026-12-28: exit 134, no deploy).
-describe('ci.yml lint memory', () => {
-  it('gives the lint step at least 8 GB of heap', () => {
-    const yml = readFileSync('.github/workflows/ci.yml', 'utf8');
-    const m = /- run: corepack pnpm lint\n {8}env:\n {10}NODE_OPTIONS: --max-old-space-size=(\d+)/.exec(yml);
+// Linting the whole repo with type information outgrew Node's default 4 GB heap on 2026-12-28, on the GitHub runner (exit 134, no
+// deploy) and in the PC's full check. The limit sits in the script itself, so every place that runs `pnpm lint` gets it.
+describe('lint memory', () => {
+  it('gives the lint script at least 8 GB of heap', () => {
+    const { scripts } = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };
+    const m = /^node --max-old-space-size=(\d+) \S*eslint\.js \. /.exec(scripts['lint'] ?? '');
     expect(Number(m?.[1])).toBeGreaterThanOrEqual(8192);
+  });
+
+  it('is what the GitHub check job runs', () => {
+    expect(readFileSync('.github/workflows/ci.yml', 'utf8')).toContain('- run: corepack pnpm lint\n');
   });
 });

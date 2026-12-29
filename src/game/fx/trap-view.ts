@@ -1,6 +1,6 @@
 import { SERIF_FONT } from './fx-font';
 import type Phaser from 'phaser';
-import { MAW_OWNER, CHIME_OWNER, SLIME_OWNER, TRAP_BOX_PX, TRAP_MOMENT_HOLD, TRAP_MOMENT_STRIDE, TRAP_VIEW_STRIDE, TrapKind, TrapMoment, URCHIN_OWNER, arcadePlayfield, type RenderView, type SimEvent } from '@core/index';
+import { EntityFlag, LEECH_OWNER, MAW_OWNER, CHIME_OWNER, SLIME_OWNER, TRAP_BOX_PX, TRAP_MOMENT_HOLD, TRAP_MOMENT_STRIDE, TRAP_VIEW_STRIDE, TrapKind, TrapMoment, URCHIN_OWNER, arcadePlayfield, type RenderView, type SimEvent } from '@core/index';
 import { clampSpanX } from '../views/hero-scale';
 import { resolutionOf } from '../boot/viewport';
 import { localSideOf, localTwoOf, teamFor } from '../platform/local-side';
@@ -9,7 +9,7 @@ import { TRAP_DECAL_R, paintTrap } from './trap-paint';
 import { slimeBurstLatched } from './bloat-slime-paint';
 import { mountTrapLifePips } from './trap-life-pips';
 import { mountSwarmEnds } from './mote-swarm-end';
-import { TRAP_COLORS, TRAP_DECAL_HALF_PX, labelX, trapAlpha, trapLabel, trapPhase, trapRangeDashes } from './trap-fx';
+import { TRAP_COLORS, TRAP_DECAL_HALF_PX, labelX, trapAlpha, trapLabel, trapPhase, trapRangeDashes, trapReachPx } from './trap-fx';
 
 /**
  * Phaser side of the Arcade trap marker (WP 39b). The Arena mounts it in every Arcade match (a lazy chunk, so Classic never
@@ -28,6 +28,20 @@ function paintGhost(g: Phaser.GameObjects.Graphics, glow: Phaser.GameObjects.Gra
   const douse = moment === TrapMoment.douse;
   const urgency = douse && !reduced ? Math.max(0.05, 1 - left / TRAP_MOMENT_HOLD) : phase.urgency;
   paintTrap(g, glow, kind, x, y, { ...phase, urgency }, 1, TRAP_COLORS[kind] ?? 0xffffff, undefined, owner, !douse);
+}
+/** Above the fighters: a latched Brine Leech is on its host's legs, not on the floor under them. */
+const RIDER_DEPTH = 1.9;
+/** How far above its host's feet a latched leech sits, px. */
+const RIDER_LIFT_PX = 14;
+
+/** Top-left of a trap box centred on the legs of the fighter in play on the other team from `team` (undefined: none). */
+function legsOfFoe(view: RenderView, team: number): { x: number; y: number } | undefined {
+  let at: { x: number; y: number } | undefined;
+  view.forEachCharacter((c) => {
+    if (c.team === team || (c.flags & (EntityFlag.dead | EntityFlag.benched)) !== 0) return;
+    at ??= { x: c.x + c.w / 2 - TRAP_BOX_PX / 2, y: c.y + c.h - RIDER_LIFT_PX - TRAP_BOX_PX / 2 };
+  });
+  return at;
 }
 const LABEL_PX = 15;
 /** The Mote Swarm's arming words lie where the motes and other overlays do, so they get a backing, above the swarm's front layer. */
@@ -61,6 +75,7 @@ export function trapState(arena: Phaser.Scene): readonly TrapMarker[] | undefine
 export function mountTrapView(arena: Phaser.Scene, view: RenderView, reduceMotion: () => boolean, hud?: Phaser.Scene): (events: readonly SimEvent[]) => void {
   if (hud) mountTrapLifePips(arena, hud, view, reduceMotion);
   let parts: { g: Phaser.GameObjects.Graphics; glow: Phaser.GameObjects.Graphics; labels: Phaser.GameObjects.Text[] } | undefined;
+  let rider: Phaser.GameObjects.Graphics | undefined;
   let markers: TrapMarker[] = [];
   const backed: boolean[] = [];
   const slimeLife: number[] = [];
@@ -83,11 +98,12 @@ export function mountTrapView(arena: Phaser.Scene, view: RenderView, reduceMotio
     parts ??= { g: arena.add.graphics().setDepth(DEPTH), glow: arena.add.graphics().setDepth(DEPTH + 0.02).setBlendMode(1), labels: [] };
     const g = parts.g.clear();
     parts.glow.clear();
+    rider?.clear();
     const reduced = reduceMotion();
     markers = [];
     const pf = arcadePlayfield();
     for (let i = 0; i * TRAP_VIEW_STRIDE < ar.traps.length; i++) {
-      const [kind = 0, x = 0, y = 0, team = 0, armLeft = 0, lifeLeft = 0] = ar.traps.slice(i * TRAP_VIEW_STRIDE, (i + 1) * TRAP_VIEW_STRIDE);
+      const [kind = 0, slotX = 0, slotY = 0, team = 0, armLeft = 0, lifeLeft = 0] = ar.traps.slice(i * TRAP_VIEW_STRIDE, (i + 1) * TRAP_VIEW_STRIDE);
       const mo = i * TRAP_MOMENT_STRIDE;
       const moment = (ar.trapMoment[mo + 1] ?? 0) > 0 ? (ar.trapMoment[mo] ?? 0) : 0;
       if (kind === 0) {
@@ -97,6 +113,12 @@ export function mountTrapView(arena: Phaser.Scene, view: RenderView, reduceMotio
         parts.labels[i]?.setVisible(false);
         continue;
       }
+      // The sim leaves a latched leech's slot where it caught hold while it drains its host anywhere: draw it on the host.
+      const latched = (ar.trapLatched[i] ?? 0) !== 0;
+      const host = latched && kind === TrapKind.puddle && ar.trapOwner[i] === LEECH_OWNER ? legsOfFoe(view, team) : undefined;
+      const x = host?.x ?? slotX;
+      const y = host?.y ?? slotY;
+      if (host) rider ??= arena.add.graphics().setDepth(RIDER_DEPTH);
       const words = trapLabel(kind, teamFor(team, localSideOf(arena)), armLeft, localTwoOf(arena));
       const alpha = trapAlpha(armLeft, lifeLeft, view.tick, reduced);
       // At a side wall the decal tucks in (max 7 px) and the ring and label are cut at the wall instead of running off screen.
@@ -109,11 +131,12 @@ export function mountTrapView(arena: Phaser.Scene, view: RenderView, reduceMotio
       slimeLife[i] = slimeNow ? lifeLeft : -1;
       slimeBurst[i] = burst;
       const phase = trapPhase(armLeft, lifeLeft, view.tick, reduced);
-      paintTrap(g, parts.glow, kind, x + tuck, y, burst ? { ...phase, urgency: reduced ? 0 : Math.max(0, Math.min(1, 1 - lifeLeft / 20)) } : phase, alpha, TRAP_COLORS[kind] ?? 0xffffff, undefined, ar.trapOwner[i] ?? '', burst || (ar.trapLatched[i] ?? 0) !== 0 || (ar.trapPool[i] ?? 0) !== 0 || moment !== 0, undefined, undefined, undefined, undefined, ar.trapRing[i] ?? -1, undefined, undefined, undefined, undefined, undefined, undefined, moment === TrapMoment.erupt);
+      paintTrap(host && rider ? rider : g, host && rider ? rider : parts.glow, kind, x + tuck, y, burst ? { ...phase, urgency: reduced ? 0 : Math.max(0, Math.min(1, 1 - lifeLeft / 20)) } : phase, alpha, TRAP_COLORS[kind] ?? 0xffffff, undefined, ar.trapOwner[i] ?? '', burst || latched || (ar.trapPool[i] ?? 0) !== 0 || moment !== 0, undefined, undefined, undefined, undefined, ar.trapRing[i] ?? -1, undefined, undefined, undefined, undefined, undefined, undefined, moment === TrapMoment.erupt);
       // The trigger range: a dark outline under a thin ash one (element-muted), so it reads on any floor; thin while arming, firmer once armed.
       // (A faint dotted ground ellipse, not a box: dashes on the floor plane, brighter once armed.)
       const col = mute(TRAP_COLORS[kind] ?? 0xffffff, 0.35, 0.8);
-      const dashes = trapRangeDashes(cx, cy, pf.x, pf.x + pf.w);
+      const side = trapReachPx(kind, ar.trapOwner[i] ?? '', latched, (ar.trapRing[i] ?? -1) >= 0);
+      const dashes = trapRangeDashes(cx, cy, pf.x, pf.x + pf.w, undefined, side);
       g.lineStyle(1.5, col, (armLeft > 0 ? 0.22 : 0.4) * alpha);
       let drawnL = cx - TRAP_DECAL_HALF_PX + tuck;
       let drawnR = cx + TRAP_DECAL_HALF_PX + tuck;
@@ -146,6 +169,8 @@ export function mountTrapView(arena: Phaser.Scene, view: RenderView, reduceMotio
     states.delete(arena);
     parts?.g.destroy();
     parts?.glow.destroy();
+    rider?.destroy();
+    rider = undefined;
     // labels is sparse (a slot's text is made on first live use, so an empty slot 0 before a live slot 1 leaves a hole): skip holes.
     parts?.labels.forEach((t) => { t.destroy(); });
     parts = undefined;

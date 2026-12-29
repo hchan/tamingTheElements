@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EntityFlag, GUARD_MAX, SimEventKind, SnagEvent, type RenderCharacter } from '@core/index';
 import { CALLOUT_RECTS_KEY } from '../hud/arcade-hud';
-import { AFTERIMAGE_FADE, BREAK_WORD, FREED_WORD, LINES, PARRY_WORD, POP_TICKS, ROOTED_WORD } from './defence-fx';
+import { AFTERIMAGE_FADE, BREAK_WORD, FREED_WORD, GUARD_COLOR, LINES, PARRY_WORD, POP_TICKS, ROOTED_WORD, ROPE_COLOR } from './defence-fx';
 import { defenceState, mountDefenceView } from './defence-view';
 import { ev, fakeScene, fighter, mount, state, world } from './defence-view-rig';
 import type { Announcement } from '../a11y/announcer';
@@ -143,6 +143,18 @@ describe('defence view: Snag root (FUN-DESIGN 2.20)', () => {
     expect(state(m.scene)).toMatchObject({ roots: 0, pops: [FREED_WORD] });
     expect(state(m.scene).sparks).toBe(6);
   });
+  it('a wasted rope sparks in the guard colour only off a fighter whose guard is up', () => {
+    for (const up of [true, false]) {
+      const m = mount();
+      m.guarding[0] = up;
+      m.feed(100, [ev(SimEventKind.snag, 100, 1, { id: 0, reason: SnagEvent.guarded })]);
+      m.frame();
+      // The shield fills in the guard colour too, so count the sparks' fills over the shield's own one.
+      const fills = m.made.flatMap((o) => o.fills);
+      expect([up, fills.filter((c) => c === ROPE_COLOR).length, fills.filter((c) => c === GUARD_COLOR).length]).toEqual([up, up ? 0 : 6, up ? 8 : 0]);
+    }
+  });
+
   it('a guarded throw only sparks; an expiry draws nothing', () => {
     const m = mount();
     m.feed(100, [ev(SimEventKind.snag, 100, 1, { id: 0, reason: SnagEvent.guarded }), ev(SimEventKind.snag, 100, 1, { id: 1, reason: SnagEvent.expired })]);
