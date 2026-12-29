@@ -178,6 +178,9 @@ function appendResultBody(ctx: FlowCtx, page: HTMLElement, r: ResultReport): voi
     const why = `your Garrison is full (${String(SAVE_LIMITS.garrisonMax)} heroes), so it did not join`;
     page.append(el('p', undefined, `Snagged ${c.characterName}, but ${why}.`));
   }
+  for (const name of r.unkept ?? []) {
+    page.append(el('p', undefined, `Snagged ${name}, but the fight was not won, so it did not join your Garrison.`));
+  }
   if (r.victory && ctx.state.objectivesChapter !== undefined) {
     const note = el(
       'p',
