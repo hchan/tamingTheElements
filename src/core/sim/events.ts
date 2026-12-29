@@ -20,11 +20,11 @@ export const SimEventKind = {
   blastBlocked: 86,
   /** Element gems (slice G1, GEMS_ON): gemTaken {team, gem (index), element (stage kind 1..4), power (0..2, -1 fizzle), x, y}, sourceId: the fighter. */
   gemTaken: 87,
-  /** Apocalypse (flag APOCALYPSE_ENABLED, dark): apocalypse {caster, hits (enemies damaged)}, sourceId: the caster. */
+  /** Apocalypse (flag APOCALYPSE_ENABLED): apocalypse {caster, hits (enemies damaged)}, sourceId: the caster. */
   apocalypse: 88,
   /** Air patch divert (flag TERRAIN_AIR_DIVERT_ENABLED, live since SIM_VERSION 157): projectileDiverted {x, y} the tick a shot enters an air patch and bends, sourceId: the shot. */
   projectileDiverted: 89,
-  /** Assist (flag yAssist, dark; arcade/assist.ts emits assistCalled, assistCast (the entry cast, only when something was cast) and assistEnded, the latter also from arcade/assist-phase.ts on a round reset and from arcade/assist-hit.ts when an enemy melee or shot hits the assistant (reason hit, after a `damage` whose target is the benched assistant)): assistCalled {team, assistant, variant}, assistCast {assistant, variant}, assistEnded {team, assistant, reason (an AssistEnd)}. */
+  /** Assist (flag yAssist; arcade/assist.ts emits assistCalled, assistCast (the entry cast, only when something was cast) and assistEnded, the latter also from arcade/assist-phase.ts on a round reset and from arcade/assist-hit.ts when an enemy melee or shot hits the assistant (reason hit, after a `damage` whose target is the benched assistant)): assistCalled {team, assistant, variant}, assistCast {assistant, variant}, assistEnded {team, assistant, reason (an AssistEnd)}. */
   assistCalled: 90, assistCast: 91, assistEnded: 92,
   /** Luminance phase change (flag LUMINANCE_SIM_ON; arcade/luminance.ts `emitLuminancePhase`): luminancePhase {phase (index into LUMINANCE_PHASES)} on the first tick of each phase, sourceId 0. */
   luminancePhase: 93,

@@ -80,8 +80,34 @@ fall back to a longer cooldown after a break before dropping it.
 - `src/game/hud/round-view.test.ts`
 - `src/game/app/training-frame-data.ts`
 - `src/game/app/training-frame-data.test.ts`
+- `src/core/sim/systems/death.ts`
+- `src/core/data/text-ids.ts`
+- `src/core/data/text-ids.test.ts`
+- `src/core/version.ts`
+- `src/game/hud/action-bar-tips.ts`
+- `src/ui/screens/help-guide.ts`
+- `tools/gen/record-golden.ts`
+- `docs/ARCHITECTURE.md`
+- `docs/DETERMINISM.md`
+- `docs/ACCESSIBILITY.md`
+- `docs/adr/0013-trunk-based-wps-and-flags.md`
+- `tests/repo/docs-claims-adr-0013-1218bq.test.ts`
+- `tests/repo/fun-metrics.test.ts`
+- `src/core/flags.test.ts`
+- `src/core/sim/clock.test.ts`
+- `src/core/sim/match.test.ts`
+- `src/core/sim/systems/arcade/run.test.ts`
+- `src/core/tester/tester.test.ts`
+- `src/core/agents/scripted-ai/arcade-footsies-match.test.ts`
+- `src/core/agents/scripted-ai/arcade-moth.test.ts`
+- `src/core/agents/scripted-ai/arcade-observation.test.ts`
+- `src/core/agents/scripted-ai/arcade-tags.test.ts`
+- `src/core/agents/scripted-ai/arcade-trap-flag-matrix-match.test.ts`
+- `src/game/scenes/every-move-draws.dom.test.ts`
+- `src/game/scenes/run-refusal.dom.test.ts`
+- `tests/repo/arch-arcade-numbers-doc.test.ts`
 
-## Rules as built (both off)
+## Rules as built (both on by default)
 
 - Flags: `experimentalRunBoost` (A) and `experimentalRunStunBreak` (B), renamed from two flags nothing read.
 - Only a press made after the hit breaks (one made during the hit-stop counts). A press before the hit does not.
@@ -92,15 +118,58 @@ fall back to a longer cooldown after a break before dropping it.
 - A hero hit while running has spent that run, so cannot break until the cooldown ends.
 - A plain hit that lengthens a Super's stun past the raised cooldown leaves that last part breakable.
 - Echo, Treenoc and Wispera primaries root, and a root refuses the break.
+- A knockout ends the hero's run (`death.ts`, one `runEnded` with reason interrupted), with the switches on or off.
 - The view's `runBreakReady(id)` is the sim's own test (`runBreakReady` in `arcade/run.ts`, which `startRun` also
   uses): the Run tile says "Run: break free" and the fight line "Run breaks free" when a press would break the stun.
 
 ## Progress
 
 - DONE slice: built switched off (both flags, tests, the computer opponent's break, the lock tool's `runTap` victim)
-- OPEN slice: measure off / A / A+B in 1v1 and 2v2 (`TTE_SIM_FLAGS`), then switch on with SIM_VERSION, goldens,
-  baselines, help text and the training frame data
+- DONE slice: SIM_VERSION 192 assembled with rests-slows-and-wall-shots-right-1228: goldens re-recorded, pins re-measured, and a
+  first-guess 2v2 life re-fit of Ishimi, Brazgor, Vortigal and Echo with 3v3 life unchanged (docs/BALANCE.md)
+- DONE slice: second life step after the coordinator's 64-seed measurement: Quarrak only, 2v2 55.8 -> 50.5 % (team life -4.4 %,
+  3v3 life unchanged) and 1v1 39.8 -> 41.2 % (`hpPm` 3796 -> 3872); Ishimi and Brazgor 1v1 moves accepted (docs/BALANCE.md)
+- OPEN slice: the coordinator's final full measurement, the balance baselines, and real-game screenshots
+- DONE slice: switch-on prepared without recordings: the knockout fix, both defaults on, tooltips, the Help Run line,
+  docs and the tests that pinned the old values
 - DONE slice: cues, shown only when the match's own flags make them happen: a speed streak on a boosted run (two still
   chevrons with reduced motion), a shard burst and BREAK FREE at a stun break, the "Run: break free" words, and the
   Training frame data's run length
-- DONE slice: the view read-out `runBreakReady`, one predicate shared with `startRun`; behaviour unchanged, flags still off
+- DONE slice: both flags checked on headless before measuring, with the switch-on checklist (below)
+- DONE slice: the view read-out `runBreakReady`, one predicate shared with `startRun`; behaviour unchanged
+
+## Checks with both flags on (2026-12-28, headless, on top of the stronger computer opponent, SIM_VERSION 189)
+
+No bug that needs both flags was found, so no code changed.
+
+- Fuzz (random and Hard computer plus extra Run presses; 1v1, 2v2, 3v3; all 26 released heroes): 6 seeds of 120
+  matches, each about 4,700 runs and 350 breaks. No Super-stun break, stacked or over-long run, cooldown going back,
+  run carried into a round, or snapshot/restore replay mismatch (mid-boost and mid-break included).
+- Every hero against 94 states (idle, moving, each attack offset, charge, dash, wall, root, slow, haste, stun, KO,
+  intro): 2193 runs, each ended within 150 ticks with a 250 tick cooldown. Zephra's secondary moves faster than a
+  boosted run by its own motion.
+- Both sides: same hero, same stun, same press on both teams gives identical Run state (26 heroes, 500 ticks).
+- Every hero's Super (156 casts) with Run mashed: never broken. Replays of 1v1, 2v2 and 3v3 validate and play back.
+- Computer against computer, 60 1v1 fights per level, Arcade rules, off then on (hits landed / fights with 0 hits /
+  round time-outs / runs / breaks): Easy 6888/0/17/0/0 both ways; Normal 6410/0/4/426/0 then 6461/0/3/662/165;
+  Hard 5800/0/2/502/0 then 5674/0/2/633/183. Every match finished.
+
+Behaviour to watch when measuring (by design, not bugs): a held Super press can fire on the tick of a break; parry and
+guard-break stuns can be broken; after a break the usual stun-immune window still runs, so the next hit does not stun;
+the computer breaks on the first tick it may, with no reaction delay.
+
+The older knockout bug (a hero knocked out with no partner stayed "running") is fixed: `deathSystem` calls `endRun`,
+tested in `run.test.ts`. It also changes event streams with the switches off, so it moves with the re-record.
+
+## Switch-on checklist
+
+Done on this branch (items 1, 3, 4, 6, 9, 10): defaults on, the knockout fix, tooltips, docs, the Help line, tests.
+
+Left:
+
+- The balance baselines (`pnpm balance:record`, 1v1 and team sizes), then the `docs/BALANCE.md` numbers.
+- Check with real-game screenshots what follows the flags without edits: Help and Guide words, Training frame data,
+  action bar ("Run: break free"), the BREAK FREE call-out, speed streak and chevrons.
+- Who gets Run: Versus, World Tour, Daily, Survival, Online, Training, Tutorial, the demo match and a board fight played
+  in the Arena. Not: an auto-resolved board fight (`boardFightSetup`) and the Classic chapters. Online peers must share
+  the SIM_VERSION.

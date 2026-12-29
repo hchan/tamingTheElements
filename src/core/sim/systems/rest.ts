@@ -40,7 +40,8 @@ export function restSystem(world: SimWorld): void {
     const next = (s.hp[id] ?? 0) + (arcade ? (max * REST_HEAL_PM) / 1000 : max * REST_HEAL_FRACTION);
     const cap = s.restCap[id] ?? 0;
     if (next > cap) {
-      s.hp[id] = cap;
+      // Arcade: a hero healed above its cap before the tag keeps that health (a rest tick never takes any).
+      s.hp[id] = arcade ? Math.max(cap, s.hp[id] ?? 0) : cap;
       s.expireTick[id] = 0;
     } else {
       s.hp[id] = next;

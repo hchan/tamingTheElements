@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_SIM_FLAGS, decodeFlags, encodeFlags, FLAG_NAMES, flagBits, hasTesterFlags, SIM_FLAG_BIT_LIMIT, TESTER_FLAG_NAMES } from '../../src/core/flags';
+import { DEFAULT_SIM_FLAGS, decodeFlags, encodeFlags, FLAG_NAMES, hasTesterFlags, SIM_FLAG_BIT_LIMIT, TESTER_FLAG_NAMES } from '../../src/core/flags';
 import { repoRoot as root } from './helpers/repo-root';
 
 const doc = readFileSync(resolve(root, 'docs/adr/0013-trunk-based-wps-and-flags.md'), 'utf8');
@@ -14,10 +14,10 @@ describe('ADR-0013 trunk-based WPs and typed default-off flags', () => {
     expect(existsSync(resolve(root, 'docs/BRANCHING.md'))).toBe(true);
   });
 
-  it('typed flags live in src/core/flags.ts and all default to off', () => {
+  it('typed flags live in src/core/flags.ts and only the finished Run switches default to on', () => {
     expect(existsSync(resolve(root, 'src/core/flags.ts'))).toBe(true);
-    expect(Object.values(DEFAULT_SIM_FLAGS).every((v) => v === false)).toBe(true);
-    expect(flagBits(DEFAULT_SIM_FLAGS)).toBe(0);
+    expect(FLAG_NAMES.filter((n) => DEFAULT_SIM_FLAGS[n])).toEqual(['experimentalRunBoost', 'experimentalRunStunBreak']);
+    expect(doc).toContain('a finished feature may turn its flag on by default');
   });
 
   it('flag names are the default table keys, within the bit limit', () => {

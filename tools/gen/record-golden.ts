@@ -9,7 +9,7 @@ import { characterId } from '../../src/core/data/ids';
 import { DEFAULT_SIM_FLAGS, assertNoTesterFlags } from '../../src/core/flags';
 import { serializeReplay } from '../../src/core/replay/format';
 import { ReplayRecorder } from '../../src/core/replay/recorder';
-import { GOLDEN_SETUP, recordBotMatch } from '../../src/core/replay/record-bots';
+import { CLASSIC_GOLDEN_FLAGS, GOLDEN_SETUP, recordBotMatch } from '../../src/core/replay/record-bots';
 import { createMatch, type MatchSetup } from '../../src/core/sim/match';
 import { step } from '../../src/core/sim/step';
 import { SIM_VERSION } from '../../src/core/version';
@@ -26,7 +26,7 @@ const OUT = new URL('../../tests/fixtures/replays/random-vs-random.replay.json',
 const SETUP_2V2: MatchSetup = {
   simVersion: SIM_VERSION,
   seed: 0xbeef,
-  flags: DEFAULT_SIM_FLAGS,
+  flags: CLASSIC_GOLDEN_FLAGS,
   chapter: 3,
   difficulty: 2,
   p1: [{ character: characterId('curomo'), xp: 30 }, { character: characterId('fiara'), xp: 10 }],

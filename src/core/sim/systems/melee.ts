@@ -276,7 +276,7 @@ function updateMelee(world: SimWorld, sink: EventSink, id: number, tick: number)
 }
 
 /**
- * Assist is hittable (flag yAssist, dark): a swing that did not hit the active hero this tick hits the enemy assistant it
+ * Assist is hittable (flag yAssist): a swing that did not hit the active hero this tick hits the enemy assistant it
  * overlaps (`arcade/assist-hit.ts`), once per swing (Hurricane: on its own interval, halving as usual). The attacker is
  * chosen as `applyHit` does. A Snag does damage only (no root).
  */

@@ -122,7 +122,7 @@ export const TRAP_DESCRIPTIONS: readonly string[] = [
 ];
 
 /**
- * Signature slot-3 traps (docs/design/signature-traps.md), by hero id: display name and one-line effect of each landed dark trap, shown in
+ * Signature slot-3 traps (docs/design/signature-traps.md), by hero id: display name and one-line effect of each landed trap, shown in
  * the Guide only while the hero's flag is on (src/ui/screens/guide-data.ts). Display strings only, the sim never reads them.
  */
 export const SIGNATURE_TRAP_TEXT: Readonly<Record<string, { readonly name: string; readonly effect: string }>> = {
@@ -143,5 +143,5 @@ export const SIGNATURE_TRAP_TEXT: Readonly<Record<string, { readonly name: strin
 /** Run Away (a ranged hero) and Run Towards (a melee hero), FUN-DESIGN 2.29: display strings only, the sim never reads them. */
 export const RUN_AWAY_NAME = 'Run Away';
 export const RUN_TOWARDS_NAME = 'Run Towards';
-export const RUN_AWAY_DESCRIPTION = 'Runs away from the foe for 5 s, still facing it. Move to stop early. Ready again 7 s after the run ends.';
-export const RUN_TOWARDS_DESCRIPTION = 'Runs at the foe for 5 s and sticks to it. Move to stop early. Ready again 7 s after the run ends.';
+export const RUN_AWAY_DESCRIPTION = "Runs away from the foe for 3 s, still facing it. Move to stop early. Ready 5 s after it ends. Press while stunned to break free, but not from a Super's stun.";
+export const RUN_TOWARDS_DESCRIPTION = "Runs at the foe for 3 s and sticks to it. Move to stop early. Ready 5 s after it ends. Press while stunned to break free, but not from a Super's stun.";

@@ -3,7 +3,7 @@ import { WEATHER_RAIN_BURN_TRIM_EVERY, WEATHER_WIND_DRIFT_EVERY } from './arcade
 /**
  * Ambient weather effects table (ideas/done/dynamic-weather-during-match.md, D4). One row per ambient kind, indexed by the
  * `AmbientKind` int (0 clear, 1 heatHaze, 2 ashFall, 3 rain, 4 storm, 5 fog, 6 dust, 7 sandstorm, 8 wind, 9 lightning). Small
- * integers only; 0 means "no effect". Read only while `WEATHER_EFFECTS_ENABLED` (default false), so goldens and balance do not move.
+ * integers only; 0 means "no effect". Read only while `WEATHER_EFFECTS_ENABLED`.
  * A cast weather (an ability) replaces the ambient row while it is active, it never stacks (`weatherEffectRow`).
  */
 export interface WeatherEffectRow {
