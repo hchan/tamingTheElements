@@ -101,4 +101,4 @@ Minor review findings, accepted and left as they are:
 - `src/game/input/keyboard-agent.ts`
 - `src/game/input/every-press.test.ts`
 - `ideas/done/every-press-counts-1228.md`
-
+- `tests/repo/no-dom-imports-in-tests.test.ts`
