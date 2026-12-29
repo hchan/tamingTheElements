@@ -56,6 +56,8 @@ export interface CcState {
   gait: number;
   /** +1 thrown (or facing) right, -1 left; a flung hero takes it from its real movement. */
   side: number;
+  /** The `side` the released hold had, so its release beat leans the same way (the foe may have moved since). */
+  releaseSide: number;
   /** A flung hero moving mostly upright: -1 up, +1 down, else 0. */
   lift: number;
   /** Tick the current kind began. */
@@ -74,7 +76,7 @@ export interface CcState {
 }
 function makeState(): CcState {
   return {
-    kind: 'none', age: 0, left: 0, total: 0, hold: 0, gait: 1, side: 1, lift: 0, startTick: 0, release: 'none', releaseTick: -1e9, releaseAge: 1e9,
+    kind: 'none', age: 0, left: 0, total: 0, hold: 0, gait: 1, side: 1, releaseSide: 1, lift: 0, startTick: 0, release: 'none', releaseTick: -1e9, releaseAge: 1e9,
     releaseFresh: false, breakout: false, releaseSeq: 0, rootImmune: false,
   };
 }
@@ -268,6 +270,7 @@ export class CcTracker {
         break;
     }
     st.release = rel;
+    st.releaseSide = st.side;
     st.releaseTick = tick;
     st.releaseSeq++;
   }
