@@ -107,7 +107,7 @@
     "light-cycle.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "loading-splash-shot.spec.ts": { "sec": 2, "tests": 1, "srcTests": 1 },
     "manual-fx-age.spec.ts": { "sec": 35, "tests": 1, "srcTests": 1 },
-    "match-end.spec.ts": { "sec": 16, "tests": 2, "srcTests": 2 },
+    "match-end.spec.ts": { "sec": 16, "tests": 2, "srcTests": 3 },
     "menu-showcase.spec.ts": { "sec": 9, "tests": 4, "srcTests": 3 },
     "min-text-shots.spec.ts": { "sec": 120, "tests": 4, "srcTests": 4 },
     "nykra-void-rim.spec.ts": { "sec": 30, "tests": 3, "srcTests": 3 },

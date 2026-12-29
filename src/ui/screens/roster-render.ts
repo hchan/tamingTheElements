@@ -42,6 +42,8 @@ export function stackRows(c: RenderView, s: SideIx, local = false): StackRow[] {
   const team = c.teams[s];
   const size = Math.max(1, team.slots.length);
   const assists = s === 0 && c.o.assistFields !== undefined && size > 1 && !local;
+  // Both sides fight at side 1's team size, though the computer only shows its starter here (its partners are drawn later).
+  const fighting = Math.max(1, c.teams[0].slots.length);
   const target = team.ready || c.aim !== s ? -1 : team.slots.findIndex((x) => x === null || !x.mine);
   return c.o.sides[s].map((name, i): StackRow => {
     const id = c.o.rowId?.(name) ?? `roster-${name}`;
@@ -57,7 +59,7 @@ export function stackRows(c: RenderView, s: SideIx, local = false): StackRow[] {
         id: hero,
         name: shortName(hero),
         element: getCharacter(hero).element,
-        stats: `HP ${String(heroLife(hero, size, c.o.difficulty?.(s) ?? 1))} · Spd ${String(heroSpeed(hero))}`,
+        stats: `HP ${String(heroLife(hero, fighting, c.o.difficulty?.(s) ?? 1))} · Spd ${String(heroSpeed(hero))}`,
         abilities: abilityChips(hero).map((a) => ({ mark: a.mark, title: `${a.name} (${a.kind})` })),
         abilitiesTitle: abilitiesSpeech(hero),
         assist: assists ? assistLabel(hero) : undefined,
