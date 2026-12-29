@@ -13,6 +13,7 @@ import { KeyboardAgent } from '../input/keyboard-agent';
 import { P2_BINDINGS, playerOneForLocalTwo } from '../input/local-two';
 import { getBindings, type Bindings } from '../platform/input/bindings';
 import { getPadDeadzone } from '../platform/input/pad-bindings';
+import { screenCovered } from '../platform/input/screen-cover';
 import { SEAT_DEVICE_EVENT, type SeatDevice } from '../platform/battle-window-events';
 import { cameByPad, createPlayerOneClaim, notePlayerOneKey, notePlayerOnePad, playerOnePad, playersPads, playerTwoSeats } from '../platform/input/pad-join';
 import { followPads, forgetLostPads, lastDevice, padsAtStart, padUsed } from '../platform/input/pad-used';
@@ -173,6 +174,7 @@ function createPlayerOne(ctx: ArenaInputContext, seat: Seat, dialog: PauseDialog
     gamepad: seat.pad,
     onKeyUse: () => { seat.names.usedKey(); },
     dialogOpen: () => dialog.isOpen,
+    covered: screenCovered, // an online match goes on stepping under "The graphics stopped."
     // Legacy Shift-Q / X / C cheats exist only in tester mode (docs/TESTER-MODE.md).
     cheatsEnabled: launch.tester !== undefined,
     arcade,
