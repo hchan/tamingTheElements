@@ -1,7 +1,7 @@
 import { createIdbSaveStore, idbAvailable } from './idb-save-store';
 import { browserStorage, createLocalSaveStore } from './local-save-store';
 import { notify } from './notices';
-import { createMemoryStorage, type Result, type SaveStore, type StorageAdapter } from './save-store';
+import { createMemoryStorage, markAhead, type Result, type SaveStore, type StorageAdapter } from './save-store';
 
 export const SAVE_IN_MEMORY_ONLY = 'Not saved: this browser blocks storage, so your progress is lost when you leave this page.';
 
@@ -15,6 +15,24 @@ function sessionOnly(store: SaveStore): SaveStore {
     ...store,
     save: (state, rebase) => store.save(state, rebase).then(warn),
     importJson: (text) => store.importJson(text).then(warn),
+  };
+}
+
+/** localStorage standing in for the database: each change is marked, so the database takes it when it opens again. */
+function standIn(ls: StorageAdapter, now: () => number): SaveStore {
+  const store = createLocalSaveStore(ls, now);
+  const marked = <T>(r: Result<T>): Result<T> => {
+    if (r.ok) markAhead(ls, 'saved');
+    return r;
+  };
+  return {
+    ...store,
+    save: (state, rebase) => store.save(state, rebase).then(marked),
+    importJson: (text) => store.importJson(text).then(marked),
+    clear: () => {
+      markAhead(ls, 'cleared');
+      return store.clear();
+    },
   };
 }
 
@@ -34,7 +52,7 @@ function idbOrElse(ls: StorageAdapter | undefined, now: () => number): SaveStore
   let other: SaveStore | undefined;
   const idb = createIdbSaveStore(ls, now, {
     onOpenError: (e) => {
-      if (refusedForGood(e, ls)) other ??= ls ? createLocalSaveStore(ls, now) : inMemory(now);
+      if (refusedForGood(e, ls)) other ??= ls ? standIn(ls, now) : inMemory(now);
     },
   });
   const run = async <T>(op: (s: SaveStore) => Promise<Result<T>>): Promise<Result<T>> => {
@@ -74,7 +92,7 @@ let clock: () => number;
 /** Best available store: IndexedDB (mirrored to localStorage) when present, else localStorage, else memory. */
 export function createSaveStore(now: () => number): SaveStore {
   const ls = browserStorage();
-  if (!idbAvailable()) return ls ? createLocalSaveStore(ls, now) : inMemory(now);
+  if (!idbAvailable()) return ls ? standIn(ls, now) : inMemory(now);
   clock = now;
   if (shared?.idb !== globalThis.indexedDB || shared.mirror !== ls) {
     shared = { idb: globalThis.indexedDB, mirror: ls, store: idbOrElse(ls, () => clock()) };

@@ -27,12 +27,14 @@ pick screens.
 - src/game/platform/storage/idb-save-store.ts
 - src/game/platform/storage/local-flag.ts
 - src/game/platform/storage/local-save-store.ts
+- src/game/platform/storage/save-store.ts
 - src/game/platform/volume-setting.ts
 - src/ui/screens/pick-input.ts
 - src/game/app/blocked-browser.dom.test.ts
 - src/game/audio/blocked-mute.dom.test.ts
 - src/game/platform/blocked-settings.dom.test.ts
 - src/game/platform/storage/blocked-storage.dom.test.ts
+- src/game/platform/storage/refused-then-opened.dom.test.ts
 - src/ui/screens/blocked-gamepad.dom.test.ts
 - ideas/done/blocked-browser-features-1228.md
 
@@ -40,6 +42,9 @@ pick screens.
 
 - A refused IndexedDB now falls back to localStorage, or to page memory with the "Not saved" notice
   (`src/game/platform/storage/blocked-storage.dom.test.ts`).
+- What was saved or cleared while it was refused is marked (`Taming the Elements.ahead`) and taken into the database
+  when it opens again, so the older record there does not replace it
+  (`src/game/platform/storage/refused-then-opened.dom.test.ts`).
 - Device settings and mute hold for the page without localStorage (`src/game/platform/blocked-settings.dom.test.ts`,
   `src/game/audio/blocked-mute.dom.test.ts`).
 - World Tour and Board runs that storage refuses survive leaving the screen; a refused gamepad does not stop the join-in

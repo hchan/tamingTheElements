@@ -3,7 +3,18 @@ import { migrate, newEmptyState, type SaveV2 } from '@core/menu-index';
 import { createLocalSaveStore, readStoredJson } from './local-save-store';
 import { notify } from './notices';
 import { repairNotice, repairSave, type SaveRepair } from './repair-save';
-import { DAMAGED_KEY, SAVE_KEY, errorMessage, isRecord, type Rebase, type Result, type SaveStore, type StorageAdapter } from './save-store';
+import {
+  AHEAD_KEY,
+  DAMAGED_KEY,
+  SAVE_KEY,
+  errorMessage,
+  isRecord,
+  markAhead,
+  type Rebase,
+  type Result,
+  type SaveStore,
+  type StorageAdapter,
+} from './save-store';
 
 const CHANNEL_NAME = 'tte-save';
 
@@ -186,6 +197,45 @@ async function findNewestGoodCopy(d: Db, mirror: StorageAdapter | undefined, sin
   return copy.savedAt >= since ? copy : undefined;
 }
 
+/** Clears the localStorage copy; with `owed`, the database could not be cleared and still has to be. */
+function forgetMirror(mirror: StorageAdapter | undefined, owed: boolean): void {
+  try {
+    mirror?.removeItem(SAVE_KEY);
+    mirror?.removeItem(DAMAGED_KEY);
+    mirror?.removeItem(AHEAD_KEY);
+    if (owed && mirror) markAhead(mirror, 'cleared');
+  } catch {
+    // mirror unavailable: nothing to clear
+  }
+}
+
+/**
+ * The database takes what was saved or cleared while it was refused, whatever the clocks of the two say. The record of a
+ * newer version of the game is left alone.
+ */
+async function takeMirrorChange(d: Db, mirror: StorageAdapter | undefined): Promise<void> {
+  const change = mirror?.getItem(AHEAD_KEY);
+  if (change == null) return;
+  const copy = readMirror(mirror);
+  if (change !== 'cleared' && !copy) return;
+  const tx = d.transaction(['saves', 'backups', 'meta'], 'readwrite');
+  const saves = tx.objectStore('saves');
+  const backups = tx.objectStore('backups');
+  const meta = tx.objectStore('meta');
+  const old = await saves.get(SLOT);
+  const read = isRecord(old) ? migrate(old) : undefined;
+  if (read && !read.ok && read.error.kind === 'future-version') return tx.done;
+  if (change === 'cleared') await Promise.all([saves.clear(), backups.clear(), meta.clear()]);
+  else if (old !== undefined && !read?.ok) await meta.put(old, DAMAGED_SLOT);
+  if (copy) {
+    await backups.add(copy);
+    await trimBackups(backups);
+    await saves.put(copy, SLOT);
+  }
+  await tx.done;
+  mirror?.removeItem(AHEAD_KEY);
+}
+
 /**
  * The live save. When it cannot be read: itself with damaged settings reset, else the newest good backup or localStorage
  * copy, else itself with the damaged progress dropped. Undefined when nothing is stored.
@@ -264,6 +314,12 @@ export function createIdbSaveStore(
     });
     return p;
   };
+  /** The database, first brought up to date with a change made while it was refused. */
+  const upToDate = async (): Promise<Db> => {
+    const d = await db();
+    await takeMirrorChange(d, mirror);
+    return d;
+  };
   const self = tabId(now);
   const channel = options.channel === undefined ? defaultChannel() : options.channel;
   warnOnOtherTabSave(channel, self, say);
@@ -279,7 +335,7 @@ export function createIdbSaveStore(
 
   /** Atomic: the new record goes into `backups` (trimmed to the last 5) and `saves` in one transaction. */
   const persist = async (state: SaveV2, rebase?: Rebase): Promise<SaveV2> => {
-    const d = await db();
+    const d = await upToDate();
     const tx = d.transaction(['saves', 'backups', 'meta'], 'readwrite');
     // A record nothing can read (Start a new save, or an import) is set aside: it is never the only copy that is lost.
     const old = await tx.objectStore('saves').get(SLOT);
@@ -300,7 +356,7 @@ export function createIdbSaveStore(
     return stamped;
   };
 
-  const current = async (): Promise<Result<SaveV2> | undefined> => readStored(await db(), mirror, say);
+  const current = async (): Promise<Result<SaveV2> | undefined> => readStored(await upToDate(), mirror, say);
 
   /** First run: import whatever localStorage holds (migrating v0, backing it up raw). */
   const importFromMirror = async (): Promise<Result<SaveV2>> => {
@@ -319,18 +375,18 @@ export function createIdbSaveStore(
       }),
     save: (state, rebase) => guarded(async () => ({ ok: true, value: await persist(state, rebase) })),
     clear: async () => {
+      /** What the database still has to be told, when it could not be cleared now. */
+      let owed = false;
       try {
         const d = await db();
         const tx = d.transaction(['saves', 'backups', 'meta'], 'readwrite');
         const stores = [tx.objectStore('saves'), tx.objectStore('backups'), tx.objectStore('meta')];
         await Promise.all([...stores.map((s) => s.clear()), tx.done]);
-      } catch {
-        // nothing to clear if the database is unavailable
+      } catch (e) {
+        // A newer version's database is not this page's to forget.
+        owed = !(e instanceof Error && e.name === 'VersionError');
       }
-      try {
-        mirror?.removeItem(SAVE_KEY);
-        mirror?.removeItem(DAMAGED_KEY);
-      } catch { /* mirror unavailable: nothing to clear */ }
+      forgetMirror(mirror, owed);
     },
     exportJson: () =>
       guarded(async () => {
