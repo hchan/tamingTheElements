@@ -53,7 +53,7 @@ describe('CharacterView hit flash and jitter (V6)', () => {
     expect(img.x).toBe(base);
   });
 
-  it('counts rendered frames, holds while paused, beats the frozen tint and clears it after; the sprite is never flash-tinted', () => {
+  it('ages one beat a drawn frame at 60 Hz, holds while paused, beats the frozen tint and clears it after; the sprite is never flash-tinted', () => {
     const { view, img } = make();
     const frozen = withFlags(EntityFlag.alive | EntityFlag.frozen);
     view.apply(frozen, 0, 1);

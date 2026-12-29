@@ -201,8 +201,11 @@ function holdAction(b: HTMLButtonElement, action: Parameters<typeof actionKeyLab
     byKey = false;
     sync();
   };
+  // No browser menu over the fight.
+  b.addEventListener('contextmenu', (e) => { e.preventDefault(); });
   b.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    if (e.button > 0) return; // the main button only
     if (press()) {
       touchHaptic();
       byPointer = true;

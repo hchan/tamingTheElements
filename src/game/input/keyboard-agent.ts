@@ -74,13 +74,32 @@ const ACTION_MASK: Command = Cmd.super | Cmd.weather | Cmd.charge;
 /** The Tab pseudo-code `attach` feeds in for a Run Tab (see `tabRun`); never bindable. */
 const TAB = 'Tab';
 
-/** Firefox opens its Quick Find bar on these, which takes the focus off the fight; a key the game uses is kept from the browser. */
+/**
+ * Firefox opens its Quick Find bar on these, which takes the focus off the fight; a key the game uses is kept from the browser.
+ * Its US key codes, and what it types: other layouts print `'` and `/` on fight keys (AZERTY 4, Swiss and Spanish Minus).
+ */
 const QUICK_FIND: ReadonlySet<string> = new Set(['Slash', 'Quote']);
+const QUICK_FIND_CHARS: ReadonlySet<string> = new Set(['/', "'"]);
+
+/** The browser scrolls the page with these: under a fight, one the game uses must not move the page as well. */
+const SCROLL_KEYS: ReadonlySet<string> = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End']);
 
 const isTyping = (t: EventTarget | null): boolean => {
   const n = t as { tagName?: string; isContentEditable?: boolean } | null;
   return n?.isContentEditable === true || n?.tagName === 'INPUT' || n?.tagName === 'TEXTAREA' || n?.tagName === 'SELECT';
 };
+
+/** The keys that press or follow a focused control (the menu keys give a link Space too), and what counts as one. */
+const PRESS_KEYS: ReadonlySet<string> = new Set(['Space', 'Enter', 'NumpadEnter']);
+const PRESSABLE = 'a[href], button, summary, input, select, textarea';
+
+/** True when a Space or Enter aimed at `t` belongs to a focused control on show: the hero must not act on it too. */
+function pressesControl(code: string, t: EventTarget | null): boolean {
+  const el = t as Element | null;
+  if (!PRESS_KEYS.has(code) || typeof el?.matches !== 'function') return false;
+  // `data-fighter-keys`: a box over the fight whose buttons Space and Enter never press (join-in-keys.ts).
+  return el.matches(PRESSABLE) && el.closest('[hidden], [inert], [data-fighter-keys]') === null;
+}
 
 /** The four swap bits: sent once per press (a key, pad button or slot click), never while held. */
 export const SWAP_MASK: Command = Cmd.swap1 | Cmd.swap2 | Cmd.swap3 | Cmd.swap4;
@@ -255,19 +274,31 @@ export class KeyboardAgent implements Agent {
     // Live input is never restored.
   }
 
+  /** Only a bare Tab on the page or canvas is Run; every other Tab is left alone so focus can always leave. */
+  private isRunTab(k: KeyboardEvent): boolean {
+    const bare = !k.shiftKey && !k.ctrlKey && !k.altKey && !k.metaKey;
+    return k.code === TAB && this.opts.tabRun === true && bare && isTabRunTarget(k.target);
+  }
+
+  /**
+   * A bare press of a bound key the browser would act on too: Firefox's Quick Find, or a scroll of the page or canvas. The
+   * browser goes by what the key types, so `key` counts too (a numpad key with Num Lock off types an arrow).
+   */
+  private keptFromBrowser(k: KeyboardEvent): boolean {
+    if (k.ctrlKey || k.altKey || k.metaKey) return false;
+    const finds = QUICK_FIND.has(k.code) || QUICK_FIND_CHARS.has(k.key);
+    const scrolls = SCROLL_KEYS.has(k.code) || SCROLL_KEYS.has(k.key);
+    const taken = (finds && !isTyping(k.target)) || (scrolls && isTabRunTarget(k.target));
+    return taken && actionForCode(this.bindings, k.code) !== undefined;
+  }
+
   /** Listens on a window-like source; returns a detach function. */
   attach(source: KeyEventSource): () => void {
     const onKey = (type: 'down' | 'up') => (e: Event) => {
       const k = e as KeyboardEvent;
-      if (k.code === TAB) {
-        // Only a bare Tab on the page or canvas is Run; every other Tab is left alone so focus can always leave.
-        const bare = !k.shiftKey && !k.ctrlKey && !k.altKey && !k.metaKey;
-        if (type === 'down' && !(this.opts.tabRun === true && bare && isTabRunTarget(k.target))) return;
-        if (type === 'down') k.preventDefault();
-      } else if (type === 'down' && QUICK_FIND.has(k.code) && !k.ctrlKey && !k.altKey && !k.metaKey && !isTyping(k.target) && actionForCode(this.bindings, k.code) !== undefined) {
-        k.preventDefault();
-      }
-      this.handle({ type, code: k.code, shiftKey: k.shiftKey, ctrlKey: k.ctrlKey, repeat: k.repeat });
+      if (type === 'down' && (k.code === TAB ? !this.isRunTab(k) : pressesControl(k.code, k.target))) return;
+      if (type === 'down' && (k.code === TAB || this.keptFromBrowser(k))) k.preventDefault();
+      this.handle({ type, code: k.code, shiftKey: k.shiftKey, ctrlKey: k.ctrlKey, altKey: k.altKey, metaKey: k.metaKey, repeat: k.repeat });
     };
     const down = onKey('down');
     const up = onKey('up');
@@ -278,6 +309,11 @@ export class KeyboardAgent implements Agent {
     const menu = (e: Event) => {
       if (!e.defaultPrevented) this.releaseAll();
     };
+    // The Tab wrap listens on the document, ahead of the window: a Run Tab is claimed on the way down, so focus stays put.
+    const claim = (e: Event) => {
+      if (this.isRunTab(e as KeyboardEvent)) e.preventDefault();
+    };
+    source.addEventListener('keydown', claim, true);
     source.addEventListener('keydown', down);
     source.addEventListener('keyup', up);
     source.addEventListener('blur', blur);
@@ -286,6 +322,7 @@ export class KeyboardAgent implements Agent {
     source.addEventListener('contextmenu', menu);
     return () => {
       source.removeEventListener('contextmenu', menu);
+      source.removeEventListener('keydown', claim, true);
       source.removeEventListener('keydown', down);
       source.removeEventListener('keyup', up);
       source.removeEventListener('blur', blur);

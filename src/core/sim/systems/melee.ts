@@ -223,7 +223,8 @@ function updateMelee(world: SimWorld, sink: EventSink, id: number, tick: number)
   const casterDead = isDead(world, caster);
 
   if (defId === HURRICANE) {
-    if (casterDead) {
+    // An Arcade knockout keeps `alive`, so read `dead` too; a tagged-out caster's whirlwind goes on.
+    if (casterDead || (isArcade(s) && ((s.flags[caster] ?? 0) & EntityFlag.dead) !== 0)) {
       release(world, id);
       return;
     }

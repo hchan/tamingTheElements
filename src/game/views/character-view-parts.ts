@@ -8,14 +8,18 @@ import { brightFloorNow, floorElementNow } from './floor-state';
 export const CLASSIC_SPRITE_SCALE = 1.4;
 export const FROZEN_TINT = 0x88ccff;
 /**
- * Hit flash (FUN-DESIGN section 3, VISUAL-QA V6): a bright additive wash for 2 rendered frames, then the hit tint for 8 (red in
+ * Hit flash (FUN-DESIGN section 3, VISUAL-QA V6): a bright additive wash for 2 beats (1/60 s each), then the hit tint for 8 (red in
  * Classic, so a hit reads as an injury). Additive, not a solid fill: a fill paints every opaque or soft-edged texel pure white
  * and reads as a hard rectangle; adding light keeps the baked outline and shading, so the flash follows the silhouette.
  */
 export const FLASH_FILL_FRAMES = 2;
-/** Presentation-only hit-stop: at most this many rendered frames the flash holds on a heavy hit (the sim is never paused). */
+/** Presentation-only hit-stop: at most this many beats the flash holds on a heavy hit (the sim is never paused). */
 export const MAX_HOLD_FRAMES = 6;
 export const FLASH_TINT_FRAMES = 8;
+/** One beat of the view timers: a frame of a 60 Hz screen, in ms. */
+export const BEAT_MS = 1000 / 60;
+/** Most beats one drawn frame ages the flash, so a slow computer still draws the fade. */
+export const MAX_BEATS_PER_FRAME = 4;
 /** Peak and tail of the flash light, as the alpha of an additive copy of the sprite (so it can only light texels the sprite has). */
 export const FLASH_WASH_ALPHA = 0.38;
 export const FLASH_TAIL_ALPHA = 0.12;

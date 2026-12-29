@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import { CAPTURE_HEALTH_FRACTION, Cmd, RoundPhase, StatusId, type Command, type RenderActionBar, type RenderView } from '@core/index';
-import { ACTION_ICON, ACTION_SHEET, gradedTexture, BAR_Y, CAPTURE_NOTICE_TICKS, SLOT_SIDE, slotX } from './action-bar';
+import { ACTION_ICON, ACTION_SHEET, BAR_Y, CAPTURE_NOTICE_TICKS, SLOT_SIDE, slotX } from './action-bar';
 import { ActionBarView, type ScreenBox } from './action-bar-view';
 import { readoutTop } from './bar-groups';
 import { stunLineOf } from './stun-call-spot';
@@ -50,7 +50,7 @@ function asScene(stub: object): Phaser.Scene {
   return stub as unknown as Phaser.Scene;
 }
 
-type PointerFn = (p: { x: number; y: number; worldX: number; worldY: number }) => void;
+type PointerFn = (p: { x: number; y: number; worldX: number; worldY: number; button?: number }) => void;
 
 function rig(opts: { bar: RenderActionBar | undefined; styled?: boolean; place?: () => ScreenBox; width?: number; haveTexture?: boolean; arcade?: unknown; statuses?: { id: number; startTick: number; expireTick: number }[]; cam?: { zoom: number; scrollX: number; scrollY: number; width: number; height: number }; foe?: string; registry?: Map<string, unknown> }) {
   const gfx: Fake[] = [];
@@ -86,7 +86,7 @@ function rig(opts: { bar: RenderActionBar | undefined; styled?: boolean; place?:
   const v = new ActionBarView(scene, view, (c) => { emitted.push(c); }, 0, undefined, opts.styled ?? false, opts.place);
   return {
     v, gfx, images, texts, emitted, frames, state, scene, view,
-    click: (x: number, y: number, world = { x, y }): void => { handler?.({ x, y, worldX: world.x, worldY: world.y }); },
+    click: (x: number, y: number, world = { x, y }, button = 0): void => { handler?.({ x, y, worldX: world.x, worldY: world.y, button }); },
     hover: (x: number, y: number): void => { mover?.({ x, y, worldX: x, worldY: y }); },
     hasHandler: (): boolean => handler !== undefined,
     offCalled: (): boolean => offCalled,
@@ -198,6 +198,14 @@ describe('ActionBarView', () => {
     r.click(mid(2).x, mid(2).y);
     r.click(mid(0).x, 10);
     expect(r.emitted).toHaveLength(2);
+  });
+
+  it('a right or middle click on a slot sends nothing', () => {
+    const r = rig({ bar: bar() });
+    r.v.update();
+    r.click(mid(0).x, mid(0).y, mid(0), 2);
+    r.click(mid(0).x, mid(0).y, mid(0), 1);
+    expect(r.emitted).toEqual([]);
   });
 
   it('with a panned camera the click uses the screen position in logical px, not the world position', () => {
@@ -449,15 +457,6 @@ describe('water element box and tip follow the withMagic flag', () => {
     const text = shown([0, 0]);
     expect(text).toContain(`Tidecall\n${elementalEffect('water')}`);
     expect(text).not.toContain('Freeze');
-  });
-});
-
-describe('gradedTexture', () => {
-  it('returns the original key when the source has no canvas path, and reuses an existing graded copy', () => {
-    const none = asScene({ textures: { exists: () => false, get: () => ({}) } });
-    expect(gradedTexture(none, 'abilities')).toBe('abilities');
-    const have = asScene({ textures: { exists: (k: string) => k === 'abilities~grim' } });
-    expect(gradedTexture(have, 'abilities')).toBe('abilities~grim');
   });
 });
 

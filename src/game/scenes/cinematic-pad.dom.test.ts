@@ -32,7 +32,7 @@ let off: (() => void) | undefined;
 /** One text object the scene made: its style, and whether it is on screen with what words. */
 interface Words { readonly style: { color?: string; backgroundColor?: string }; value: string; visible: boolean }
 
-function play(script: CinematicScript = PAGES): { texts: string[]; made: Words[]; ended: boolean[]; frame: () => void; press: (b: number) => void } {
+function play(script: CinematicScript = PAGES): { texts: string[]; made: Words[]; ended: boolean[]; frame: () => void; press: (b: number) => void; click: (button: number) => void } {
   Object.defineProperty(navigator, 'getGamepads', {
     configurable: true,
     value: () => [connected ? { index: 0, connected: true, axes: [0, 0], buttons: buttons.map((pressed) => ({ pressed })) } : null],
@@ -48,10 +48,13 @@ function play(script: CinematicScript = PAGES): { texts: string[]; made: Words[]
       setText: (s: string) => { if (s !== '') texts.push(s); words.value = s; return t; },
       setVisible: (v: boolean) => { words.visible = v; return t; },
     };
-    for (const k of ['setOrigin', 'setDepth', 'setInteractive', 'on']) t[k] = () => t;
+    for (const k of ['setOrigin', 'setDepth', 'setInteractive']) t[k] = () => t;
+    // The only text that listens is the Skip button.
+    t['on'] = (_e: string, fn: (p: { button: number }) => void) => { clicks.push(fn); return t; };
     return t;
   };
   const handlers = new Map<string, () => void>();
+  const clicks: ((p: { button: number }) => void)[] = [];
   const scene = Object.assign(new Cinematic(), {
     add: { text: (_x: number, _y: number, s: string, style: Words['style']) => text(s, style) },
     cameras: { main: {} },
@@ -72,7 +75,8 @@ function play(script: CinematicScript = PAGES): { texts: string[]; made: Words[]
     frame();
   };
   frame();
-  return { texts, made, ended, frame, press };
+  const click = (button: number): void => { for (const fn of clicks) fn({ button }); frame(); };
+  return { texts, made, ended, frame, press, click };
 }
 
 afterEach(() => {
@@ -155,5 +159,16 @@ describe('the story words over a bright picture', () => {
     expect([header?.visible, caption?.visible]).toEqual([true, false]);
     for (let i = 0; i < 20; i++) s.frame();
     expect([header?.visible, caption?.visible]).toEqual([false, true]);
+  });
+});
+
+describe('the Skip button and the mouse', () => {
+  it('a right or middle click does not skip the story; a left click does', () => {
+    const s = play();
+    s.click(2);
+    s.click(1);
+    expect(s.ended).toEqual([]);
+    s.click(0);
+    expect(s.ended).toEqual([true]);
   });
 });

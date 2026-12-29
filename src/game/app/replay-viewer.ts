@@ -251,7 +251,7 @@ function wireCopyText(
           // No clipboard permission: leave the text selected so it can be copied by hand.
           paste.value = text;
           paste.select();
-          status.textContent = `Copy the selected replay ${noun}.`;
+          status.textContent = `${link && !url ? 'Replay too long for a link. ' : ''}Copy the selected replay ${noun}.`;
         }
       })
       .catch((e: unknown) => {

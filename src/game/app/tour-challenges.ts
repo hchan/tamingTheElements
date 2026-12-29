@@ -87,7 +87,7 @@ interface LadderMove {
 
 /** Beside a Ladder result: which way the rung went, and that it was not kept when it was not. */
 export function ladderNote(won: boolean, { from, to, saved }: LadderMove): string {
-  const moved = won ? (to > from ? 'Up a rung!' : 'Top of the ladder!') : to < from ? 'Down a rung.' : 'Held your tier.';
+  const moved = won ? (to > from ? 'Up a rung!' : 'Top of the ladder!') : to < from ? 'Down a rung.' : 'No rung lost: this is the lowest rung of your tier.';
   return saved ? moved : `${moved} ${NOT_SAVED_NOTE}`;
 }
 
@@ -140,9 +140,10 @@ export function challengesCard(o: ChallengesOptions): HTMLElement {
   // The just-played result is shown on its own row; do not print it a second time in the intro.
   const best = dailyBest === o.result ? '' : dailyBest;
   const streak = survivalBestCaption(o.survivalBest ?? 0) ?? '';
-  const survivalBest = streak === o.resultNote ? '' : streak; // a run that did not beat it says it on its result row
+  const survivalBest = o.resultNote?.endsWith(streak) ? '' : streak; // a run that did not beat it says it on its result row
   const rung = o.ladderRung ?? 1;
-  const ladderLine = `Ladder${o.season ? ` ${o.season}` : ''}: climb one rung per win, a loss drops you one, never below your tier. Rung ${String(rung)} of ${String(CLIMB_RUNGS)}${climbYouUp(rung) ? ', You up' : ''}.`;
+  const climb = rung >= CLIMB_RUNGS ? 'you are at the top' : 'climb one rung per win';
+  const ladderLine = `Ladder${o.season ? ` ${o.season}` : ''}: ${climb}, a loss drops you one, never below your tier. Rung ${String(rung)} of ${String(CLIMB_RUNGS)}${climbYouUp(rung) ? ', You up' : ''}.`;
   const lines = [
     day
       ? `Daily Challenge: ${raceLabel(day.pick.player)} against ${raceLabel(day.pick.enemy)}. ${dailyTwist(o.date).label}. ${best}`.trim()

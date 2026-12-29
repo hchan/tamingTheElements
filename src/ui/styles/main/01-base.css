@@ -74,6 +74,14 @@ html[data-reduce-motion='true'] *::after {
   scroll-behavior: auto !important;
 }
 
+/* Windows high contrast swaps `color` but not a hand-set glyph fill: the gold-leaf headings (transparent fill over a gradient)
+   and the pale splash lettering would be blank or unreadable, so every glyph takes the forced text colour. */
+@media (forced-colors: active) {
+  * {
+    -webkit-text-fill-color: currentColor !important;
+  }
+}
+
 /* High contrast: stronger text and borders, no translucency. */
 html[data-high-contrast='true'] {
   --color-heading: #fff35c;

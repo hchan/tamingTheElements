@@ -110,6 +110,16 @@ function drawKind(s: SimState, team: number): number {
   return k;
 }
 
+/** A fighter that grew at a wall or the ceiling is moved back inside (it could not walk from outside). */
+function keepInArena(world: SimWorld, id: number): void {
+  const s = world.state;
+  const a = world.arena;
+  s.x[id] = Math.min(Math.max(s.x[id] ?? 0, a.x), a.x + a.w - (s.w[id] ?? 0));
+  s.y[id] = Math.min(Math.max(s.y[id] ?? 0, a.y), a.y + a.h - (s.h[id] ?? 0));
+  s.px[id] = Math.min(Math.max(s.px[id] ?? 0, a.x), a.x + a.w - (s.w[id] ?? 0));
+  s.py[id] = Math.min(Math.max(s.py[id] ?? 0, a.y), a.y + a.h - (s.h[id] ?? 0));
+}
+
 /** The gem pass (end of the `traps` slot): place at the first fight tick, expire power-ups, then pickups. */
 export function stepGems(world: SimWorld, sink: EventSink): void {
   const s = world.state;
@@ -141,7 +151,10 @@ export function stepGems(world: SimWorld, sink: EventSink): void {
       if (power >= 0) {
         endGemBuff(s, team); // a second pickup replaces the active power-up
         s.gems[TB(team, GemT.active)] = power + 1;
-        if (stage === FIRE && power === GemFire.giant) growGiant(s, id, team);
+        if (stage === FIRE && power === GemFire.giant) {
+          growGiant(s, id, team);
+          keepInArena(world, id);
+        }
         s.gems[TB(team, GemT.until)] = g + GEM_BUFF_TICKS;
       }
       sink.emit(id, SimEventKind.gemTaken, { team, gem: i, element: stage, power, x: gx, y: gy });

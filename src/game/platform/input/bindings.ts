@@ -107,6 +107,16 @@ export const RESERVED_CODES: ReadonlySet<string> = new Set([
   'ContextMenu',
   // Fullscreen toggle (presentation.ts) is hard-wired to F.
   'KeyF',
+  // What a browser reports for a key it cannot name: every such key would be this one binding.
+  'Unidentified',
+  // A keyboard's page keys: each press would leave or reload the fight.
+  'BrowserBack',
+  'BrowserForward',
+  'BrowserRefresh',
+  'BrowserStop',
+  'BrowserSearch',
+  'BrowserFavorites',
+  'BrowserHome',
   // The browser's own keys (help, find, reload, address bar, fullscreen, dev tools): the fight does not block them.
   ...Array.from({ length: 12 }, (_, i) => `F${String(i + 1)}`),
 ]);

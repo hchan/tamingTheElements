@@ -212,4 +212,46 @@ describe('lazyScreen', () => {
     expect(v.c.childNodes).toHaveLength(0);
     expect(location.hash).toBe('#settings');
   });
+
+  it('says Loading... with a way back while a slow chunk is on its way, then shows the screen with focus on it', async () => {
+    let resolve: (m: object) => void = () => undefined;
+    const c = document.createElement('div');
+    document.body.replaceChildren(c);
+    const make = lazyScreen(
+      () => new Promise<object>((r) => { resolve = r; }),
+      'X',
+      (_m, host) => { host.insertAdjacentHTML('beforeend', '<h1>Screen</h1>'); },
+      () => undefined,
+      () => '#help',
+    );
+    vi.useFakeTimers();
+    make(null).mount(c);
+    vi.advanceTimersByTime(30_000);
+    vi.useRealTimers();
+    expect(c.querySelector('h1')?.textContent).toBe('Loading...');
+    expect(c.querySelector('a')?.getAttribute('href')).toBe('#help');
+    resolve({});
+    await flushMacrotask();
+    expect(c.textContent).toBe('Screen');
+    expect(document.activeElement).toBe(c.querySelector('h1'));
+  });
+
+  it('takes Loading... away when the player leaves, and the late chunk draws nothing', async () => {
+    let resolve: (m: object) => void = () => undefined;
+    const c = document.createElement('div');
+    const mount = vi.fn();
+    const make = lazyScreen(() => new Promise<object>((r) => { resolve = r; }), 'X', mount, () => undefined);
+    vi.useFakeTimers();
+    const s = make(null);
+    s.mount(c);
+    vi.advanceTimersByTime(30_000);
+    expect(c.textContent).toContain('Loading...');
+    s.unmount();
+    vi.useRealTimers();
+    expect(c.childNodes).toHaveLength(0);
+    resolve({});
+    await flushMacrotask();
+    expect(mount).not.toHaveBeenCalled();
+    expect(c.childNodes).toHaveLength(0);
+  });
 });

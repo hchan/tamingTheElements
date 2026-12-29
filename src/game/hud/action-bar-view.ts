@@ -380,6 +380,7 @@ export class ActionBarView extends ActionBarSlotArt {
   }
 
   private readonly onPointer = (p: Phaser.Input.Pointer): void => {
+    if (p.button > 0) return; // the main button only
     // Fixed camera: world == logical. Panned camera: the bar is screen-fixed, so use the pointer's screen position in logical px.
     const at = this.boxPoint(p);
     const cmd = commandAt(this.slots, at.x, at.y);

@@ -1,7 +1,7 @@
 import { weatherEffectRow } from '../../../data/ambient-effects';
 import { WEATHER_EFFECTS_ENABLED } from '../../../data/arcade';
 import { now } from '../../clock';
-import { EntityFlag, EntityKind, MAX_ENTITIES, World as W, WeatherA, type SimState } from '../../state';
+import { ARCADE_WORLD_BASE, ArcadeW, EntityFlag, EntityKind, MAX_ENTITIES, World as W, WeatherA, type SimState } from '../../state';
 import { ambientInto } from './ambient-weather';
 import { stageOf } from './terrain';
 
@@ -15,10 +15,15 @@ import { stageOf } from './terrain';
 export function stepAmbientWeather(s: SimState, effects: boolean = WEATHER_EFFECTS_ENABLED): void {
   const w = s.weather;
   if (w.length === 0) return;
-  if (effects) windDrift(s);
+  if (effects && !weatherCalled(s)) windDrift(s);
   const stage = stageOf(s);
   w[WeatherA.stage] = stage;
   ambientInto(w, WeatherA.kind, stage, s.world[W.matchSeed] ?? 0, now(s));
+}
+
+/** True while a called (cast) weather shows: it replaces the sky, so the sky's own rain and wind do nothing (never stacked). */
+export function weatherCalled(s: SimState): boolean {
+  return (s.arcade[ARCADE_WORLD_BASE + ArcadeW.weather] ?? 0) !== 0;
 }
 
 /**

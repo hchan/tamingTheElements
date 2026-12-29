@@ -114,7 +114,7 @@ describe('a whole Survival run', () => {
     fresh.launch.onDecided?.(matchEnd(-1));
     fresh.launch.onEnd?.(matchEnd(-1));
     expect(text('.dailyResultLine')).toBe('Survival: 0 wins');
-    expect(text('.dailyResultNote')).toBe('Best: 40 wins');
+    expect(text('.dailyResultNote')).toBe('The fight was a draw, and a draw counts as a defeat. Best: 40 wins');
     expect(survivalBest()).toBe(40);
   });
 });

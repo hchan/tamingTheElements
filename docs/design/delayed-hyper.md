@@ -39,7 +39,7 @@ Data: `src/core/data/arcade-delayed-hyper.ts`, flag `DELAYED_HYPER_ENABLED = tru
   ARCADE_WORLD_BASE, so every Arcade hash/golden changes. Classic `arcade` is length 0 (Classic goldens unaffected).
 
 ## Findings (step 3): tag and teams
-- Teams of 3 exist (tag3.test.ts). `performSwap(world,sink,team,from,to)` (src/core/sim/systems/swap.ts, 243 lines) benches
+- Teams of 3 exist (tag3.test.ts). `performSwap(world,sink,team,from,to)` (src/core/sim/systems/swap.ts, 261 lines) benches
   `from`, puts `to` at `from`'s spot, writes SimState.teams TeamField.activeSlot + swapCooldownUntil (TAG_COOLDOWN_TICKS), then
   `tagEntrance` (arcade/tag.ts, 41 lines) casts the free primary entrance attack and emits tagIn.
 - `tagTargets` = living teammates in roster order (so after A->B it lists A first: a DHC needs its own cyclic pick).

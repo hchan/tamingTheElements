@@ -126,7 +126,8 @@ function matchMenuToggle(root: HTMLElement): MatchMenu {
     setPanel(open);
     return open;
   };
-  menu.addEventListener('click', press);
+  // Closed with a key: let go of the icon, or the next attack press opens the panel again.
+  menu.addEventListener('click', () => { if (!press()) menu.blur(); });
   // Space and Enter are attacks: a focused icon would open the panel again on the next one. Tab still reaches it.
   menu.addEventListener('mousedown', (e) => {
     e.preventDefault();

@@ -92,7 +92,8 @@ describe('priority 2: the Nexus', () => {
     const s = setup([[0, hero('fire'), NEXUS, NEXUS, 100], [0, hero('water'), 0, 0, 100], [1, hero('earth'), 5, 5, 10]]);
     for (let seed = 1; seed <= 10; seed++) {
       expect(chooseBoardMove(s, rng(seed), 'normal').pieceId).toBe(1);
-      expect(chooseBoardMove(s, rng(seed), 'hard').pieceId).toBe(1);
+      // Hard sees that the holder can take out the last enemy, which wins at once; that beats waiting to hold.
+      expect(chooseBoardMove(s, rng(seed), 'hard')).toMatchObject({ pieceId: 0, targetId: 2 });
     }
   });
 });

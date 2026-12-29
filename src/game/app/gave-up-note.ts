@@ -1,10 +1,17 @@
 import { announceLater, statusEl } from '@ui/dom';
+import type { ArcadeResult } from './arcade-setup';
 
 /**
  * A computer that gives up stops the fight at once, so wherever that win is reported says why (a bare win looks like a fault).
  * True for one foe and for a whole team.
  */
 export const GAVE_UP_LINE = 'The computer gave up.';
+/** A draw against the computer is stored as a defeat, so the result says so. */
+const DRAW_LINE = 'The fight was a draw, and a draw counts as a defeat.';
+
+type Ended = Pick<ArcadeResult, 'outcome' | 'gaveUp'>;
+/** Why the result reads as it does, when the fight alone does not show it. */
+const reasonLine = (r: Ended): string | undefined => (r.gaveUp ? GAVE_UP_LINE : r.outcome === 'draw' ? DRAW_LINE : undefined);
 /** Survival goes straight on to the next fight, so there the line is about the one before. */
 const LAST_ROUND_LINE = 'The computer gave up the last round.';
 const LAST_ROUND_MS = 5000;
@@ -26,12 +33,21 @@ function note(text: string): HTMLElement {
   return n;
 }
 
-/** Puts the line under the view's heading (at the top of a view without one). */
-export function showGaveUp(view: HTMLElement | undefined): void {
-  const n = note(GAVE_UP_LINE);
+/** Under the view's heading (at the top of a view without one). */
+function underHeading(view: HTMLElement | undefined, text: string): void {
+  const n = note(text);
   const heading = view?.querySelector('h1');
   if (heading) heading.after(n);
   else view?.prepend(n);
+}
+
+/** Says on a Versus result that the computer gave up (a draw there is its own title, not a defeat). */
+export const showGaveUp = (view: HTMLElement | undefined): void => { underHeading(view, GAVE_UP_LINE); };
+
+/** On a World Tour result: the reason, if there is one. */
+export function showReason(view: HTMLElement | undefined, r: Ended): void {
+  const line = reasonLine(r);
+  if (line) underHeading(view, line);
 }
 
 /** Over the next fight, clear of the action bar; it takes itself away. */
@@ -42,6 +58,8 @@ export function showGaveUpLastRound(host: HTMLElement): void {
   setTimeout(() => { n.remove(); }, LAST_ROUND_MS);
 }
 
-/** The note beside a challenge result, led by the line when the computer gave up. */
-export const gaveUpFirst = (gaveUp: boolean | undefined, rest: string | undefined): string | undefined =>
-  gaveUp ? [GAVE_UP_LINE, rest].filter(Boolean).join(' ') : rest;
+/** The note beside a challenge result, led by the reason when there is one. */
+export const reasonFirst = (r: Ended, rest: string | undefined): string | undefined => {
+  const line = reasonLine(r);
+  return line ? [line, rest].filter(Boolean).join(' ') : rest;
+};

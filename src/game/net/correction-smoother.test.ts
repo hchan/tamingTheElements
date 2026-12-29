@@ -25,4 +25,15 @@ describe('CorrectionSmoother', () => {
     s.begin(0, 1); s.apply(1, pos(100));
     s.begin(0, 2); const c = pos(50); s.apply(1, c); expect(c.x).toBe(50);
   });
+  it.each([15, 30, 144, 240])('blends for the same time on a %i Hz screen as at 60', (fps) => {
+    // What is left of a 21 px correction after 200 ms of frames.
+    const left = (hz: number): number => {
+      const s = new CorrectionSmoother();
+      s.begin(0, 1, 1000 / hz); s.apply(1, pos(100));
+      let x = 80;
+      for (let i = 0; i < hz / 5; i++) { s.begin(1, 2, 1000 / hz); const c = pos(80); s.apply(1, c); x = c.x; }
+      return x - 80;
+    };
+    expect(left(fps)).toBeCloseTo(left(60), 0);
+  });
 });

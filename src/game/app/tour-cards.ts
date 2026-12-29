@@ -121,7 +121,7 @@ export function overCard(r: TourRun, n: string, onAgain: () => void): HTMLElemen
     heading: 'Game over',
     panelElement: currentStage(r).location,
     panelInset: true,
-    lines: [`The tour ended at ${n}: no continues were left or you gave up.`, ...sum.lines],
+    lines: [`The tour ended at ${n}: ${r.continues > 0 ? 'you gave up' : 'no continues were left'}.`, ...sum.lines],
     actions: [{ id: TOUR_AGAIN_ID, label: 'Play again', onClick: onAgain }],
   });
   resultBackdrop(view, 'loss', r.hero[0]); // decoration only

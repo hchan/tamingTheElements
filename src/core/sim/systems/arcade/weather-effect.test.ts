@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OtKind, WEATHER_EFFECTS_ENABLED, WEATHER_RAIN_BURN_TRIM_EVERY } from '../../../data/arcade';
+import { OtKind, Weather, WEATHER_EFFECTS_ENABLED, WEATHER_RAIN_BURN_TRIM_EVERY } from '../../../data/arcade';
 import { characterId } from '../../../data/ids';
 import { DEFAULT_SIM_FLAGS } from '../../../flags';
 import { now } from '../../clock';
@@ -22,7 +22,7 @@ function duel(): SimWorld {
 }
 
 /** Applies burning or venom to id 1, forces the weather kind and the clock, runs the system once; returns the change in the end tick. */
-function expireDelta(kind: number, effects: boolean, onTrimTick = true, venom = false): number {
+function expireDelta(kind: number, effects: boolean, onTrimTick = true, venom = false, called: number = Weather.none): number {
   const w = duel();
   const s = w.state;
   applyOt(w, new EventSink(now(s)), 0, 1, venom ? OtKind.venom : OtKind.burning);
@@ -33,6 +33,7 @@ function expireDelta(kind: number, effects: boolean, onTrimTick = true, venom = 
   const t = now(s) + trim * 2;
   s.arcade[ARCADE_WORLD_BASE + ArcadeW.gameTick] = t - (t % trim) + (onTrimTick ? 0 : 1);
   s.weather[WeatherA.kind] = kind;
+  s.arcade[ARCADE_WORLD_BASE + ArcadeW.weather] = called;
   overTimeSystem(w, 0, new EventSink(now(s)), effects);
   return (s.status[b + StatusField.expire] ?? 0) - before;
 }
@@ -51,5 +52,16 @@ describe('weather effect: rain shortens burning (dark, WEATHER_EFFECTS_ENABLED)'
   });
   it('flag off: rain changes nothing', () => {
     expect(expireDelta(AmbientKind.rain, false)).toBe(0);
+  });
+});
+
+describe('a called weather replaces the sky (never stacks)', () => {
+  it('the sky rain does not trim burning while any called weather shows', () => {
+    for (const called of [Weather.sun, Weather.rain, Weather.sandstorm, Weather.gale, Weather.eclipse]) {
+      expect(expireDelta(AmbientKind.rain, true, true, false, called)).toBe(0);
+    }
+  });
+  it('the sky rain still trims burning with no called weather', () => {
+    expect(expireDelta(AmbientKind.rain, true, true, false, Weather.none)).toBe(-1);
   });
 });

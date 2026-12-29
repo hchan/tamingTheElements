@@ -170,7 +170,7 @@ characters 0.3% of max HP every 10 game ticks up to the rest cap (the red life),
 | 1 | input (`systems/arcade/input.ts`) | Arcade only (returns at once in Classic): press edges for the input buffer on every tick; stun and combo expiry (`recovered`, `comboEnded`), dash starts (`dashed`), guard meter regeneration and parry windows, the magic regen pass (`regenMagic` in `systems/arcade/magic.ts`, called from the per-team loop in `arcadeInputSystem` right after `guardTick` and before the bench heal, elemental and Cleanse casts; only with the `withMagic` flag, which production Arcade matches set), weather expiry and casts (`weatherEnded`, `weatherChanged`) on unfrozen ticks |
 | 2 | swap (`systems/swap.ts`) | implemented; Arcade: the tag and its entrance (`systems/arcade/tag.ts`, `tagIn`) |
 | 3 | movement (`systems/movement.ts`) | implemented |
-| 4 | traps (`systems/arcade/trap.ts`) | Arcade only (returns at once in Classic): plant, fuse, overlap and timeout (`trapPlaced`, `trapArmed`, `trapTriggered`; with `withSummons` a fire hero plants the Ember Moth, kind 5, which chases the foe and bursts, dark); stage hazards (`arcade/hazard.ts`) and, with `withWeather` (live in Arcade: `arcadeSetup` sets it), the ambient weather block `SimState.weather` (`arcade/ambient-weather-step.ts`, rewritten each tick from stage, match seed and game tick; length 0 when off, so no hash change; gameplay effects gated by `WEATHER_EFFECTS_ENABLED` (on): rain trims burning in `arcade/over-time.ts`, wind drifts projectiles one pixel every 5 ticks in `arcade/ambient-weather-step.ts`) run at its end |
+| 4 | traps (`systems/arcade/trap.ts`) | Arcade only (returns at once in Classic): plant, fuse, overlap and timeout (`trapPlaced`, `trapArmed`, `trapTriggered`; with `withSummons` a fire hero plants the Ember Moth, kind 5, which chases the foe and bursts, dark); stage hazards (`arcade/hazard.ts`) and, with `withWeather` (live in Arcade: `arcadeSetup` sets it), the ambient weather block `SimState.weather` (`arcade/ambient-weather-step.ts`, rewritten each tick from stage, match seed and game tick; length 0 when off, so no hash change; gameplay effects gated by `WEATHER_EFFECTS_ENABLED` (on): rain trims burning in `arcade/over-time.ts`, wind drifts projectiles one pixel every 5 ticks in `arcade/ambient-weather-step.ts`; neither while a called weather shows) run at its end |
 | 5 | abilities (`systems/abilities.ts`) | implemented: primary and secondary self-casts from the (buffered) command |
 | 6 | melee (`systems/melee.ts`) | implemented |
 | 7 | projectiles (`systems/projectile.ts`) | implemented |
@@ -218,7 +218,7 @@ a pure function of the tick and are never stored in state ([ADR 0009](adr/0009-e
 `src/game/audio/audio-manager.ts`) dedupe by this id, so rewinding or re-stepping never doubles an effect. In Arcade,
 `EventFx` drives hit feedback from `hitConfirmed` (flash, sparks by strength, damage number) and the `hitStop` after it
 (victim jitter until the freeze deadline, shake by strength or KO) and skips the paired `damage`; Classic keeps reacting to
-`damage`. `CharacterView` owns the tint and counts rendered frames for the flash; effects hold while the driver is paused.
+`damage`. `CharacterView` owns the tint and counts 60 Hz beats of drawn frames for the flash; effects hold while the driver is paused.
 
 ## RNG streams
 

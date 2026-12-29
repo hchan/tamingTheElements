@@ -41,6 +41,11 @@ export function growGiant(s: SimState, id: number, team: number): void {
   s.gems[TB(team, GemT.grown)] = id + 1;
 }
 
+/** True while fighter `id` is the one its team's Giant gem has grown. */
+export function gemGrown(s: SimState, id: number): boolean {
+  return (s.gems[TB(s.team[id] ?? 0, GemT.grown)] ?? 0) === id + 1;
+}
+
 /** Ends a team's power-up: gives a grown fighter its size back and clears the active kind, deadline and grown slot. */
 export function endGemBuff(s: SimState, team: number): void {
   const grown = (s.gems[TB(team, GemT.grown)] ?? 0) - 1;
@@ -57,15 +62,19 @@ export function endGemBuff(s: SimState, team: number): void {
   s.gems.fill(0, TB(team, GemT.active), TB(team, GemT.used));
 }
 
-/** Double missile: a freshly spawned bullet of a fire fighter under it doubles its hit size and damage (hp holds damage). */
-export function gemOnSpawn(s: SimState, owner: number, bullet: number): void {
+/**
+ * Double missile: a freshly spawned bullet of a fire fighter under it doubles its hit size and damage (hp holds damage). The wider
+ * box stays at or past the arena's left and top (as `fireBlastStep` does), or the despawn test deletes a shot fired from that wall.
+ */
+export function gemOnSpawn(world: SimWorld, owner: number, bullet: number): void {
+  const s = world.state;
   if (!gemPower(s, owner, FIRE, GemFire.doubleMissile)) return;
   const w = s.w[bullet] ?? 0;
   const h = s.h[bullet] ?? 0;
   const nw = (w * GEM_DOUBLE_PM) / 1000;
   const nh = (h * GEM_DOUBLE_PM) / 1000;
-  s.x[bullet] = (s.x[bullet] ?? 0) - (nw - w) / 2;
-  s.y[bullet] = (s.y[bullet] ?? 0) - (nh - h) / 2;
+  s.x[bullet] = Math.max(world.arena.x, (s.x[bullet] ?? 0) - (nw - w) / 2);
+  s.y[bullet] = Math.max(world.arena.y, (s.y[bullet] ?? 0) - (nh - h) / 2);
   s.px[bullet] = s.x[bullet] ?? 0;
   s.py[bullet] = s.y[bullet] ?? 0;
   s.w[bullet] = nw;

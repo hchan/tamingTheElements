@@ -163,7 +163,7 @@ describe('a whole Ladder climb', () => {
       const fight = await start();
       finish(fight, 1);
       const to = RUNG_AFTER_A_LOSS[rung - 1] as number;
-      expect(note()).toBe(to < rung ? 'Down a rung.' : 'Held your tier.');
+      expect(note()).toBe(to < rung ? 'Down a rung.' : 'No rung lost: this is the lowest rung of your tier.');
       expectRung(to);
       if (to === rung) {
         const rematch = await start();
@@ -176,7 +176,7 @@ describe('a whole Ladder climb', () => {
     recordClimbRung(SEASON, 10);
     openChallenges();
     finish(await start(), -1);
-    expect(note()).toBe('Down a rung.');
+    expect(note()).toBe('The fight was a draw, and a draw counts as a defeat. Down a rung.');
     expectRung(9);
 
     const given = await start();

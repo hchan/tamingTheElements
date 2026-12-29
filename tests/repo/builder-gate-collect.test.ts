@@ -14,10 +14,10 @@ const scratch = (): string => {
   return mkdtempSync(join(root, 'bgc-'));
 };
 
-/** A scratch git repo, so `gateDir` resolves `<repo>/.git/tte-gate` with no network or PC. */
+/** A scratch git repo, so `gateDir` resolves `<repo>/.git/tte-gate` with no network or PC. The limit is 2 min: on a busy PC `git init` once took over 30 s. */
 function gitRepo(): { repo: string; dir: string } {
   const repo = scratch();
-  expect(spawnSync('git', ['init', '-q'], { cwd: repo, timeout: 30_000 }).status).toBe(0);
+  expect(spawnSync('git', ['init', '-q'], { cwd: repo, timeout: 120_000 }).status).toBe(0);
   return { repo, dir: gateDir(repo) };
 }
 

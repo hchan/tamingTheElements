@@ -157,7 +157,7 @@ describe('Ladder fight result', () => {
   it('a loss on the floor holds the tier', async () => {
     const { climb } = mount();
     await fightLadder(climb, 'loss', 1);
-    expect(card()).toContain('Held your tier.');
+    expect(card()).toContain('No rung lost: this is the lowest rung of your tier.');
   });
 
   it('Back from the result returns to the picker with its Start button', async () => {

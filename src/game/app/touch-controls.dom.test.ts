@@ -238,3 +238,23 @@ describe('key labels follow the fighting-game preset (screen-reader list and bar
     expect(TOUCH.map((l) => touchKeyLabel(l))).toEqual(['5', '6', '7', '4', '8', '9', '0', '3', '-', '=', '`']);
   });
 });
+
+describe('touchButton and the other mouse buttons', () => {
+  it.each([1, 2])('mouse button %i does not press the slot or leave it the focus', (button) => {
+    const b = touchButton('Dash');
+    const captured = withCapture(b);
+    const e = new Event('pointerdown', { cancelable: true, bubbles: true });
+    Object.assign(e, { pointerId: 1, button });
+    b.dispatchEvent(e);
+    expect(events).toEqual([]);
+    expect(captured).toEqual([]);
+    expect(e.defaultPrevented).toBe(true); // or the click would focus it, and Space would then press it
+  });
+
+  it('a right click on a slot opens no browser menu over the fight', () => {
+    const b = touchButton('Dash');
+    const e = new MouseEvent('contextmenu', { cancelable: true, bubbles: true });
+    b.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(true);
+  });
+});

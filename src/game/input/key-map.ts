@@ -102,6 +102,8 @@ export interface KeyInput {
   readonly code: string;
   readonly shiftKey: boolean;
   readonly ctrlKey: boolean;
+  readonly altKey?: boolean | undefined;
+  readonly metaKey?: boolean | undefined;
   readonly repeat: boolean;
 }
 
@@ -131,14 +133,20 @@ export function reduceKey(
     held.delete(input.code);
     return { state: { held } };
   }
-  if (input.shiftKey && input.code === 'KeyP') return input.repeat ? { state } : { state, effect: 'pause' };
-  if (input.ctrlKey && input.code === 'KeyM') return input.repeat ? { state } : { state, effect: 'mute' };
-  const cheat = input.shiftKey && cheatsEnabled ? CHEATS[input.code] : undefined;
+  // Ctrl, Command and Alt chords are the browser's and the system's; Shift-P and Ctrl-M are ours only without the others.
+  const system = input.altKey === true || input.metaKey === true;
+  const chord = system || input.ctrlKey;
+  if (!chord && input.shiftKey && input.code === 'KeyP') return input.repeat ? { state } : { state, effect: 'pause' };
+  if (input.ctrlKey && !system && input.code === 'KeyM') return input.repeat ? { state } : { state, effect: 'mute' };
+  const cheat = input.shiftKey && !chord && cheatsEnabled ? CHEATS[input.code] : undefined;
   if (cheat !== undefined) return input.repeat ? { state } : { state, effect: cheat };
-  if (state.held.has(input.code)) return { state };
-  // A browser shortcut (Ctrl+S, Cmd+D) is not a game press. Ctrl and Command cannot be bound.
-  if (input.ctrlKey || [...state.held].some(isMeta)) return { state };
-  return { state: { held: new Set(state.held).add(input.code) } };
+  // A screenshot tool can take Command's key-up too: a later press that says it is up drops what was held under it.
+  const held = input.metaKey === false && [...state.held].some(isMeta) ? INITIAL_KEY_STATE.held : state.held;
+  if (held.has(input.code)) return { state };
+  // A browser shortcut (Ctrl+S, Cmd+D, Alt+Left) is not a game press. Ctrl, Command and Alt cannot be bound.
+  if (!isMeta(input.code) && (chord || [...held].some(isMeta))) return { state };
+  return { state: { held: new Set(held).add(input.code) } };
 }
 
-const isMeta = (code: string): boolean => code === 'MetaLeft' || code === 'MetaRight';
+/** A Command (Windows) key. */
+export const isMeta = (code: string): boolean => code === 'MetaLeft' || code === 'MetaRight';

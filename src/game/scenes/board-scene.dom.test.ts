@@ -101,7 +101,9 @@ describe('Board scene', () => {
   it('emits board-line when R is pressed over a piece, and nothing on an idle frame', () => {
     const { scene, emit, press } = make();
     scene.create(newBoardRun(1));
-    scene.update(0);
+    scene.update(0); // the new game's greeting
+    emit.mockClear();
+    scene.update(8);
     expect(emit).not.toHaveBeenCalled();
     const m = (scene as unknown as { model: BoardFrameModel }).model;
     const piece = m.run.state.pieces[0] as Piece;

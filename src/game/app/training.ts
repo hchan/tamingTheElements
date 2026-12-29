@@ -1,6 +1,7 @@
 import { el } from '@ui/dom';
 import type { Command } from '@core/index';
 import { setPauseExtra } from '../a11y/pause-dialog';
+import { isMeta } from '../input/key-map';
 import { getBindings } from '../platform/input/bindings';
 import { createInputDisplay, INPUT_DISPLAY_LABEL } from './input-display';
 import { collapseHistory, formatHistory } from '../hud/input-history';
@@ -18,6 +19,7 @@ import { CancelWindowTracker, cancelWindowText } from '../hud/cancel-window';
 import { trainingPanel } from './training-panel-view';
 import { destroyGame, type GameHandle } from './game-handle';
 import { showErrorScreen } from '../boot/error-screen';
+import { SLOW_LOAD_MS } from '../boot/game-guard';
 import { detectWebgl } from '../boot/webgl-check';
 import { getUiFlags } from '../platform/flags';
 import { retryLoad } from '../platform/retry-load';
@@ -40,6 +42,25 @@ export interface TrainingPage {
 
 /** Returns the function that mounts each launch into `host`, replacing the previous match. */
 export type TrainingRunner = (host: HTMLElement) => { run: (l: ArenaLaunch) => void; stop: () => void };
+
+const LOADING_LINE = 'trainingLoading';
+
+/**
+ * The stage is empty while the fight's code downloads: say so. A wait that gets long also gives a pad its B on Back
+ * (ui/pad-nav), not sooner: a B pressed as the fight comes up must not leave the page.
+ */
+function startLoading(arena: HTMLElement, back: HTMLElement): () => void {
+  const line = el('p', LOADING_LINE, 'Loading...');
+  arena.append(line);
+  const timer = setTimeout(() => { if (line.parentNode) back.dataset['loadingBack'] = ''; }, SLOW_LOAD_MS);
+  return () => { clearTimeout(timer); };
+}
+
+/** The fight is on the stage: the pad reads the fight from here, not the Back link. */
+function endLoading(arena: HTMLElement): void {
+  arena.querySelector(`.${LOADING_LINE}`)?.remove();
+  arena.parentElement?.querySelector(':scope > [data-loading-back]')?.removeAttribute('data-loading-back');
+}
 
 /**
  * A lazy chunk failed to load, or Phaser refused to start: say so instead of leaving the page without a fight (as Practice
@@ -66,6 +87,7 @@ const phaserRunner: TrainingRunner = (host) => {
         host.querySelector('[role="alert"]')?.remove();
         host.append(node);
         game = createGame(node, launch);
+        endLoading(host);
       }).catch((err: unknown) => {
         // Only while this run is still current (stop() bumps the epoch on dispose).
         if (epoch === mine) failStart(host, err);
@@ -103,7 +125,8 @@ function watchHeldKeys(doc: Document, keys: HTMLElement): () => void {
     keys.dataset['empty'] = String(held.size === 0);
   };
   const down = (e: KeyboardEvent): void => { held.add(e.code); show(); };
-  const up = (e: KeyboardEvent): void => { held.delete(e.code); show(); };
+  // A Mac sends no key-up for a key let go while Command is down, so letting Command go empties the list.
+  const up = (e: KeyboardEvent): void => { if (isMeta(e.code)) held.clear(); else held.delete(e.code); show(); };
   const clear = (): void => { held.clear(); show(); };
   doc.addEventListener('keydown', down);
   doc.addEventListener('keyup', up);
@@ -309,8 +332,10 @@ export function createTrainingPage(
   const match = mount?.(arena);
   // With a fight up, a pad reaches the panel from the pause dialog, with the fight held.
   const offExtra = match ? setPauseExtra({ id: 'pauseTraining', label: () => 'Training options', run: (aside) => { aside(panel.root); } }) : undefined;
+  let stopLoadingTimer: (() => void) | undefined;
   if (match) {
     arena.dataset['fight'] = ''; // pad menu keys stand down, from the first moment of loading (ui/pad-nav)
+    stopLoadingTimer = startLoading(arena, back);
     const seed = getUiFlags(window.location.search).seed ?? Date.now() >>> 0;
     void retryLoad(() => import('./training-setup')).then(({ trainingSession }) => {
       if (disposed) return;
@@ -333,6 +358,7 @@ export function createTrainingPage(
     root,
     dispose: () => {
       disposed = true;
+      stopLoadingTimer?.();
       offExtra?.();
       session = undefined;
       match?.stop();

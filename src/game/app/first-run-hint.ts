@@ -247,7 +247,9 @@ function buildCard(keys: Bindings | undefined, snag: boolean, snagSlot: number |
   const short = oneLine || (typeof window !== 'undefined' && window.innerHeight <= COMPACT_BELOW);
   // A short window gets one line (QA r31), not three, so little of the arena is covered. So do two players: their card stands above
   // both action bars, where three lines reach the heroes (tips-card-large-windows-1228).
-  if (short) card.append(el('p', 'firstRunOne', pad ? padFirstRunShortLine(snagSlot, partner, names) : firstRunShortLine(bindings, snag, partner, names, snagSlot)));
+  // Two players read one card, and it names only the first player's controls.
+  const whose = oneLine ? 'Player 1: ' : '';
+  if (short) card.append(el('p', 'firstRunOne', `${whose}${pad ? padFirstRunShortLine(snagSlot, partner, names) : firstRunShortLine(bindings, snag, partner, names, snagSlot)}`));
   else for (const line of pad ? padFirstRunLines(snagSlot, partner, names) : firstRunLines(bindings, snag, snagSlot, partner, names)) card.append(el('p', undefined, line));
   if (!short) card.append(el('p', 'firstRunMore', `Every ${pad ? 'button' : 'key'} is listed under Help, Controls.`));
   const done = el('button', 'firstRunDone', 'Got it');
@@ -255,9 +257,10 @@ function buildCard(keys: Bindings | undefined, snag: boolean, snagSlot: number |
   return { card, done };
 }
 
-/** Tab, Escape, Shift P (they work the pause screen) and modifier keys alone are not a move. */
-function isNonMoveKey(e: Event): boolean {
-  return e instanceof KeyboardEvent && (e.key === 'Tab' || e.key === 'Escape' || e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' || e.key === 'Meta' || (e.shiftKey && e.code === 'KeyP'));
+/** Tab, Escape, Shift P (they work the pause screen), modifier keys alone, browser shortcuts and a right or middle click are not a move. */
+function isNotAMove(e: Event): boolean {
+  if (e instanceof MouseEvent) return e.button > 0;
+  return e instanceof KeyboardEvent && (e.ctrlKey || e.metaKey || e.altKey || e.key === 'Tab' || e.key === 'Escape' || e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' || e.key === 'Meta' || (e.shiftKey && e.code === 'KeyP'));
 }
 
 /** Removes the card once its opacity transition ends, or after FIRST_RUN_REMOVE_MS, whichever comes first. */
@@ -346,7 +349,7 @@ export function firstRunHint(
   const onInput = (e: Event): void => {
     // What works the pause screen is not a move, the Pause button included (its press comes before the screen is up); a click on
     // Got it is handled by the button.
-    if (isNonMoveKey(e) || isPauseDialogOpen()) return;
+    if (isNotAMove(e) || isPauseDialogOpen()) return;
     if (e.target instanceof Element && (card.contains(e.target) || e.target.closest('#pauseButton'))) return;
     fade();
   };
