@@ -1,4 +1,4 @@
-import { MOTE_SWARM_NAME, TRAP_BOX_PX, TRAP_TRIGGER_PX, TrapKind } from '@core/index';
+import { CHIME_OWNER, DEVIL_OWNER, FLUTTER_OWNER, GNARL_OWNER, LEECH_OWNER, MOTE_SWARM_NAME, SHELL_OWNER, TRAP_BOX_PX, TRAP_TRIGGER_PX, TrapKind } from '@core/index';
 import { clamp01 } from '../views/pose-math';
 import { TAU } from './tau';
 
@@ -16,6 +16,23 @@ export const TRAP_COLORS: readonly number[] = [0xffffff, 0xff7a1a, 0x3aa0ff, 0xc
 export const TRAP_BLINK_TICKS = 40;
 /** The marker's outer (trigger-range) square side: the box inflated by TRAP_TRIGGER_PX on every side. */
 export const TRAP_RANGE_PX = TRAP_BOX_PX + 2 * TRAP_TRIGGER_PX;
+
+/** Views of GNARL_REACH_PX and CHIME_RING2_PM (core does not export them); tests/repo/trap-ring-reach-pins-sim.test.ts pins both to the sim data. */
+const GNARL_RANGE_PX = 140;
+const CHIME_RING2_RANGE_PX = TRAP_RANGE_PX * 1.5;
+
+/**
+ * Side (px) of the square a live trap can hurt from, what its dashed ring spans; 0 = no ring. `owner` is the planting hero's id,
+ * `latched` the Brine Leech riding its host, `ringing` the Resonance Chime waiting for its wider second ring.
+ */
+export function trapReachPx(kind: number, owner: string, latched = false, ringing = false): number {
+  if (kind === TrapKind.spike && owner === SHELL_OWNER) return 0;
+  if (kind === TrapKind.puddle && owner === LEECH_OWNER) return latched ? 0 : TRAP_BOX_PX;
+  if (kind === TrapKind.spike && owner === GNARL_OWNER) return GNARL_RANGE_PX;
+  if (kind === TrapKind.gust && owner === CHIME_OWNER && ringing) return CHIME_RING2_RANGE_PX;
+  if ((kind === TrapKind.fireBomb && owner === FLUTTER_OWNER) || (kind === TrapKind.gust && owner === DEVIL_OWNER)) return TRAP_BOX_PX;
+  return TRAP_RANGE_PX;
+}
 
 /** "Fire Bomb" for the first side's trap and "Foe Fire Bomb" for the other's (no "P1"/"P2" debug prefix, qa-r3); "(arming)" while it still arms; '' for a free slot. */
 export function trapLabel(kind: number, team: number, armLeft: number, localTwo = false): string {
@@ -60,15 +77,16 @@ export const WALL_MARGIN = 6;
 const dashScratch: number[] = [];
 
 /**
- * The trigger-range ring as flat segments `x0, y0, x1, y1, ...` (a shared scratch array, valid until the next call). Mid-arena it is
- * the usual 24 short dashes of an ellipse (rx = TRAP_RANGE_PX / 2, ry = 0.6 rx) round (cx, cy). Where the ellipse would pass beyond
+ * The trigger-range ring (`side` px across, see trapReachPx; none when 0) as flat segments `x0, y0, x1, y1, ...` (a shared scratch array, valid until the next call). Mid-arena it is
+ * the usual 24 short dashes of an ellipse (rx = side / 2, ry = 0.6 rx) round (cx, cy). Where the ellipse would pass beyond
  * `lo + inset` / `hi - inset` the dashes stop inside that line and a solid line along the wall (a little taller than the ring, see WALL_MARGIN) closes it, so the
  * ring reads as cut by the wall and never runs off screen.
  */
-export function trapRangeDashes(cx: number, cy: number, lo: number, hi: number, inset = 3): readonly number[] {
+export function trapRangeDashes(cx: number, cy: number, lo: number, hi: number, inset = 3, side = TRAP_RANGE_PX): readonly number[] {
   const out = dashScratch;
   out.length = 0;
-  const rx = TRAP_RANGE_PX / 2;
+  if (side <= 0) return out;
+  const rx = side / 2;
   const ry = rx * FLAT_RY;
   const minX = lo + inset;
   const maxX = hi - inset;

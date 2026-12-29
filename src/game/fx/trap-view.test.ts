@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TRAP_BOX_PX, TrapKind, arcadePlayfield, type RenderArcade, type RenderView } from '@core/index';
+import { EntityFlag, GNARL_OWNER, LEECH_OWNER, SHELL_OWNER, TRAP_BOX_PX, TrapKind, arcadePlayfield, type RenderArcade, type RenderView } from '@core/index';
 import { fakeScene } from './terrain-view-testkit';
 import { trapLabel } from './trap-fx';
 import { LOCAL_SIDE_KEY, LOCAL_TWO_KEY } from '../platform/local-side';
@@ -19,7 +19,7 @@ interface FakeText {
 }
 
 /** Mounts the trap view on a fake scene; `traps` is the flat RenderArcade.traps block (stride TRAP_VIEW_STRIDE). */
-function mount(traps: number[], side: 0 | 1 = 0, two = false) {
+function mount(traps: number[], side: 0 | 1 = 0, two = false, owner = '', latched = 0, host?: { x: number; y: number }) {
   const arena = fakeScene();
   arena.scene.registry.set(LOCAL_SIDE_KEY, side);
   arena.scene.registry.set(LOCAL_TWO_KEY, two);
@@ -41,8 +41,9 @@ function mount(traps: number[], side: 0 | 1 = 0, two = false) {
     texts.push(t);
     return t;
   };
-  const arcade = { traps, trapOwner: [], trapRing: [], trapLatched: [], trapPool: [], trapMoment: [] } as unknown as RenderArcade;
-  const view = { tick: 100, arcade: () => arcade } as unknown as RenderView;
+  const arcade = { traps, trapOwner: [owner], trapRing: [], trapLatched: [latched], trapPool: [], trapMoment: [] } as unknown as RenderArcade;
+  const forEachCharacter = (visit: (c: unknown) => void): void => { if (host) visit({ team: 1, flags: EntityFlag.alive, w: 80, h: 80, ...host }); };
+  const view = { tick: 100, arcade: () => arcade, forEachCharacter } as unknown as RenderView;
   mountTrapView(arena.scene, view, () => false);
   return { ...arena, texts, frame: () => { arena.events.emit('postupdate', 0, 16); } };
 }
@@ -143,5 +144,25 @@ describe('the Mote Swarm arming label reads over what lies under it', () => {
     expect(t?.backing).toBe('');
     expect(t?.alpha).toBeLessThan(1);
     expect(t?.depth).toBeLessThan(0);
+  });
+});
+
+describe('the trap ring shows the reach that can hurt', () => {
+  const width = (owner: string): number => {
+    const m = mount(slot(TrapKind.spike, 600, 400, 0, 0, 500), 0, false, owner);
+    m.frame();
+    const [mk] = trapState(m.scene) ?? [];
+    return (mk?.drawnR ?? 0) - (mk?.drawnL ?? 0);
+  };
+  it('is wider for the Gnarlroot sapling whip, and only the art for a shell that hurts nobody', () => {
+    expect(width('')).toBeCloseTo(104, 6);
+    expect(width(GNARL_OWNER)).toBeCloseTo(140, 6);
+    expect(width(SHELL_OWNER)).toBeCloseTo(70, 6);
+  });
+  it('a latched Brine Leech is drawn on the legs of the fighter it drains, not where it caught hold', () => {
+    const m = mount(slot(TrapKind.puddle, 200, 700, 0, 0, 100), 0, false, LEECH_OWNER, 1, { x: 1000, y: 500 });
+    m.frame();
+    const [mk] = trapState(m.scene) ?? [];
+    expect([mk?.x, mk?.y]).toEqual([1012, 538]);
   });
 });

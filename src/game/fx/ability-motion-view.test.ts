@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { SimEventKind, type SimEvent } from '@core/index';
-import { MotionSmoother, TICK_MS } from './ability-motion-view';
+import { SimEventKind, type RenderView, type SimEvent } from '@core/index';
+import { MotionSmoother, TICK_MS, mountAbilityMotionView } from './ability-motion-view';
+import { HOOF_TICKS } from './ability-aura';
+import { recordGfx } from './record-gfx-testkit';
+import { fakeScene } from './terrain-view-testkit';
 import type { SmoothKind } from './ability-smooth';
 
 const KINDS: Record<number, SmoothKind> = { 1: 'grab', 2: 'pull', 3: 'shock' };
@@ -81,5 +84,27 @@ describe('MotionSmoother', () => {
     expect(s.shiftFor(5).dx).toBeCloseTo(-20);
     s.clear();
     expect(s.shiftFor(5)).toEqual({ dx: 0, dy: 0 });
+  });
+});
+
+describe('Hoof Crash shockwave against its hit box', () => {
+  it('is never drawn much wider than the box it hurts, and lies over the fighters', () => {
+    const box = { id: 1, team: 0, sprite: 'hoofCrash', dir: 0, x: 500, y: 600, px: 0, py: 0, w: 70, h: 50 };
+    let tick = 100;
+    const view = {
+      get tick() { return tick; },
+      forEachCharacter: () => undefined,
+      forEachProjectile: (visit: (p: typeof box) => void, melee?: boolean) => { if (melee === true) visit(box); },
+    } as unknown as RenderView;
+    const arena = fakeScene();
+    const rec = recordGfx<number>();
+    (arena.scene.add as unknown as { graphics: () => unknown }).graphics = () => rec.gfx;
+    mountAbilityMotionView(arena.scene, view, make().s, () => false);
+    for (; tick <= 100 + HOOF_TICKS; tick++) arena.events.emit('postupdate', 0, 16);
+    const widths = rec.calls.filter((c) => c.fn === 'strokeEllipse').map((c) => c.args[2] ?? 0);
+    expect(widths.length).toBeGreaterThan(0);
+    expect(Math.max(...widths)).toBeGreaterThanOrEqual(box.w);
+    expect(Math.max(...widths)).toBeLessThanOrEqual(box.w * 1.25);
+    expect(rec.calls.filter((c) => c.fn === 'setDepth').every((c) => (c.args[0] ?? 0) > 0)).toBe(true);
   });
 });

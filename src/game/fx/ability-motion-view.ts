@@ -29,8 +29,6 @@ import { SMOOTH_KIND, THROW_RAMP_MS, smoothKindForDef, throwBlend, type SmoothKi
 
 export { TICK_MS };
 const DEPTH = 5;
-/** Floor rings sit above the shadows (-0.6) and terrain, below every fighter (depth 0). */
-const GROUND_DEPTH = -0.2;
 
 const SHIFT_KINDS: ReadonlySet<SmoothKind> = new Set<SmoothKind>(['grab', 'pull']);
 
@@ -158,8 +156,8 @@ interface Tally {
 }
 type Proj = Parameters<Parameters<RenderView['forEachProjectile']>[0]>[0];
 
-/** Talon Rake slashes (on `gfx`) and Hoof Crash shockwave (ring on `ground`, below the fighters) at box top-left (x, y), `age` ticks after first sight. */
-function drawMelee(gfx: Phaser.GameObjects.Graphics, ground: Phaser.GameObjects.Graphics, p: Proj, x: number, y: number, age: number, reduced: boolean, tally: Tally): void {
+/** Talon Rake slashes and the Hoof Crash shockwave at box top-left (x, y), `age` ticks after first sight. Both lie over the fighters: the ring is no wider than the box, so under them it was hidden. */
+function drawMelee(gfx: Phaser.GameObjects.Graphics, p: Proj, x: number, y: number, age: number, reduced: boolean, tally: Tally): void {
   const cx = x + p.w / 2;
   if (p.sprite === RAKE_SPRITE) {
     for (const sl of rakeSlashes(cx, y + p.h / 2, p.dir, Math.max(p.w, p.h) * 1.3, age, reduced)) {
@@ -171,11 +169,11 @@ function drawMelee(gfx: Phaser.GameObjects.Graphics, ground: Phaser.GameObjects.
     }
     return;
   }
-  const sw = hoofShockwave(cx, y + p.h, p.w, age, p.id, reduced);
+  const sw = hoofShockwave(cx, y + p.h, p.w / 2, age, p.id, reduced);
   if (!sw) return;
-  ground.fillStyle(HOOF_COLOR, HOOF_FILL * sw.alpha).fillEllipse(cx, y + p.h, sw.rx * 2, sw.ry * 2);
-  ground.lineStyle(HOOF_RING_W + 4, 0x2e2214, 0.7 * sw.alpha).strokeEllipse(cx, y + p.h, sw.rx * 2, sw.ry * 2);
-  ground.lineStyle(HOOF_RING_W, HOOF_RING_COLOR, sw.alpha).strokeEllipse(cx, y + p.h, sw.rx * 2, sw.ry * 2);
+  gfx.fillStyle(HOOF_COLOR, HOOF_FILL * sw.alpha).fillEllipse(cx, y + p.h, sw.rx * 2, sw.ry * 2);
+  gfx.lineStyle(HOOF_RING_W + 4, 0x2e2214, 0.7 * sw.alpha).strokeEllipse(cx, y + p.h, sw.rx * 2, sw.ry * 2);
+  gfx.lineStyle(HOOF_RING_W, HOOF_RING_COLOR, sw.alpha).strokeEllipse(cx, y + p.h, sw.rx * 2, sw.ry * 2);
   for (const c of sw.chips) gfx.fillStyle(HOOF_COLOR, c.alpha).fillPoints(toPts(c.pts), true);
   tally.shockwaves++;
 }
@@ -201,7 +199,6 @@ function drawFlying(gfx: Phaser.GameObjects.Graphics, p: Proj, x: number, y: num
 /** Mounts the placeholder fx. See the header comment for the call list. */
 export function mountAbilityMotionView(arena: Phaser.Scene, view: RenderView, smoother: MotionSmoother, reduceMotion: () => boolean, framePos: () => number = () => 1): void {
   let g: Phaser.GameObjects.Graphics | undefined;
-  let ground: Phaser.GameObjects.Graphics | undefined;
   const seen = new Map<number, number>(); // shock box id -> first-seen tick
   const pos = new Map<number, { x: number; y: number; w: number; h: number }>();
   let drawn: MotionViewProbe = { tendrils: 0, rings: 0, dust: 0, slashes: 0, debris: 0, shockwaves: 0, lureRings: 0 };
@@ -209,17 +206,16 @@ export function mountAbilityMotionView(arena: Phaser.Scene, view: RenderView, sm
   const live = new Set<number>();
   const tally: Tally = { slashes: 0, debris: 0, shockwaves: 0, lure: 0, rings: 0 };
   let gfxNow: Phaser.GameObjects.Graphics | undefined;
-  let groundNow: Phaser.GameObjects.Graphics | undefined;
   let nowTick = 0;
   let isReduced = false;
   const blended = (p: Proj, axis: 'x' | 'y', melee: boolean): number => (axis === 'x' ? fxPos(p.px, p.x, melee, framePos()) : fxPos(p.py, p.y, melee, framePos()));
   // Melee boxes: claw slashes, hoof shockwave and the shock rings. Drawn from the same blended position the sprite uses.
   const visitMelee = (p: Proj): void => {
-    if (!gfxNow || !groundNow) return;
+    if (!gfxNow) return;
     if (p.sprite === RAKE_SPRITE || p.sprite === HOOF_SPRITE) {
       live.add(p.id);
       if (!seen.has(p.id)) seen.set(p.id, nowTick);
-      drawMelee(gfxNow, groundNow, p, blended(p, 'x', true), blended(p, 'y', true), nowTick - (seen.get(p.id) ?? nowTick), isReduced, tally);
+      drawMelee(gfxNow, p, blended(p, 'x', true), blended(p, 'y', true), nowTick - (seen.get(p.id) ?? nowTick), isReduced, tally);
       return;
     }
     if (SMOOTH_KIND[p.sprite] !== 'shock') return;
@@ -249,12 +245,9 @@ export function mountAbilityMotionView(arena: Phaser.Scene, view: RenderView, sm
     view.forEachCharacter((c) => pos.set(c.id, { x: c.x, y: c.y, w: c.w, h: c.h }));
 
     // Melee boxes (shock rings, rake, hoof) and flying projectiles (lure rings, rock debris).
-    const grd = (ground ??= arena.add.graphics().setDepth(GROUND_DEPTH));
-    grd.clear();
     live.clear();
     tally.slashes = tally.debris = tally.shockwaves = tally.lure = tally.rings = 0;
     gfxNow = gfx;
-    groundNow = grd;
     nowTick = now;
     isReduced = reduced;
     view.forEachProjectile(visitMelee, true);
@@ -315,9 +308,7 @@ export function mountAbilityMotionView(arena: Phaser.Scene, view: RenderView, sm
     probes.delete(arena);
     g?.destroy();
     g = undefined;
-    ground?.destroy();
-    ground = undefined;
-    gfxNow = groundNow = undefined;
+    gfxNow = undefined;
     seen.clear();
   };
   arena.events.on('postupdate', draw);
