@@ -9,7 +9,7 @@ import { DEFAULT_SIM_FLAGS } from '../../src/core/flags';
 import { createMatch } from '../../src/core/sim/match';
 import { cooldownIdx } from '../../src/core/sim/state';
 import { step } from '../../src/core/sim/step';
-import { ARCADE_2V2_BASELINE_PATH, main as balanceMain, ARCADE_2V2_PARAMS, ARCADE_BASELINE_PATH, ARCADE_FULL_BASELINE_PATH, ARCADE_PARAMS, BASELINE_PATH, FULL_PARAMS, compareReports, type BalanceReport } from '../../tools/sim/balance';
+import { ARCADE_2V2_BASELINE_PATH, ARCADE_3V3_BASELINE_PATH, ARCADE_3V3_PARAMS, main as balanceMain, ARCADE_2V2_PARAMS, ARCADE_BASELINE_PATH, ARCADE_FULL_BASELINE_PATH, ARCADE_PARAMS, BASELINE_PATH, FULL_PARAMS, compareReports, type BalanceReport } from '../../tools/sim/balance';
 import { DEFAULT_MAX_TICKS, RACES, RELEASED_RACES, makeAgent, partnerOffsets, runPairing, runTournament } from '../../tools/sim/run-match';
 import { styleGateFindings } from '../../tools/sim/style-summary';
 
@@ -213,6 +213,20 @@ describe('Arcade 2v2 balance baseline (WP-arcade-2v2-tune; compared nightly, rep
   // SIM 126 (hero push-apart) put abyssor 2v2 outside the band (65.2); SIM 128 (Umbrel trap cap) moved it to 64.1, inside 35-65 by seed noise, so the it.fails became a plain it. ideas/done/arcade-2v2-life-refit-after-stun-v124.md still owes a real refit.
   it('recorded baselines stay inside the band (2v2)', () => {
     expectInsideBand('arcade-2v2-baseline', tag, BAND_2V2);
+  });
+});
+
+describe('Arcade 3v3 balance baseline (balance-3v3-baseline-guard-1229)', () => {
+  const trio = JSON.parse(readFileSync(ARCADE_3V3_BASELINE_PATH, 'utf8')) as BalanceReport;
+
+  it('is the Arcade 3v3 round robin over every race, with its own parameters', () => {
+    expect(trio.params).toEqual(ARCADE_3V3_PARAMS);
+    expect(Object.keys(trio.winRates).sort()).toEqual([...RELEASED_RACES].sort());
+    expect(trio.matches).toBe((RELEASED_RACES.length * (RELEASED_RACES.length - 1) * ARCADE_3V3_PARAMS.seeds) / 2);
+  });
+
+  it('recorded baseline stays inside the 1v1 band (3v3)', () => {
+    expectInsideBand('arcade-3v3-baseline', trio, BAND_1V1);
   });
 });
 

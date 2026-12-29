@@ -34,5 +34,5 @@ table is in docs/BALANCE.md "3v3 re-fit".
 
 3v3 match length: median round 68.0 s, 3.1 % of rounds end on time (docs/BALANCE.md).
 
-Not done: tests/fixtures/balance has no 3v3
-baseline, so no test guards the 3v3 win rates themselves.
+The 3v3 win rates are guarded by tests/fixtures/balance/arcade-3v3-baseline.json, added by
+`balance-3v3-baseline-guard-1229`.
