@@ -4,7 +4,7 @@ import { el, navigateHash } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
 import { raceLabel } from '@ui/screens/arcade-versus';
 import type { Screen } from '@ui/screens/screen';
-import { TOUR_AGAIN_ID, tourStageChip } from '@ui/screens/tour';
+import { tourStageChip } from '@ui/screens/tour';
 import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { getUiFlags, type UiFlags } from '../platform/flags';
@@ -304,7 +304,6 @@ class TourController {
     void appendEarnedTitle(victory);
     void appendTourClearTitle(victory, this.clearCounted);
     void this.clearCounted.then((n) => { if (n === null) addTourNote(victory, TOUR_TITLE_NOT_SAVED); });
-    victory.querySelector<HTMLElement>(`#tourBonusPlay, #${TOUR_AGAIN_ID}`)?.focus(); // the first of the two on the card
   }
 
   private showStage(r: TourRun, stage: TourStage, n: string): void {
