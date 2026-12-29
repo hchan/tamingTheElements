@@ -14,7 +14,7 @@ vi.mock('../boot/phaser-config', () => phaserConfigMock());
 
 import { flush } from './flow-kit';
 import { encodeShareText } from './replay-share';
-import { REPLAY_STATUS_ID } from './replay-viewer';
+import { formatReplayClock, REPLAY_STATUS_ID } from './replay-viewer';
 import { host, mount, useViewerHarness } from './replay-viewer-testkit';
 
 useViewerHarness();
@@ -33,8 +33,8 @@ describe('replays from before an update', () => {
     await store.add(stamped(SIM_VERSION));
     mount({ replays: store });
     await vi.waitFor(() => { expect(recent()).toHaveLength(2); });
-    const ticks = String(golden.header.tickCount);
-    expect(recent().map((b) => b.textContent)).toEqual([`#1 (${ticks} frames)`, `#2 (${ticks} frames, older version)`]);
+    const clock = formatReplayClock(golden.header.tickCount);
+    expect(recent().map((b) => b.textContent)).toEqual([`#1 (${clock})`, `#2 (${clock}, older version)`]);
 
     recent()[1]?.click();
     await flush();
