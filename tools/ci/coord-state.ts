@@ -15,7 +15,7 @@ import { parseWorktrees, unfinishedText } from './coord-worktrees';
 import { waitingPcJobsText } from './coord-pc-jobs';
 import { waitingOnGateText } from './coord-waiting-gate';
 import { readRuns } from './run-ledger';
-import { dropSeenNotes, markMergedNotes } from './coord-ready-notes';
+import { dropSeenNotes, markMergedNotes, pruneReadyFile, realPruneGit } from './coord-ready-notes';
 import { branchGateText } from './coord-branch-gate';
 import { queueReadyText, realQueueReadyIo } from './coord-queue-ready';
 import { LEDGER_PATH, rollUp, specOf, type Ledger } from './flake-ledger';
@@ -361,6 +361,12 @@ export function showCoord(common: string, nowMs = Date.now(), ledgerPath = LEDGE
   return `== red notices ==\n${liveNoticesText(join(common, 'tte-gate'))}\n\n${parts.join('\n\n')}\n\n== pc runs ==\n${pcRunsText(common)}\n\n== pc channel ==\n${pcOverdueText(common, nowMs)}\n\n== redmain ==\n${redmainText(common, nowMs)}\n\n== slo ==\n${sloText(common)}\n\n== merge runner ==\n${mergeRunnerText(common, nowMs)}\n\n== pc-gate-status ==\n${status}\n\n== nightly ==\n${nightlyLine(common, nowMs)}\n\n== flake ==\n${flakeText(ledgerPath)}\n\n== cpu-slot ==\n${depthLine(queueDepth(join(common, 'tte-cpu-slots')), loadavg()[0] ?? 0)}\n${cpuSlotText(common, nowMs)}\n\n== abandoned claims ==\n${abandonedText(common, nowMs)}\n\n== unfinished builders ==\n${unfinished(common)}\n`;
 }
 
+/** `== ready prune ==` body: drops stale resolve rows from ready.md (bounded, see coord-ready-notes); '' when none. Never throws. */
+export function readyPruneText(common: string): string {
+  const dir = coordDir(common);
+  try { return pruneReadyFile(dir, realPruneGit(common), (fn) => withCoordLease(dir, fn)); } catch { return '(unavailable)'; }
+}
+
 const git = (cwd: string, ...args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8' });
 const realGit: WtGit = {
   dirtyCount: (p) => git(p, 'status', '--porcelain').split('\n').filter(Boolean).length,
@@ -395,6 +401,8 @@ if (process.argv[1]?.endsWith('coord-state.ts')) {
       process.exit(0);
     }
     const common = resolve(execFileSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim());
+    const pruned = readyPruneText(common); // before showCoord, so the printed ready.md is the pruned one
+    if (pruned) process.stdout.write(`== ready prune ==\n${pruned}\n\n`);
     process.stdout.write(showCoord(common, Date.now(), LEDGER_PATH, unfinishedText, (b) => mergedIntoMain(common, b), { file: rejectionSeenFile(common), all: process.argv.includes('--all') }));
     process.stdout.write(`\n== stalled builders ==\n${stalledText()}\n`);
     process.stdout.write(`\n== waiting on gate ==\n${waitingOnGateBlock()}\n`);
