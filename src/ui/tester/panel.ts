@@ -189,6 +189,9 @@ function mountPanel(backdrop: HTMLElement, box: HTMLElement, headItems: (Node | 
   const head = el('div', 'testerHead');
   head.append(...headItems);
   const body = el('div', 'testerBody');
+  // Firefox makes a scrolling box a Tab stop, so it needs a name.
+  body.setAttribute('role', 'group');
+  body.setAttribute('aria-label', 'Tester controls');
   body.append(...bodyItems);
   const foot = el('div', 'testerFoot');
   foot.append(...footItems);

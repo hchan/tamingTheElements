@@ -195,6 +195,15 @@ html[data-high-contrast='true'] #fullscreenToggle {
   opacity: 1;
 }
 
+/* In a small fight window the 44 px button would cover the foe's portrait (top right of the HUD, down to HUD y 58 on the
+   1280x720 frame): it moves under it, to HUD y 62. `min(..)` is one HUD pixel on the FIT canvas, centred in `#game`.
+   From 1080 px wide the button is right of the portrait and stays in the corner. */
+@container game (max-width: 1079px) {
+  #battle #fullscreenToggle {
+    top: calc(50cqh - min(100cqw / 1280, 100cqh / 720) * 298);
+  }
+}
+
 
 a {
   color: #fff;

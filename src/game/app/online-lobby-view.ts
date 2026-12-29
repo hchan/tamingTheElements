@@ -142,6 +142,8 @@ export function createLobbyView(h: LobbyHandlers): LobbyView {
   note.setAttribute('role', 'status');
   const list = el('ul', 'onlineLobbyList');
   list.id = LOBBY_LIST_ID;
+  // Firefox makes a scrolling box a Tab stop, so it needs a name.
+  list.setAttribute('aria-labelledby', 'lobbyHeading');
   const hostBtn = actionButton(LOBBY_HOST_ID, 'menuButton onlineBig', 'Host a game', h.host);
   const mine = el('p', 'onlineChip');
   mine.id = 'lobbyMine';

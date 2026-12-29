@@ -10,6 +10,7 @@ import {
   clearAlternate,
   codeLabel,
   getBindings,
+  isShortcut,
   parseBindings,
   resetBindings,
   setBindings,
@@ -212,6 +213,7 @@ function captureKey(s: Session, e: KeyboardEvent, id: string): void {
     s.finish(id);
     return;
   }
+  if (isShortcut(e)) return;
   // Capture phase: nothing else (router Escape, game keys) may react while a key is being chosen.
   e.preventDefault();
   e.stopPropagation();

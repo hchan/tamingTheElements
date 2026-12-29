@@ -153,6 +153,9 @@ function buildBar(
   current: { replay: ReplayFile | undefined },
 ): BarParts {
   const bar = el('div', 'replayBar');
+  // It scrolls in a short window, and Firefox makes a scrolling box a Tab stop, so it needs a name.
+  bar.setAttribute('role', 'group');
+  bar.setAttribute('aria-label', 'Replay controls');
   bar.append(el('h1', 'heading', 'Replay Viewer'));
   const input = el('input');
   input.type = 'file';

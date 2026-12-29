@@ -55,9 +55,15 @@ describe('noteFor', () => {
 describe('createLobbyView render', () => {
   const handlers = () => ({ host: vi.fn(), cancel: vi.fn(), join: vi.fn() });
 
+  it('names the scrolling list, which Firefox makes a Tab stop', () => {
+    const list = createLobbyView(handlers()).root.querySelector('ul');
+    expect(list?.getAttribute('aria-labelledby')).toBe('lobbyHeading');
+    expect(list?.hasAttribute('tabindex')).toBe(false);
+  });
+
   it('aria-labelledby resolves to the Open games heading', () => {
     const v = createLobbyView(handlers());
-    expect(expectIdrefsResolve(v.root)).toEqual(['lobbyHeading']);
+    expect(expectIdrefsResolve(v.root)).toEqual(['lobbyHeading', 'lobbyHeading']); // the section and its list
     expect(v.root.querySelector('#lobbyHeading')?.textContent).toBe('Open games');
   });
 

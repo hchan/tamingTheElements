@@ -6,6 +6,7 @@ import { safeLocalStorage } from '../platform/storage/local-save-store';
 import { leadAbilityNames } from './lead-names';
 import { padFirstRunLines, padFirstRunShortLine } from './pad-hints';
 import { padUsed } from '../platform/input/pad-used';
+import { watchPadMoves } from './first-run-pad';
 import { isPauseDialogOpen, readingTimer } from '../a11y/pause-dialog';
 import { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT } from '../platform/battle-window-events';
 import { actionKeyOrUnbound as key, codeLabel, getBindings, type Bindings, type GameAction } from '../platform/input/bindings';
@@ -319,7 +320,7 @@ export function firstRunHint(
   card.append(done);
   // Safari before 16 (and Chrome before 105) has no container units, so the stylesheet's `bottom` is lost: above the bar, or both bars.
   if (typeof CSS !== 'undefined' && !CSS.supports('top', '1cqh')) card.style.bottom = oneLine ? '23%' : '14%';
-  // The card gets out of the way on its own: after the delay, or at the first move or tap (a held key is a move).
+  // The card gets out of the way on its own: after the delay, or at the first move or tap (a held key is a move; so is a pad press).
   // Its position is CSS (a low strip above the action bar on a desktop, the top-left corner on a phone), clear of the fighters at round start.
   // Once faded it leaves the DOM (a removal timer, or transitionend first), so no invisible Got it stays tappable; the listeners remove themselves.
   const removeCard = (): void => {
@@ -365,6 +366,7 @@ export function firstRunHint(
     stopTimer = readingTimer(fade, fadeMs);
     window.addEventListener('keydown', onInput, true);
     window.addEventListener('pointerdown', onInput, true);
+    watchPadMoves(card, () => ended, fade);
     // The round ends before the card has timed out: it leaves at once instead of covering the result.
     window.addEventListener(ROUND_OVER_EVENT, fade);
     window.addEventListener(FIGHT_SETTLED_EVENT, onSettled);
