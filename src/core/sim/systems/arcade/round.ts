@@ -37,21 +37,26 @@ export function roundsWon(s: SimState, team: number): number {
   return isArcade(s) ? (s.arcade[WON(team)] ?? 0) : 0;
 }
 
+/** The life a hero of `maxHp` starts a sudden-death round with. */
+const suddenHp = (maxHp: number): number => Math.max(1, Math.floor((maxHp * SUDDEN_HP_PM) / HP_PM));
+
 /**
- * Sum of `floor(hp * HP_PM / maxHp)` over `team`'s roster (dead members count 0): the time-over score. `full` is the
- * score of the roster at full HP.
+ * The time-over score of `team`: `hp * HP_PM / maxHp` summed over its roster (dead members count 0), rounded down once
+ * for the whole team, so no side that lost more life wins on the rounding of single heroes. `full` is the score of the
+ * roster unhurt. With `ofSuddenStart` life is measured against the sudden-death starting share instead of `maxHp`: that
+ * share is rounded down per hero, so against `maxHp` unhurt heroes would score unequally.
  */
-export function teamHpPm(s: SimState, team: number): { readonly score: number; readonly full: number } {
-  let score = 0;
+export function teamHpPm(s: SimState, team: number, ofSuddenStart = false): { readonly score: number; readonly full: number } {
+  let sum = 0;
   let full = 0;
   for (let id = 0; id < MAX_ENTITIES; id++) {
     const max = s.maxHp[id] ?? 0;
     if (s.kind[id] !== EntityKind.character || s.team[id] !== team || ((s.flags[id] ?? 0) & EntityFlag.alive) === 0) continue;
     if (max <= 0) continue;
-    score += Math.floor(((s.hp[id] ?? 0) * HP_PM) / max);
+    sum += ((s.hp[id] ?? 0) * HP_PM) / (ofSuddenStart ? suddenHp(max) : max);
     full += HP_PM;
   }
-  return { score, full };
+  return { score: Math.floor(sum), full };
 }
 
 /**
@@ -122,7 +127,7 @@ function startRound(world: SimWorld, sink: EventSink, round: number, sudden = fa
   if (sudden) {
     for (let id = 0; id < MAX_ENTITIES; id++) {
       if (s.kind[id] !== EntityKind.character || ((s.flags[id] ?? 0) & EntityFlag.alive) === 0) continue;
-      const hp = Math.max(1, Math.floor(((s.maxHp[id] ?? 0) * SUDDEN_HP_PM) / HP_PM));
+      const hp = suddenHp(s.maxHp[id] ?? 0);
       s.hp[id] = hp;
       s.restCap[id] = hp;
     }
@@ -170,8 +175,9 @@ function knockOut(world: SimWorld, sink: EventSink, wiped0: boolean, wiped1: boo
 
 /** Time over: the higher roster HP per mille wins, equal is a draw (FUN-DESIGN 2.10). */
 function timeOver(world: SimWorld, sink: EventSink): void {
-  const hp0 = teamHpPm(world.state, 0).score;
-  const hp1 = teamHpPm(world.state, 1).score;
+  const sudden = world.state.arcade[AW(ArcadeW.sudden)] === 1;
+  const hp0 = teamHpPm(world.state, 0, sudden).score;
+  const hp1 = teamHpPm(world.state, 1, sudden).score;
   sink.emit(0, SimEventKind.timeOver);
   endRound(world, sink, hp0 > hp1 ? 0 : hp1 > hp0 ? 1 : -1);
 }

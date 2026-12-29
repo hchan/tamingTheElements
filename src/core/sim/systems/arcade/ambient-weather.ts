@@ -1,9 +1,9 @@
 /**
  * Ambient (stage-driven) weather schedule, sim-side slice 1 of ideas/done/dynamic-weather-during-match.md (design
- * note D3). A pure integer function `(stage, matchSeed, tick) -> { kind, prev, blend }`: stateless per call, no sim state,
- * no hashing, NOT yet wired into the tick, so no golden or SIM_VERSION moves. The view-side twin is
- * src/game/fx/ambient-weather.ts (same constants and rules; kinds there are strings, here ints). Later slices add the
- * state block (kind, until, gen) and the rule flag. No Date, no Math.random; the draw is an integer hash.
+ * note D3). A pure integer function `(stage, matchSeed, tick) -> { kind, prev, blend }`, stateless per call;
+ * ambient-weather-step.ts writes it into `SimState.weather` every tick (flag `withWeather`). The view-side twin is
+ * src/game/fx/ambient-weather.ts (same constants and rules; kinds there are strings, here ints).
+ * No Date, no Math.random; the draw is an integer hash.
  */
 
 /** Ambient kinds as ints (0 clear). Order matches the view's AmbientState names. */

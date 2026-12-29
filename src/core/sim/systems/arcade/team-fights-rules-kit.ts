@@ -156,7 +156,7 @@ type Fail = (rule: string, detail: string) => void;
 const say = (parts: TemplateStringsArray, ...values: unknown[]): string => String.raw(parts, ...values);
 
 /** Rules that hold on any tick, read from the state alone. */
-function checkState(w: SimWorld, boxes: readonly (readonly [number, number])[], speedSlack: number, fail: Fail): void {
+function checkState(w: SimWorld, boxes: readonly (readonly [number, number])[], fail: Fail): void {
   const s = w.state;
   const g = now(s);
   const a = w.arena;
@@ -177,7 +177,7 @@ function checkState(w: SimWorld, boxes: readonly (readonly [number, number])[], 
     if (!dead) living[team] = (living[team] ?? 0) + 1;
     if (!benched) up[team] = (up[team] ?? 0) + 1;
     const want = (s.baseSpeed[id] ?? 0) + statusSpeed(w, id);
-    if (!(Math.abs((s.speed[id] ?? 0) - want) < speedSlack)) {
+    if (!(Math.abs((s.speed[id] ?? 0) - want) < 1e-9)) {
       fail('speed is base plus running statuses', say`hero ${id}: speed ${s.speed[id]} want ${want}`);
     }
     let fades = 0;
@@ -227,7 +227,7 @@ function checkState(w: SimWorld, boxes: readonly (readonly [number, number])[], 
 }
 
 /** Rules about one tick's change: the bench and the knocked out take no hit, lose no health and cast nothing. */
-function checkTick(w: SimWorld, p: Before, events: readonly SimEvent[], strictRestCap: boolean, fail: Fail): void {
+function checkTick(w: SimWorld, p: Before, events: readonly SimEvent[], fail: Fail): void {
   const s = w.state;
   // An assist can be called and hit off the screen within one tick.
   const helped = events.flatMap((e) => (e.kind === SimEventKind.assistCalled || e.kind === SimEventKind.assistEnded ? [e['assistant']] : []));
@@ -248,8 +248,7 @@ function checkTick(w: SimWorld, p: Before, events: readonly SimEvent[], strictRe
       if (!onBench(id)) continue;
       let hurt = false;
       for (let slot = 0; slot < STATUS_SLOTS; slot++) hurt ||= BENCH_HURTS.includes(p.status[(id * STATUS_SLOTS + slot) * STATUS_STRIDE] ?? 0);
-      const clamped = !strictRestCap && s.hp[id] === s.restCap[id];
-      if (!hurt && !clamped && (s.hp[id] ?? 0) < (p.hp[id] ?? 0)) fail('bench health never drops by itself', say`hero ${id}: ${p.hp[id]} to ${s.hp[id]}`);
+      if (!hurt && (s.hp[id] ?? 0) < (p.hp[id] ?? 0)) fail('bench health never drops by itself', say`hero ${id}: ${p.hp[id]} to ${s.hp[id]}`);
       for (let k = 0; k < 4; k++) {
         if (s.abil[cooldownIdx(id, k)] !== p.cooldowns[cooldownIdx(id, k)]) fail('benched hero casts nothing', say`hero ${id} slot ${k}`);
       }
@@ -317,19 +316,11 @@ function sharedRules(w: SimWorld, prevTick: number, events: readonly SimEvent[],
   for (const [at, v] of kept) a[at] = v;
 }
 
-/** Turn on to see the two faults this file's committed test steps round (both reported, neither fixed here). */
-export interface Strict {
-  /** A rest tick may not take health from a hero whose health is above its rest cap. */
-  readonly restCap?: boolean;
-  /** Speed comes back exactly; off, a tidal slow may leave half a thousandth behind (status.ts stores thousandths). */
-  readonly speed?: boolean;
-}
-
 /**
  * Plays fight `i` for at most `maxTicks`. After a tag, knockout, assist call or super (at most once per REPLAY_TICKS) the
  * state is snapshot, restored into a fresh world and stepped with the same commands: both must end on the same hash.
  */
-export function playFight(i: number, maxTicks: number, strict: Strict = {}): FightResult {
+export function playFight(i: number, maxTicks: number): FightResult {
   const setup = fightSetup(i);
   const w = skipIntro(createMatch(setup));
   const s = w.state;
@@ -350,11 +341,11 @@ export function playFight(i: number, maxTicks: number, strict: Strict = {}): Fig
     const events = step(w, cmds);
     const fail: Fail = (rule, detail) => { if (!broken.has(rule)) broken.set(rule, say`fight ${i} tick ${t}: ${detail}`); };
     sharedRules(w, tick, events, wasFrozen, superIn, fail);
-    checkState(w, boxes, strict.speed === true ? 1e-9 : 0.003, fail);
+    checkState(w, boxes, fail);
     if ((s.arcade[ARCADE_WORLD_BASE + ArcadeW.round] ?? 0) !== before.round) {
       seen.resets++;
       checkReset(w, boxes, fail);
-    } else checkTick(w, before, events, strict.restCap === true, fail);
+    } else checkTick(w, before, events, fail);
     for (const e of events) {
       if (e.kind === SimEventKind.swapped) seen.tags++;
       if (e.kind === SimEventKind.died) seen.knockouts++;

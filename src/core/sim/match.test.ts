@@ -37,7 +37,7 @@ describe('world flag bits', () => {
     const bits = FLAG_NAMES.map((n) => flagBit(n));
     expect(bits).toEqual(FLAG_NAMES.map((_, i) => 1 << i));
     expect(FLAG_NAMES).toContain('elementalAdvantage');
-    for (const n of FLAG_NAMES) expect(flagBits({ ...DEFAULT_SIM_FLAGS, [n]: true })).toBe(flagBit(n));
+    for (const n of FLAG_NAMES) expect(flagBits({ ...decodeFlags(''), [n]: true })).toBe(flagBit(n));
     const internal = [CAPTURE_GRANTED_BIT, WORLD_ENDED_BIT];
     expect(new Set(internal).size).toBe(internal.length);
     for (const b of internal) expect(b).toBeGreaterThanOrEqual(1 << SIM_FLAG_BIT_LIMIT);

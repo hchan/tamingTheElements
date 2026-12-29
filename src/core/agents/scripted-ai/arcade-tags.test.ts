@@ -128,7 +128,7 @@ describe('the Arcade AI tags (WP-arcade-tag)', () => {
         if (e.kind === SimEventKind.matchEnded) ended = true;
       }
     }
-    expect(tags).toBe(11); // 17 before turned shot boxes (effects-add-up-and-partners-aim-1228, SIM_VERSION 191, still 17 with them off); 9 before a tag cleared the incoming hero's old knockback (nothing-leaves-the-arena-1228, SIM_VERSION 190); 10 before the five rules of computer-uses-every-move-1228 (SIM_VERSION 189, still so with the five off); 7 before the Super combo life limit went live (SIM_VERSION 187); 5 before the Guard feint went live (182); 7 before the AI let go of Down to Cleanse itself (ai-cleanse-clears-down-1224); 10 before Hard ease A2 (SIM_VERSION 172); was 8 before Dust Devil went live (SIM_VERSION 169), 6 before Magma Vent (167)
+    expect(tags).toBe(9); // 11 before Run boost and stun break live (run-boost-and-stun-break-1227, SIM_VERSION 192), still 11 with both flags off; 17 before turned shot boxes (effects-add-up-and-partners-aim-1228, SIM_VERSION 191, still 17 with them off); 9 before a tag cleared the incoming hero's old knockback (nothing-leaves-the-arena-1228, SIM_VERSION 190); 10 before the five rules of computer-uses-every-move-1228 (SIM_VERSION 189, still so with the five off); 7 before the Super combo life limit went live (SIM_VERSION 187); 5 before the Guard feint went live (182); 7 before the AI let go of Down to Cleanse itself (ai-cleanse-clears-down-1224); 10 before Hard ease A2 (SIM_VERSION 172); was 8 before Dust Devil went live (SIM_VERSION 169), 6 before Magma Vent (167)
     expect(ended).toBe(true);
   });
 });

@@ -68,12 +68,12 @@ export function trapKindOf(s: SimState, id: number): number {
   return stage >= TrapKind.fireBomb && stage <= TrapKind.gust ? stage : TrapKind.fireBomb;
 }
 
-/** True when `id` is Pax planting or owning a Grave Tusks Spike: `tusks` (the dark flag, default GRAVE_TUSKS_ENABLED) is on and the owner is Pax. */
+/** True when `id` is Pax planting or owning a Grave Tusks Spike: `tusks` (the flag, default GRAVE_TUSKS_ENABLED) is on and the owner is Pax. */
 function isTusk(s: SimState, id: number, kind: number, tusks: boolean): boolean {
   return tusks && kind === TrapKind.spike && CHARACTERS[s.defId[id] ?? 0]?.id === TUSK_OWNER;
 }
 
-/** True when `id` is Curomo planting or owning a Brine Leech Puddle: `leech` (the dark flag, default BRINE_LEECH_ENABLED) is on. */
+/** True when `id` is Curomo planting or owning a Brine Leech Puddle: `leech` (the flag, default BRINE_LEECH_ENABLED) is on. */
 function isLeech(s: SimState, id: number, kind: number, leech: boolean): boolean {
   return leech && kind === TrapKind.puddle && CHARACTERS[s.defId[id] ?? 0]?.id === LEECH_OWNER;
 }
@@ -519,7 +519,7 @@ export function stepTraps(world: SimWorld, sink: EventSink, tusks: boolean = GRA
 
 /**
  * Fire from `team` over the box (`x`, `y`, `w`, `h`): a fire shot (SNAG_FIRE_ABILITIES) or a Fire Bomb blast douses
- * every other-team Puddle and Gust it overlaps (`trapTriggered` doused); a shot flies on. Bombs and Spikes ignore fire, except a Rime Urchin (dark flag), which a fire hit douses instantly.
+ * every other-team Puddle and Gust it overlaps (`trapTriggered` doused); a shot flies on. Bombs and Spikes ignore fire, except a Rime Urchin, which a fire hit douses instantly.
  */
 export function douseTraps(s: SimState, sink: EventSink, team: number, x: number, y: number, w: number, h: number, urchin: boolean = RIME_URCHIN_ENABLED, thorn: boolean = GNARLROOT_ENABLED): void {
   const a = s.arcade;

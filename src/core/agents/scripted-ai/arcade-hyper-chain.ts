@@ -5,8 +5,8 @@ import type { ArcadeView } from '../agent';
 import { AI_NORMAL, type ArcadeAiLevel } from './arcade-ai-knobs';
 
 /**
- * Delayed hyper chain (delayed-hyper-s4-ai-chain, design D12; DARK twice over: this knob and the sim's DELAYED_HYPER_ENABLED, both
- * false by default, so nothing changes). Own knob, kept here so arcade-ai-knobs.ts stays untouched.
+ * Delayed hyper chain (delayed-hyper-s4-ai-chain, design D12; DARK: this knob is false, so nothing changes,
+ * though the sim's DELAYED_HYPER_ENABLED is on). Own knob, kept here so arcade-ai-knobs.ts stays untouched.
  */
 export const ARCADE_AI_HYPER_CHAIN_ON: boolean = false;
 

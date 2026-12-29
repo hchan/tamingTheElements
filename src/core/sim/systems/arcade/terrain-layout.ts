@@ -138,7 +138,7 @@ export function castTerrain(s: SimState, sink: EventSink, kind: number, g: numbe
  * The terrain pass of the `input` slot (unfrozen ticks, after the weather pass): a swap whose telegraph ran out lands
  * with a new layout; then for each team's controlled hero `patchEntered`/`patchLeft {team, stage}` when it steps on or off
  * a patch of its element, and in the fight a water hero on a patch heals TERRAIN_WATER_HEAL_PM of its max HP every
- * TERRAIN_WATER_EVERY game ticks (`patchHeal {amount}`). With `fireBurn` (dark, TERRAIN_FIRE_BURN_ENABLED) a non-fire hero on a fire patch burns.
+ * TERRAIN_WATER_EVERY game ticks (`patchHeal {amount}`). With `fireBurn` (TERRAIN_FIRE_BURN_ENABLED) a non-fire hero on a fire patch burns.
  */
 export function terrainTick(world: SimWorld, sink: EventSink, fireBurn: boolean = TERRAIN_FIRE_BURN_ENABLED): void {
   const s = world.state;
