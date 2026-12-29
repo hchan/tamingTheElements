@@ -1,5 +1,6 @@
 /**
- * Menus by gamepad (standard mapping): D-pad or left stick moves focus (left and right change a radio group, slider or list),
+ * Menus by gamepad (standard mapping): D-pad or left stick moves focus (left and right change a radio group, slider or list;
+ * up and down read on through a long page),
  * A activates, B is Escape, LB and RB step through the controls with the hero grid counted as one. It stands down while
  * something else reads the pad (a fight, the Board, a button capture); on the hero picker `pick-input.ts` keeps D-pad, A and B
  * until focus leaves the grid. Start is never read here.
@@ -110,7 +111,8 @@ function show(el: HTMLElement): void {
   if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' });
 }
 
-function step(root: HTMLElement, by: 1 | -1): void {
+/** The stop one step on (`by`) from the focus, wrapping. */
+function nextStop(root: HTMLElement, by: 1 | -1): HTMLElement | undefined {
   const active = root.ownerDocument.activeElement;
   const stops = stopsOf(root, active);
   const at = stops.findIndex((e) => e === active);
@@ -120,8 +122,36 @@ function step(root: HTMLElement, by: 1 | -1): void {
     const after = (e: Element): boolean => (active.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
     to = by > 0 ? stops.find(after) : stops.filter((e) => !after(e)).at(-1);
   }
-  to ??= by > 0 ? stops[0] : stops.at(-1);
+  return to ?? (by > 0 ? stops[0] : stops.at(-1));
+}
+
+function step(root: HTMLElement, by: 1 | -1): void {
+  const to = nextStop(root, by);
   if (to) show(to);
+}
+
+/** How much of the window one press reads on by. */
+const READ_ON = 0.6;
+
+/**
+ * A pad has no wheel or Page keys: where the next control is screens away, or only round the other end, up and down scroll
+ * the page on instead, so a long page with few controls (the Guide) can be read. False when the focus should move.
+ */
+function readOn(root: HTMLElement, by: 1 | -1): boolean {
+  const doc = root.ownerDocument;
+  const view = doc.defaultView;
+  const to = nextStop(root, by);
+  if (!view || root !== doc.body || !to) return false;
+  const top = view.scrollY;
+  if (by > 0 ? top + view.innerHeight >= doc.documentElement.scrollHeight - 1 : top <= 0) return false;
+  const active = doc.activeElement;
+  const onward = by > 0 ? Node.DOCUMENT_POSITION_FOLLOWING : Node.DOCUMENT_POSITION_PRECEDING;
+  const wraps = isControl(active) && (to === active || (active.compareDocumentPosition(to) & onward) === 0);
+  const amount = view.innerHeight * READ_ON;
+  const box = to.getBoundingClientRect();
+  if (!wraps && (by > 0 ? box.top <= view.innerHeight + amount : box.bottom >= -amount)) return false;
+  view.scrollBy({ top: by * amount, behavior: 'instant' });
+  return view.scrollY !== top;
 }
 
 function changed(el: HTMLElement): void {
@@ -168,8 +198,9 @@ function sideways(root: HTMLElement, by: 1 | -1): void {
 }
 
 function move(root: HTMLElement, m: Move): void {
-  if (m === 'left' || m === 'right') sideways(root, m === 'left' ? -1 : 1);
-  else step(root, m === 'up' || m === 'lb' ? -1 : 1);
+  const by = m === 'left' || m === 'up' || m === 'lb' ? -1 : 1;
+  if (m === 'left' || m === 'right') sideways(root, by);
+  else if (m === 'lb' || m === 'rb' || !readOn(root, by)) step(root, by);
 }
 
 /** A: the focused control, or with none focused just the first one. */
