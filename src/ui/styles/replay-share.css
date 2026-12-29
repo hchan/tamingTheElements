@@ -13,3 +13,13 @@
   position: absolute;
   bottom: 100%;
 }
+
+/* The recent fights: rows of their own in the bar, so the running frame counter cannot push them about, spaced like the
+   controls above, a long 3v3 line of names wrapping inside its button. */
+#replayViewer .replayRecent {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 8px;
+}

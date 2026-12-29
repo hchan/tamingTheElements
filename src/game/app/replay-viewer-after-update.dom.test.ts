@@ -13,7 +13,7 @@ vi.mock('../boot/webgl-check', () => webglMock());
 vi.mock('../boot/phaser-config', () => phaserConfigMock());
 
 import { flush } from './flow-kit';
-import { encodeShareText } from './replay-share';
+import { encodeShareText, matchup } from './replay-share';
 import { formatReplayClock, REPLAY_STATUS_ID } from './replay-viewer';
 import { host, mount, useViewerHarness } from './replay-viewer-testkit';
 
@@ -34,7 +34,9 @@ describe('replays from before an update', () => {
     mount({ replays: store });
     await vi.waitFor(() => { expect(recent()).toHaveLength(2); });
     const clock = formatReplayClock(golden.header.tickCount);
-    expect(recent().map((b) => b.textContent)).toEqual([`#1 (${clock})`, `#2 (${clock}, older version)`]);
+    const who = matchup(golden.header);
+    expect(who).toContain(' vs ');
+    expect(recent().map((b) => b.textContent)).toEqual([`#1 ${who} (${clock})`, `#2 ${who} (${clock}, older version)`]);
 
     recent()[1]?.click();
     await flush();
