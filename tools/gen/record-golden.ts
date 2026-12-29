@@ -9,7 +9,7 @@ import { characterId } from '../../src/core/data/ids';
 import { DEFAULT_SIM_FLAGS, assertNoTesterFlags } from '../../src/core/flags';
 import { serializeReplay } from '../../src/core/replay/format';
 import { ReplayRecorder } from '../../src/core/replay/recorder';
-import { GOLDEN_SETUP, recordBotMatch } from '../../src/core/replay/record-bots';
+import { CLASSIC_GOLDEN_FLAGS, GOLDEN_SETUP, recordBotMatch } from '../../src/core/replay/record-bots';
 import { createMatch, type MatchSetup } from '../../src/core/sim/match';
 import { step } from '../../src/core/sim/step';
 import { SIM_VERSION } from '../../src/core/version';
@@ -18,6 +18,7 @@ import { makeAgent } from '../sim/run-match';
 import { assistScript } from './arcade-assist';
 import { magicScript } from './arcade-magic';
 import { arcadeScripts, recordArcadeScript } from './arcade-moves';
+import { rulesScripts } from './arcade-rules';
 
 const TICKS = 1500;
 const OUT = new URL('../../tests/fixtures/replays/random-vs-random.replay.json', import.meta.url);
@@ -26,7 +27,7 @@ const OUT = new URL('../../tests/fixtures/replays/random-vs-random.replay.json',
 const SETUP_2V2: MatchSetup = {
   simVersion: SIM_VERSION,
   seed: 0xbeef,
-  flags: DEFAULT_SIM_FLAGS,
+  flags: CLASSIC_GOLDEN_FLAGS,
   chapter: 3,
   difficulty: 2,
   p1: [{ character: characterId('curomo'), xp: 30 }, { character: characterId('fiara'), xp: 10 }],
@@ -119,7 +120,8 @@ export function buildOutputs(ruleset: 'classic' | 'arcade'): GoldenOutput[] {
     // The scripted goldens (hand-authored inputs, see arcade-moves.ts) that reach every Arcade mechanic.
     // arcade-magic (withMagic flag, archon-magic M9) is built by tools/gen/arcade-magic.ts, arcade-assist (flag yAssist)
     // by tools/gen/arcade-assist.ts. The three 2v2 goldens above set yAssist, as a team fight against the computer does.
-    for (const script of [...arcadeScripts(), magicScript(), assistScript()]) {
+    // arcade-rest-walls, arcade-top-wall and arcade-time-over (the SIM_VERSION 192 rules) are built by tools/gen/arcade-rules.ts.
+    for (const script of [...arcadeScripts(), magicScript(), assistScript(), ...rulesScripts()]) {
       assertNoTesterFlags(script.setup.flags);
       const url = new URL(`../../tests/fixtures/replays/${script.file}.replay.json`, import.meta.url);
       outs.push({ url, text: serializeReplay(recordArcadeScript(script)), ticks: script.inputs[0].length });

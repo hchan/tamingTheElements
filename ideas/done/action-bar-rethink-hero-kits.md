@@ -85,7 +85,7 @@ Shipped:
 - The first melee slice of Charge and Dash (SIM_VERSION 50).
 
 Not built, tracked elsewhere:
-- S2, Mote Swarm (the twelfth signature ability): built but switched off (`MINIONS_ENABLED = false`). Its go-live is tracked by [archon-adept-minion-foundation](../brainstorm/archon-adept-minion-foundation.md).
+- S2, Mote Swarm (the twelfth signature ability): built but switched off (`MINIONS_ENABLED = false`). Its go-live is tracked by [archon-adept-minion-foundation](../done/archon-adept-minion-foundation.md).
 
 Declined:
 - S3, the sim half (the sim reading `arcade-slots.ts`): a refactor players would never see. The table has only kind, group and hero slots, with no command bit, cooldown or gate, so it could replace nothing the sim hardcodes, and the per-ability gates differ on purpose (Cleanse works while silenced, Elemental does not; Weather also needs charge).

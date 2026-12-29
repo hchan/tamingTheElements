@@ -1,11 +1,10 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
 import { characterId } from '../../src/core/data/ids';
-import { DEFAULT_SIM_FLAGS } from '../../src/core/flags';
 import type { MatchSetup } from '../../src/core/sim/match';
 import { HASH_INTERVAL, parseReplay, serializeReplay } from '../../src/core/replay/format';
 import { playReplay } from '../../src/core/replay/player';
-import { GOLDEN_SETUP, recordBotMatch } from '../../src/core/replay/record-bots';
+import { CLASSIC_GOLDEN_FLAGS, GOLDEN_SETUP, recordBotMatch } from '../../src/core/replay/record-bots';
 import { SIM_VERSION } from '../../src/core/version';
 
 // Cross-engine determinism gate: the per-50-tick hashes committed from Node must be reproduced
@@ -33,6 +32,7 @@ describe('cross-engine determinism', () => {
       expect.arrayContaining([
         'random-vs-random', 'random-2v2-ch3', 'arcade-1v1', 'arcade-moves', 'arcade-weather',
         'arcade-tag', 'arcade-tag3', 'arcade-traps', 'arcade-elemental', 'arcade-cc', 'arcade-ot', 'arcade-run', 'arcade-magic', 'arcade-assist', 'arcade-roster24-b1', 'arcade-roster24-b2', 'arcade-roster24-b3',
+        'arcade-rest-walls', 'arcade-top-wall', 'arcade-time-over',
       ]),
     );
   });
@@ -48,7 +48,7 @@ describe('cross-engine determinism', () => {
     const setup: MatchSetup = {
       simVersion: SIM_VERSION,
       seed: 0xbeef,
-      flags: DEFAULT_SIM_FLAGS,
+      flags: CLASSIC_GOLDEN_FLAGS,
       chapter: 3,
       difficulty: 2,
       p1: [{ character: characterId('curomo'), xp: 30 }, { character: characterId('fiara'), xp: 10 }],

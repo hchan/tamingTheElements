@@ -16,7 +16,7 @@ export function supportReadyAt(s: SimState, team: number): number {
 /**
  * Starts a support ability for `team`: refused (with nothing spent, so the cooldown is refunded) when there is no
  * living bench partner (1v1, or a downed partner) or the pool is still cooling; otherwise the pool is stamped for
- * `cooldownTicks` and the partner id is returned through `partnerId`. No ability uses it yet (support slice A).
+ * `cooldownTicks` and the partner id is returned through `partnerId`.
  */
 export function startSupport(world: SimWorld, team: number, cooldownTicks: number): number {
   const s = world.state;

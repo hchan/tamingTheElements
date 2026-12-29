@@ -13,6 +13,8 @@ import { PATCH_COLORS, STAGE_ELEMENTS, VOID_BACKDROP_TINT } from './terrain-fx';
 /** The Phaser objects of the terrain view, made on the first frame the Hud runs (move-only split of terrain-view.ts). */
 export interface TerrainParts {
   bg: Phaser.GameObjects.Image | undefined; next: Phaser.GameObjects.Image | undefined;
+  /** Their flipped copies under the arena's bottom edge (`mirrorBelow`). */
+  bgBelow: Phaser.GameObjects.Image | undefined; nextBelow: Phaser.GameObjects.Image | undefined;
   glow: Phaser.GameObjects.Graphics; floor: Phaser.GameObjects.Graphics; fx: Phaser.GameObjects.Graphics;
   labels: Phaser.GameObjects.Text[]; chips: Phaser.GameObjects.Graphics[]; plate: Phaser.GameObjects.Graphics; badge: Phaser.GameObjects.Text; ambient: Ambient;
 }
@@ -34,6 +36,19 @@ export const backdropImage = (arena: Phaser.Scene, voidFight: boolean, cur: Phas
   if (img.texture.key !== key) img.setTexture(key).setDisplaySize(ARENA_W, ARENA_H);
   if (voidFight) img.setTint(VOID_BACKDROP_TINT);
   return img;
+};
+
+/**
+ * A backdrop's flipped copy under the arena's bottom edge, at the backdrop's depth, alpha and visibility: a floor that is
+ * fading (a stage swap) then has the same art behind it below y 720 as above, not the black of the empty canvas.
+ */
+export const mirrorBelow = (arena: Phaser.Scene, src: Phaser.GameObjects.Image | undefined, cur: Phaser.GameObjects.Image | undefined): Phaser.GameObjects.Image | undefined => {
+  if (!src) return cur;
+  const key = src.texture.key;
+  const img = cur ?? arena.add.image(0, ARENA_H, key).setOrigin(0, 0).setFlipY(true).setDisplaySize(ARENA_W, ARENA_H);
+  if (img.texture.key !== key) img.setTexture(key).setDisplaySize(ARENA_W, ARENA_H);
+  if (key === 'bg:void') img.setTint(VOID_BACKDROP_TINT);
+  return img.setDepth(src.depth).setAlpha(src.alpha).setVisible(src.visible);
 };
 
 /** The static art of the layout: glow rings, then each patch's fill, pattern and border. */

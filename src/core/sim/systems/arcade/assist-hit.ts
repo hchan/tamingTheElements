@@ -12,7 +12,7 @@ import { gainMeter, meterForDamage } from './meter';
 import { isInvulnerable } from './stun';
 
 /**
- * Assist is hittable (FUN-DESIGN 2.31b, idea assist-hittable; flag yAssist, dark). While a team's assist is entering or
+ * Assist is hittable (FUN-DESIGN 2.31b, idea assist-hittable; flag yAssist). While a team's assist is entering or
  * staying, the assistant is a second hurtbox for the other team's melee and projectiles (projectile.ts and melee.ts call
  * these only after the active hero was not hit, so the active hero is hit first). Supers, traps, hazards, charge, clash
  * and apocalypse never reach it.

@@ -846,3 +846,93 @@ MEASUREMENT (after the adjustments, only that hero's 1v1 fights, 64 seeds, 1472 
 Recorded baselines: 1v1 (64 seeds) 40.2 % (quarrak) to 59.1 % (lavax), 5 stalemates, no timeouts. 2v2 (8 seeds, 2208 matches, PC) 40.8 % (vortigal) to 63.0 % (ouroth), inside the 35 to
 65 % gate; with 184 matches per hero that file is far noisier than the 64-seed figures above. The Hard and full-roster baselines and
 3v3 were not re-measured.
+
+## Run boost and stun break go live, 2v2 life first guess (SIM_VERSION 192)
+
+MEASUREMENT (2v2, 64 seeds, Run switches off against on, before the adjustment): Ishimi 47.7 to 55.7, Brazgor 55.6 to 60.5, Vortigal
+43.3 to 38.9 and Echo 47.4 to 44.0 %; every other hero moved by less than 3 points. The rule is that no hero moves more than 5 points
+and the spread does not widen.
+
+ESTIMATE used to pick the factors: about 1 point per 1 % of team life (the pooled slope of the SIM_VERSION 109 re-fit; single heroes ran from
+0.2 to 1.5).
+
+| hero | `ARCADE_2V2_LIFE_PM` | 2v2 life | `ARCADE_3V3_LIFE_ADJ_PM` | 3v3 life | expected 2v2 | measured 2v2 |
+|---|---|---|---|---|---|---|
+| ishimi | 729 -> 697 | 5370 -> 5135 (-4.4 %) | 960 -> 1004 | 3965, unchanged | about 51 % | 43.8 % |
+| brazgor | 419 -> 405 | 2912 -> 2814 (-3.4 %) | 1000 -> 1035 | 2240, unchanged | about 57 % | 53.0 % |
+| vortigal | 579 -> 605 | 5162 -> 5395 (+4.5 %) | 1000 -> 957 | 3971, unchanged | about 43 % | 46.2 % |
+| echo | 614 -> 637 | 6600 -> 6847 (+3.7 %) | 1000 -> 964 | 5077, unchanged | about 48 % | 44.6 % |
+
+The factors were picked among the near values so that the 3v3 product comes out exactly. These four keep their 1v1 numbers. The
+measured column is all of SIM_VERSION 192 at 64 seeds (17,664 matches, seed 1): 43.1 % (cyclonius) to 57.5 % (lavax), no stalemates or
+timeouts. The life cut cost Ishimi more than estimated, but every one of the four is within 5 points of its SIM_VERSION 191 rate.
+
+The 1v1 and 2v2 baselines are re-recorded on SIM_VERSION 192: 1v1 41.2 % (quarrak) to 59.2 % (morblass) over 17,664 matches with 8
+stalemates; 2v2 40.2 % (curomo) to 58.2 % (brazgor and lavax) over 2,208 matches, only 8 seeds, so noisier than the 64-seed rates
+above. No timeouts. The Hard and full-roster baselines are not re-recorded.
+
+### Second step: Quarrak (64 seeds, computer against computer)
+
+MEASUREMENT of SIM_VERSION 192 with the four rows above: Quarrak's 2v2 rose from 50.2 % (SIM_VERSION 191) to 55.8 %, past the 5-point
+limit, and Quarrak's 1v1 was 39.8 % (39.2 on SIM_VERSION 191), just under the 40 to 60 % band. Both were fixed with Quarrak's own
+values. Each rate below is from `tools/sim/balance.ts --ruleset arcade --seeds 64` (`--seeds-2v2 64` for 2v2) with `--seed 1
+--heroes quarrak`: 1472 games at 1v1, 2880 at 2v2.
+
+| step | `hpPm` | `ARCADE_2V2_LIFE_PM` | `ARCADE_3V3_LIFE_ADJ_PM` | 2v2 life | 3v3 life | measured |
+|---|---|---|---|---|---|---|
+| start | 3796 | 640 | 1000 | 3157 | 2429 | 1v1 39.8 %, 2v2 55.8 % |
+| 2v2 cut | 3796 | 612 | 1046 | 3019 (-4.4 %) | 2429 | 2v2 50.5 % |
+| 1v1 rise (kept) | 3872 (+2.0 %) | 600 | 1046 | 3019 | 2429 | 1v1 41.2 % |
+
+The last row has the same team life as the row above it (life is read once, at spawn, from the roster size), so the 2v2 rate was not
+measured again. 3v3 was measured after its own re-fit, below.
+
+Accepted without tuning: Ishimi's 1v1 moved 44.6 to 50.5 % (+5.9) and Brazgor's 46.5 to 51.7 % (+5.2). Both are over the 5-point
+limit, but towards 50 %. In the 1v1 measurement before Quarrak's rise no other hero moved more than 4 points, and all the others were
+between 42 and 60 %.
+
+### Area damage against a Mote Swarm (`MINION_AREA_HITS_ON`)
+
+A Tidal Wave and the Ember Flutter burst now damage a foe's Mote Swarm. MEASUREMENT (64 seeds, seed 1, against the same code with the
+switch off): 1v1 Wispera 42.05 to 41.71 % (her fights only), no other hero moved more than 0.14 points; 2v2 Wispera 52.7 % both ways, no
+hero moved more than 0.2 points. No golden changed. The 2v2 and 3v3 rates in these SIM_VERSION 192 sections include it, except the step
+measurements.
+
+## 3v3 re-fit (SIM_VERSION 192)
+
+Goal (idea `balance-3v3-spread-1225`): every hero wins 40 to 60 % in 3v3, computer against computer, at 64 seeds. The only lever is `ARCADE_3V3_LIFE_ADJ_PM`, which no side of one or two heroes reads, so 1v1 and 2v2 play as before (their goldens do not move). Any side that fields three heroes reads it, the three-against-two goldens included.
+
+MEASUREMENT before the re-fit (64 seeds, seed 1, released roster, 1472 games per hero, on the same play before the table changed): 29.7 % (lavax) to 71.3 % (sindarosa), nine heroes outside the band.
+
+The eight 3v3 line-ups are fixed trios, so one row also moves its two trio mates, and the three are re-fit together. ESTIMATE, from the step measurements below (other rows moved at the same time): 1 % of life on a whole trio moved its members by about 1 to 2.5 points, more than the 1 point per 1 % first assumed.
+
+Rates below are MEASUREMENT: `tools/sim/balance.ts --ruleset arcade --team-size 3 --roster released --seed 1`, the pairings `--heroes` plays; 16 seeds are 368 games per hero, 32 seeds 736. Factors are per mille; 3v3 life is exact (read from the tables). Step 1 and step 2 are the trial factors. The kept factor is step 2 except for ishimi, whose trio was measured again at 1070.
+
+| trio | hero | factor before | step 1 | step 2 | factor after | 3v3 life before -> after | before, 64 seeds | before, 16 seeds | step 1, 16 seeds | step 2, 32 seeds | after, 16 seeds | after, 32 seeds | after, 64 seeds |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | curomo | 940 | 940 | 958 | 958 | 4293 -> 4376 (+1.9 %) | 47.9 | 47.6 | 43.2 | 46.9 | 45.1 | 45.4 | 45.2 |
+| 1 | rokcore | 880 | 880 | 898 | 898 | 1268 -> 1294 (+2.1 %) | 45.4 | 46.5 | 41.0 | 44.7 | 44.3 | 44.2 | 45.2 |
+| 1 | brazgor | 1035 | 1035 | 1052 | 1052 | 2240 -> 2277 (+1.7 %) | 45.9 | 44.8 | 43.8 | 49.9 | 48.6 | 50.4 | 46.1 |
+| 2 | cyclonius | 1000 | 850 | 850 | 850 | 4763 -> 4048 (-15.0 %) | 67.6 | 70.1 | 49.2 | 46.2 | 45.9 | 46.3 | 45.8 |
+| 2 | sindarosa | 1040 | 884 | 884 | 884 | 2359 -> 2005 (-15.0 %) | 71.3 | 66.6 | 48.6 | 51.9 | 54.6 | 53.3 | 52.4 |
+| 2 | glimmaw | 1000 | 850 | 850 | 850 | 4117 -> 3499 (-15.0 %) | 68.0 | 69.6 | 50.3 | 45.2 | 45.1 | 44.0 | 44.0 |
+| 3 | echo | 964 | 1051 | 1012 | 1012 | 5077 -> 5330 (+5.0 %) | 41.0 | 39.1 | 57.6 | 47.7 | 48.4 | 48.5 | 48.9 |
+| 3 | treenoc | 1000 | 1090 | 1050 | 1050 | 4793 -> 5032 (+5.0 %) | 39.0 | 38.0 | 59.2 | 46.1 | 46.7 | 45.4 | 46.6 |
+| 3 | durrok | 1000 | 1090 | 1050 | 1050 | 3198 -> 3357 (+5.0 %) | 38.2 | 40.8 | 61.4 | 48.0 | 51.6 | 47.8 | 46.8 |
+| 4 | fiara | 1120 | 1120 | 1120 | 1120 | 3030 -> 3030 (0 %) | 53.2 | 53.0 | 53.5 | 54.5 | 53.5 | 55.2 | 55.8 |
+| 4 | wispera | 1050 | 1050 | 1035 | 1035 | 4994 -> 4923 (-1.4 %) | 56.0 | 56.5 | 57.6 | 54.5 | 55.7 | 53.3 | 53.6 |
+| 4 | zephra | 1000 | 1000 | 1000 | 1000 | 5599 -> 5599 (0 %) | 47.6 | 49.5 | 47.6 | 47.8 | 49.0 | 48.0 | 47.7 |
+| 5 | ishimi | 1004 | 1034 | 1055 | 1070 | 3965 -> 4226 (+6.6 %) | 42.8 | 39.4 | 40.5 | 42.7 | 46.2 | 46.6 | 45.9 |
+| 5 | kindrel | 1000 | 1000 | 1000 | 1000 | 5287 -> 5287 (0 %) | 53.5 | 53.0 | 50.0 | 48.9 | 48.9 | 51.4 | 53.6 |
+| 5 | ouroth | 1000 | 1000 | 1000 | 1000 | 3670 -> 3670 (0 %) | 51.4 | 53.3 | 51.3 | 52.4 | 47.3 | 51.4 | 52.5 |
+| 6 | lavax | 1050 | 1218 | 1218 | 1218 | 3013 -> 3495 (+16.0 %) | 29.7 | 28.8 | 48.6 | 48.6 | 48.6 | 48.8 | 46.7 |
+| 6 | nykra | 1000 | 1160 | 1150 | 1150 | 3443 -> 3959 (+15.0 %) | 36.3 | 38.3 | 53.0 | 55.0 | 55.2 | 54.5 | 53.8 |
+| 6 | abyssor | 1000 | 1160 | 1150 | 1150 | 2565 -> 2949 (+15.0 %) | 30.2 | 31.3 | 52.5 | 50.4 | 51.4 | 50.8 | 50.5 |
+| 7 | morblass | 1000 | 1000 | 1015 | 1015 | 3456 -> 3507 (+1.5 %) | 49.5 | 48.6 | 48.4 | 48.0 | 48.6 | 48.6 | 48.6 |
+| 7 | quarrak | 1046 | 1046 | 1010 | 1010 | 2429 -> 2346 (-3.4 %) | 55.7 | 54.9 | 60.1 | 56.0 | 56.0 | 54.6 | 54.8 |
+| 7 | vortigal | 957 | 957 | 957 | 957 | 3971 -> 3971 (0 %) | 53.4 | 53.5 | 48.4 | 54.3 | 53.3 | 54.1 | 52.9 |
+| 8 | pax | 1060 | 1018 | 1048 | 1048 | 3044 -> 3009 (-1.1 %) | 59.5 | 58.7 | 47.0 | 53.7 | 53.5 | 52.2 | 54.7 |
+| 8 | hyalia | 1000 | 960 | 988 | 988 | 4495 -> 4441 (-1.2 %) | 58.4 | 59.2 | 41.3 | 50.7 | 48.0 | 49.9 | 50.6 |
+| 8 | umbrel | 1000 | 960 | 988 | 988 | 5973 -> 5901 (-1.2 %) | 58.5 | 59.0 | 45.6 | 56.0 | 54.3 | 55.4 | 57.1 |
+
+MEASUREMENT after the re-fit: 44.0 to 55.4 % at 32 seeds and 44.3 to 56.0 % at 16 seeds. At 64 seeds (17,664 matches), which decides the idea: 44.0 % (glimmaw) to 57.1 % (umbrel), every hero inside the band, one stalemate, no timeouts. Match length on SIM_VERSION 192 (`fun:report --ruleset arcade --team-size 3 --seeds 8 --all --roster released`, 2208 matches, 5470 rounds, MEASUREMENT): median round 68.0 s (p10 47.4, p90 99.5), median match 174 s, 3.1 % of rounds end on time, no stalemates.

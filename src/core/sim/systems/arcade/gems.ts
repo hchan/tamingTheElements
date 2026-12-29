@@ -21,7 +21,7 @@ import { kindOf, stageOf } from './terrain';
  * The first fight tick of a round places GEMS_PER_ROUND gems: two mirrored about the centre line (the left one drawn) and
  * one on it, from the stream `gems.place.<round>` of the match seed. A controlled fighter whose element is the stage
  * element picks a gem up on overlap (`gemTaken`): the kind is drawn from the team's unused kinds with the stream
- * `gems.pick.<n>`; after all three are used a gem fizzles (power -1). No power-up has an effect yet: the kind is stored.
+ * `gems.pick.<n>`; after all three are used a gem fizzles (power -1). Effects read the kind through `gemPower` (gem-power.ts).
  */
 const FIRE = 1;
 const AW = (f: number): number => ARCADE_WORLD_BASE + f;

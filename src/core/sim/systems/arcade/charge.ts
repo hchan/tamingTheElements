@@ -63,7 +63,7 @@ export function chargeSystem(world: SimWorld, _cmds: readonly [Command, Command]
       applyArcadeHit(world, sink, id, id, foe, CHARGE_DAMAGE, CHARGE_DEF, castDir(s, id));
       gainMeter(s, sink, id, team, METER_CHARGE);
     } else if (minionAreaHit(s, sink, team, s.x[id] ?? 0, s.y[id] ?? 0, s.w[id] ?? 0, s.h[id] ?? 0, CHARGE_DAMAGE)) {
-      // Dark minions (none planted with the flag off): arriving on a foe minion hurts it and ends the charge as an arrival (no meter).
+      // Minions: arriving on a foe minion hurts it and ends the charge as an arrival (no meter).
       endCharge(s, sink, id, ChargeEnd.arrived);
     } else if (chargeTick(s, id) === CHARGE_TICKS) endCharge(s, sink, id, ChargeEnd.expired);
   }

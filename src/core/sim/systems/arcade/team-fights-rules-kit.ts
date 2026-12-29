@@ -28,6 +28,7 @@ import { SUPER_BULLET } from '../ability-info';
 import { StatusId, SUPER_MAG_SCALE } from '../status';
 import { assistantOf } from './assist-phase';
 import { chargedWeather, skipIntro } from './round-testkit';
+import { isStunned } from './stun';
 import { kindOf } from './terrain';
 
 const ICE_DELTA = ABILITIES_B.find((d) => d.id === 'ice-blast')?.speedDelta ?? 0;
@@ -97,6 +98,22 @@ export function player(rng: Sfc32, team: number): (w: SimWorld) => number {
   };
 }
 
+/** `player`, pressing Run, tag, traps and supers far more often, and Run again and again while its hero is stunned. */
+export function runner(rng: Sfc32, team: number): (w: SimWorld) => number {
+  const base = player(rng, team);
+  let extra = 0;
+  let left = 0;
+  return (w) => {
+    const me = controlledId(w, team);
+    if (left-- <= 0) {
+      left = 1 + rng.int(6);
+      extra = rng.chance(0.45) ? rng.pick([Cmd.run, Cmd.run, Cmd.run, Cmd.trap, Cmd.trap, Cmd.super, Cmd.swap1, Cmd.cleanse]) : 0;
+    }
+    const breaking = me >= 0 && isStunned(w.state, me) && rng.chance(0.25);
+    return base(w) | (left > 0 ? extra : 0) | (breaking ? Cmd.run : 0);
+  };
+}
+
 /** State edits between ticks: meter, weather charge, and a fighter put on an untaken gem of its element. */
 export function nudge(w: SimWorld, rng: Sfc32): void {
   const s = w.state;
@@ -156,7 +173,7 @@ type Fail = (rule: string, detail: string) => void;
 const say = (parts: TemplateStringsArray, ...values: unknown[]): string => String.raw(parts, ...values);
 
 /** Rules that hold on any tick, read from the state alone. */
-function checkState(w: SimWorld, boxes: readonly (readonly [number, number])[], speedSlack: number, fail: Fail): void {
+function checkState(w: SimWorld, boxes: readonly (readonly [number, number])[], fail: Fail): void {
   const s = w.state;
   const g = now(s);
   const a = w.arena;
@@ -177,7 +194,7 @@ function checkState(w: SimWorld, boxes: readonly (readonly [number, number])[], 
     if (!dead) living[team] = (living[team] ?? 0) + 1;
     if (!benched) up[team] = (up[team] ?? 0) + 1;
     const want = (s.baseSpeed[id] ?? 0) + statusSpeed(w, id);
-    if (!(Math.abs((s.speed[id] ?? 0) - want) < speedSlack)) {
+    if (!(Math.abs((s.speed[id] ?? 0) - want) < 1e-9)) {
       fail('speed is base plus running statuses', say`hero ${id}: speed ${s.speed[id]} want ${want}`);
     }
     let fades = 0;
@@ -227,7 +244,7 @@ function checkState(w: SimWorld, boxes: readonly (readonly [number, number])[], 
 }
 
 /** Rules about one tick's change: the bench and the knocked out take no hit, lose no health and cast nothing. */
-function checkTick(w: SimWorld, p: Before, events: readonly SimEvent[], strictRestCap: boolean, fail: Fail): void {
+function checkTick(w: SimWorld, p: Before, events: readonly SimEvent[], fail: Fail): void {
   const s = w.state;
   // An assist can be called and hit off the screen within one tick.
   const helped = events.flatMap((e) => (e.kind === SimEventKind.assistCalled || e.kind === SimEventKind.assistEnded ? [e['assistant']] : []));
@@ -248,8 +265,7 @@ function checkTick(w: SimWorld, p: Before, events: readonly SimEvent[], strictRe
       if (!onBench(id)) continue;
       let hurt = false;
       for (let slot = 0; slot < STATUS_SLOTS; slot++) hurt ||= BENCH_HURTS.includes(p.status[(id * STATUS_SLOTS + slot) * STATUS_STRIDE] ?? 0);
-      const clamped = !strictRestCap && s.hp[id] === s.restCap[id];
-      if (!hurt && !clamped && (s.hp[id] ?? 0) < (p.hp[id] ?? 0)) fail('bench health never drops by itself', say`hero ${id}: ${p.hp[id]} to ${s.hp[id]}`);
+      if (!hurt && (s.hp[id] ?? 0) < (p.hp[id] ?? 0)) fail('bench health never drops by itself', say`hero ${id}: ${p.hp[id]} to ${s.hp[id]}`);
       for (let k = 0; k < 4; k++) {
         if (s.abil[cooldownIdx(id, k)] !== p.cooldowns[cooldownIdx(id, k)]) fail('benched hero casts nothing', say`hero ${id} slot ${k}`);
       }
@@ -274,7 +290,7 @@ function checkReset(w: SimWorld, boxes: readonly (readonly [number, number])[], 
   for (let team = 0; team < 2; team++) {
     const b = ARCADE_TEAM_BASE + team * ARCADE_T;
     for (const f of [ArcadeT.comboHits, ArcadeT.superState, ArcadeT.supportReadyAt, ArcadeT.weatherCharge]) left(say`team field ${f}`, s.arcade[b + f] !== 0);
-    for (let f = 0; f < ASSIST_T; f++) left('assist', s.assist[ASSIST_TEAM_BASE + team * ASSIST_T + f] !== 0);
+    for (let f = 0; f < ASSIST_T; f++) left('assist', (s.assist[ASSIST_TEAM_BASE + team * ASSIST_T + f] ?? 0) !== 0);
     left('gem power', s.gems[GEM_TEAM_BASE + team * GEM_T + GemT.active] !== 0 || s.gems[GEM_TEAM_BASE + team * GEM_T + GemT.grown] !== 0);
   }
   for (let id = 0; id < MAX_ENTITIES; id++) {
@@ -317,24 +333,24 @@ function sharedRules(w: SimWorld, prevTick: number, events: readonly SimEvent[],
   for (const [at, v] of kept) a[at] = v;
 }
 
-/** Turn on to see the two faults this file's committed test steps round (both reported, neither fixed here). */
-export interface Strict {
-  /** A rest tick may not take health from a hero whose health is above its rest cap. */
-  readonly restCap?: boolean;
-  /** Speed comes back exactly; off, a tidal slow may leave half a thousandth behind (status.ts stores thousandths). */
-  readonly speed?: boolean;
+/** What a caller may change: the setup, the two players, whether the state is nudged, and one more check after every tick. */
+export interface FightOptions {
+  readonly setup?: MatchSetup;
+  readonly players?: readonly [(w: SimWorld) => number, (w: SimWorld) => number];
+  readonly noNudge?: boolean;
+  readonly check?: (w: SimWorld, events: readonly SimEvent[], tick: number, fail: Fail) => void;
 }
 
 /**
  * Plays fight `i` for at most `maxTicks`. After a tag, knockout, assist call or super (at most once per REPLAY_TICKS) the
  * state is snapshot, restored into a fresh world and stepped with the same commands: both must end on the same hash.
  */
-export function playFight(i: number, maxTicks: number, strict: Strict = {}): FightResult {
-  const setup = fightSetup(i);
+export function playFight(i: number, maxTicks: number, o: FightOptions = {}): FightResult {
+  const setup = o.setup ?? fightSetup(i);
   const w = skipIntro(createMatch(setup));
   const s = w.state;
   const boxes = Array.from({ length: MAX_ENTITIES }, (_, id) => [s.w[id] ?? 0, s.h[id] ?? 0] as const);
-  const inputs = [player(seedSfc32(i, 'team-fight-p1'), 0), player(seedSfc32(i, 'team-fight-p2'), 1)] as const;
+  const inputs = o.players ?? [player(seedSfc32(i, 'team-fight-p1'), 0), player(seedSfc32(i, 'team-fight-p2'), 1)];
   const edits = seedSfc32(i, 'team-fight-edits');
   const broken = new Map<string, string>();
   const seen = { tags: 0, knockouts: 0, assists: 0, supers: 0, resets: 0, gems: 0, replays: 0 };
@@ -342,7 +358,7 @@ export function playFight(i: number, maxTicks: number, strict: Strict = {}): Fig
   let replay: { at: number; world: SimWorld; cmds: [number, number][] } | undefined;
   let t = 0;
   for (; t < maxTicks; t++) {
-    if (replay === undefined) nudge(w, edits);
+    if (replay === undefined && o.noNudge !== true) nudge(w, edits);
     const cmds: [number, number] = [inputs[0](w), inputs[1](w)];
     const before = capture(w);
     const wasFrozen = (s.world[World.tick] ?? 0) < (s.arcade[ARCADE_WORLD_BASE + ArcadeW.freezeUntil] ?? 0);
@@ -350,11 +366,11 @@ export function playFight(i: number, maxTicks: number, strict: Strict = {}): Fig
     const events = step(w, cmds);
     const fail: Fail = (rule, detail) => { if (!broken.has(rule)) broken.set(rule, say`fight ${i} tick ${t}: ${detail}`); };
     sharedRules(w, tick, events, wasFrozen, superIn, fail);
-    checkState(w, boxes, strict.speed === true ? 1e-9 : 0.003, fail);
+    checkState(w, boxes, fail);
     if ((s.arcade[ARCADE_WORLD_BASE + ArcadeW.round] ?? 0) !== before.round) {
       seen.resets++;
       checkReset(w, boxes, fail);
-    } else checkTick(w, before, events, strict.restCap === true, fail);
+    } else checkTick(w, before, events, fail);
     for (const e of events) {
       if (e.kind === SimEventKind.swapped) seen.tags++;
       if (e.kind === SimEventKind.died) seen.knockouts++;
@@ -362,6 +378,7 @@ export function playFight(i: number, maxTicks: number, strict: Strict = {}): Fig
       if (e.kind === SimEventKind.superStarted) seen.supers++;
       if (e.kind === SimEventKind.gemTaken) seen.gems++;
     }
+    o.check?.(w, events, t, fail);
     if (replay !== undefined) {
       replay.cmds.push(cmds);
       if (replay.cmds.length === REPLAY_TICKS) {

@@ -38,7 +38,7 @@ export interface ScriptedAIOptions extends AttackAgentOptions {
   /** Arcade AI level (default Normal) and personality (RUSHDOWN, ZONER or TURTLE; default drawn per match), see arcade-ai.ts. */
   readonly level?: ArcadeAiLevel;
   readonly personality?: Style;
-  /** The rules against standing still (default the dark knobs, arcade-stand-still.ts); tests turn single ones on. */
+  /** The rules against standing still (default the knobs, arcade-stand-still.ts); tests turn single ones on. */
   readonly fixes?: StandStillFixes;
   /** The rules of arcade-sharper.ts (default the knobs); tests turn single ones on. */
   readonly sharper?: SharperFixes;

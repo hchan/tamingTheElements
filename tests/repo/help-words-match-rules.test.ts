@@ -7,9 +7,11 @@ import { SHELL_HP, SNAG_FIRE_ABILITIES, SNAG_ROOT_TICKS, TRAP_ARM_TICKS, TRAP_BO
 import { CHARACTERS } from '../../src/core/data/characters';
 import { abilityId, characterId } from '../../src/core/data/ids';
 import { sizeOfSlug } from '../../src/core/data/size';
-import { ABILITY_NAMES } from '../../src/core/data/text-ids';
+import { ABILITY_NAMES, RUN_AWAY_DESCRIPTION, RUN_TOWARDS_DESCRIPTION } from '../../src/core/data/text-ids';
 import { DEFAULT_SIM_FLAGS } from '../../src/core/flags';
+import { now } from '../../src/core/sim/clock';
 import { Cmd, type Command } from '../../src/core/sim/commands';
+import { SimEventKind } from '../../src/core/sim/events';
 import { createMatch } from '../../src/core/sim/match';
 import { ARCADE_E, ARCADE_WORLD_BASE, ArcadeE, ArcadeW, EntityKind, TRAP_STRIDE, TRAP_TABLE, TrapF } from '../../src/core/sim/state';
 import { step } from '../../src/core/sim/step';
@@ -18,7 +20,7 @@ import { snagRootTicks } from '../../src/core/sim/systems/arcade/snag';
 import { isGuarding } from '../../src/core/sim/systems/arcade/stun';
 import type { SimWorld } from '../../src/core/sim/world';
 import { COMMON_EFFECT } from '../../src/game/platform/ability-text';
-import { SNAG_WORDS } from '../../src/game/platform/cleanse-info';
+import { FREEZE_TEXT, ROOT_BLOCKS, SNAG_WORDS } from '../../src/game/platform/cleanse-info';
 import { statusWordCards } from '../../src/ui/screens/guide-data';
 import { LESSONS } from '../../src/ui/screens/help-guide';
 import { SIGNATURE_TRAP_COUNTERPLAY } from '../../src/ui/screens/signature-traps';
@@ -142,5 +144,63 @@ describe('Snag, Dash and Super words', () => {
     const text = LESSONS.find((l) => l.title === 'Super')?.text ?? '';
     expect(text).not.toMatch(/hold \d/);
     expect(text).toContain(`hold at ${String(METER_BARS)} bars`);
+  });
+});
+
+describe('Run words', () => {
+  /** Team 0, stunned and with `also` done to it, presses Run: true when a run starts. */
+  const breaksFree = (also: (w: SimWorld, until: number) => void): boolean => {
+    const w = duel('fiara');
+    const until = now(w.state) + 100;
+    w.state.arcade[ArcadeE.stunUntil] = until;
+    also(w, until);
+    return step(w, [Cmd.run, 0]).some((e) => e.kind === SimEventKind.runStarted);
+  };
+
+  it('the stun break needs Run ready and a hero who is not rooted, and the words say so', () => {
+    expect(breaksFree(() => undefined)).toBe(true);
+    expect(breaksFree((w, until) => { w.state.arcade[ArcadeE.runReadyAt] = until; })).toBe(false);
+    expect(breaksFree((w, until) => { w.state.arcade[ArcadeE.rootUntil] = until; })).toBe(false);
+    for (const text of [RUN_AWAY_DESCRIPTION, RUN_TOWARDS_DESCRIPTION]) expect(text).toContain('If ready and not rooted, press while stunned to break free');
+  });
+
+  it('a snagged hero cannot Run, and the Snag line lists Run with the other moves', () => {
+    const w = duel('fiara');
+    w.state.arcade[ArcadeE.rootUntil] = now(w.state) + 100;
+    expect(step(w, [Cmd.run, 0]).some((e) => e.kind === SimEventKind.runStarted)).toBe(false);
+    expect(SNAG_WORDS).toContain('no walking, Dash, Charge or Run.');
+  });
+});
+
+describe('rooted words', () => {
+  /** Team 0 (a melee hero, so Charge is one of its moves) presses `cmd`, rooted or not: what it managed to do. */
+  const does = (cmd: Command, rooted: boolean): { walk: boolean; dash: boolean; charge: boolean; run: boolean } => {
+    const w = duel('pax');
+    if (rooted) w.state.arcade[ArcadeE.rootUntil] = now(w.state) + 100;
+    const x = w.state.x[0];
+    const events = step(w, [cmd, 0]);
+    return {
+      walk: w.state.x[0] !== x,
+      dash: (w.state.arcade[ArcadeE.dashUntil] ?? 0) > 0,
+      charge: (w.state.arcade[ArcadeE.chargeUntil] ?? 0) > 0,
+      run: events.some((e) => e.kind === SimEventKind.runStarted),
+    };
+  };
+
+  it('a root stops walking, Dash, the jump (a Dash chord), Charge and Run', () => {
+    const moves = [['walk', Cmd.right], ['dash', Cmd.dash | Cmd.right], ['dash', Cmd.dash | Cmd.up | Cmd.down], ['charge', Cmd.charge], ['run', Cmd.run]] as const;
+    for (const [move, cmd] of moves) {
+      expect(does(cmd, false)[move], `${move} free`).toBe(true);
+      expect(does(cmd, true)[move], `${move} rooted`).toBe(false);
+    }
+  });
+
+  it('every line about a Snag or a Freeze names those moves, not walking alone', () => {
+    expect(ROOT_BLOCKS).toBe('no walking, Dash, Charge or Run');
+    const card = (word: string): string => statusWordCards(true).find((c) => c.word === word)?.text ?? '';
+    for (const text of [card('SNAGGED'), card('FREEZE'), COMMON_EFFECT.snag, SNAG_WORDS, FREEZE_TEXT]) {
+      expect(text).toContain(ROOT_BLOCKS);
+      expect(text).not.toMatch(/cannot walk|can't walk/i);
+    }
   });
 });

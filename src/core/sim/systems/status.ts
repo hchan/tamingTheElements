@@ -28,9 +28,9 @@ export const StatusId = {
   wound: 17,
   /** Over-time (flag withOverTime, SIM_VERSION 75, systems/arcade/over-time.ts): burning and venom are DoTs, mending a HoT. */
   burning: 18, venom: 19, mending: 20,
-  /** Bleed (earth DoT, flag withOverTime plus BLEED_ENABLED, dark by default; over-time.ts). 22+ reserved. */
+  /** Bleed (earth DoT, flag withOverTime plus BLEED_ENABLED; over-time.ts). 22+ reserved. */
   bleed: 21,
-  /** Static (air shock DoT, flag withOverTime plus STATIC_ENABLED, dark by default; over-time.ts). 23+ reserved. */
+  /** Static (air shock DoT, flag withOverTime plus STATIC_ENABLED; over-time.ts). 23+ reserved. */
   static: 22,
   /** Blinded (CC, flag withCrowdControl, dark: no hero applies it; systems/arcade/cc.ts). A single aimed shot flies CC_BLIND_DIR_OFFSET Dir8 steps off. */
   blinded: 23,
@@ -131,8 +131,10 @@ export function applyTimedStatus(
   s.status[b + F_SOURCE] = sourceId;
   s.status[b + F_START] = tick;
   s.status[b + F_EXPIRE] = tick + ticks;
-  s.status[b + F_MAG] = Math.round(speedDelta * SUPER_MAG_SCALE);
-  s.speed[id] = (s.speed[id] ?? 0) + speedDelta;
+  const milli = Math.round(speedDelta * SUPER_MAG_SCALE);
+  s.status[b + F_MAG] = milli;
+  // The stored amount is the one taken, so expiry and Cleanse give back exactly it.
+  s.speed[id] = (s.speed[id] ?? 0) + milli / SUPER_MAG_SCALE;
   if (statusId === StatusId.translucent) s.flags[id] = (s.flags[id] ?? 0) | EntityFlag.translucent;
   return true;
 }

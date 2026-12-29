@@ -6,8 +6,8 @@ import { ambientInto } from './ambient-weather';
 import { stageOf } from './terrain';
 
 /**
- * Ambient weather, sim slice 2 (ideas/done/dynamic-weather-during-match.md, D3; flag `withWeather`, DARK: no gameplay
- * system reads it unless `WEATHER_EFFECTS_ENABLED`, so combat is identical on or off). Every tick the block `SimState.weather` is rewritten from the stage
+ * Ambient weather, sim slice 2 (ideas/done/dynamic-weather-during-match.md, D3; flag `withWeather`; gameplay reads it only while
+ * `WEATHER_EFFECTS_ENABLED`: wind drift here, rain burn trim in over-time.ts). Every tick the block `SimState.weather` is rewritten from the stage
  * element, the match seed and the game tick (a pure function, `ambientInto`), so a snapshot restore or a late join sees the
  * same value without any history. Writes into the existing Int32Array: no per-tick allocation. Does nothing when the block
  * is empty (flag off, Classic).
@@ -27,7 +27,7 @@ export function weatherCalled(s: SimState): boolean {
 }
 
 /**
- * Weather effect (dark, WEATHER_EFFECTS_ENABLED): in wind (the kind stored by the previous tick), on every WEATHER_WIND_DRIFT_EVERY-th
+ * Weather effect (WEATHER_EFFECTS_ENABLED): in wind (the kind stored by the previous tick), on every WEATHER_WIND_DRIFT_EVERY-th
  * tick each live projectile is pushed one pixel sideways, toward +x on an even match seed and -x on an odd one. Integer, no RNG.
  */
 function windDrift(s: SimState): void {
