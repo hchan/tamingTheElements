@@ -18,6 +18,7 @@ import { makeAgent } from '../sim/run-match';
 import { assistScript } from './arcade-assist';
 import { magicScript } from './arcade-magic';
 import { arcadeScripts, recordArcadeScript } from './arcade-moves';
+import { rulesScripts } from './arcade-rules';
 
 const TICKS = 1500;
 const OUT = new URL('../../tests/fixtures/replays/random-vs-random.replay.json', import.meta.url);
@@ -119,7 +120,8 @@ export function buildOutputs(ruleset: 'classic' | 'arcade'): GoldenOutput[] {
     // The scripted goldens (hand-authored inputs, see arcade-moves.ts) that reach every Arcade mechanic.
     // arcade-magic (withMagic flag, archon-magic M9) is built by tools/gen/arcade-magic.ts, arcade-assist (flag yAssist)
     // by tools/gen/arcade-assist.ts. The three 2v2 goldens above set yAssist, as a team fight against the computer does.
-    for (const script of [...arcadeScripts(), magicScript(), assistScript()]) {
+    // arcade-rest-walls, arcade-top-wall and arcade-time-over (the SIM_VERSION 192 rules) are built by tools/gen/arcade-rules.ts.
+    for (const script of [...arcadeScripts(), magicScript(), assistScript(), ...rulesScripts()]) {
       assertNoTesterFlags(script.setup.flags);
       const url = new URL(`../../tests/fixtures/replays/${script.file}.replay.json`, import.meta.url);
       outs.push({ url, text: serializeReplay(recordArcadeScript(script)), ticks: script.inputs[0].length });
