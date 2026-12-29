@@ -471,7 +471,9 @@ System slots in `SYSTEMS` (`src/core/sim/step.ts`) are reused, so Classic order 
   time at half speed for the first 60, plus a 30-tick KO hit-stop), `roundEnd` 60 ticks, then the next `intro` or the
   match end.
 - Round timer: 4500 ticks (90 s), counted in game ticks, so it pauses during freezes. Time over: the team with the higher
-  sum of `hp * 1000 / maxHp` over its roster (integer compare) wins; equal gives a draw round, and both score.
+  sum of `hp * 1000 / maxHp` over its roster, rounded down once per team (integer compare), wins; equal gives a draw
+  round, and both score. In sudden death life is measured against each hero's starting share instead of `maxHp`, so an
+  unhurt sudden death is a draw.
 - A round ends when a whole team is KO'd. A KO with the winner at full HP is `perfect`. Between rounds everyone is reset
   to full HP and the start positions; meter carries over.
 - `endSystem` (Arcade branch) emits the existing `matchEnded` once a team has 2 round wins (draw: both on 2), so
