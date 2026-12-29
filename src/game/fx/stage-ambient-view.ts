@@ -61,7 +61,10 @@ export interface StageAmbient {
   destroy(): void;
 }
 
-export function createStageAmbient(scene: Phaser.Scene, element: Element, playfieldW: number): StageAmbient {
+/** `element` may be a getter: the emitters are rebuilt when the stage it names changes, and there are none while it names none. */
+export function createStageAmbient(scene: Phaser.Scene, element: Element | (() => Element | undefined), playfieldW: number): StageAmbient {
+  const wanted = typeof element === 'function' ? element : (): Element => element;
+  let shown: Element | undefined;
   let emitters: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
   const clear = (): void => {
     for (const e of emitters) e.destroy();
@@ -69,7 +72,12 @@ export function createStageAmbient(scene: Phaser.Scene, element: Element, playfi
   };
   return {
     update(reduced): void {
-      const layers = ambientLayers(element, reduced);
+      const now = wanted();
+      if (now !== shown) {
+        clear();
+        shown = now;
+      }
+      const layers = now === undefined ? [] : ambientLayers(now, reduced);
       if (layers.length === 0) {
         if (emitters.length > 0) clear();
         return;
