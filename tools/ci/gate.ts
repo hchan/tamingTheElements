@@ -45,7 +45,7 @@ function changedForLint(cwd: string): string[] | undefined {
 
 /** Full gate lint: no cache, so type-aware errors caused by OTHER files changing are never hidden by a content-cache hit. */
 export function fullLintCommand(): readonly string[] {
-  return [...PNPM_RUN.slice(0, 2), 'exec', 'eslint', '.'];
+  return [...PNPM_RUN.slice(0, 2), 'exec', 'node', '--max-old-space-size=8192', 'node_modules/eslint/bin/eslint.js', '.']; // 8 GB, as in the lint script: 4 GB ran out on 2026-12-28
 }
 
 /** Changed-files lint (cached, content strategy). */

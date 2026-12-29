@@ -224,6 +224,11 @@ export function arcadeLaunch(pick: ArcadePick, seed: number, o: ArcadeLaunchOpti
   let view: RenderView | undefined;
   /** 2v2 and 3v3: every hero as they stand now, whichever way the match ends. */
   const team = (): { heroes?: ArcadeHero[] } => (pick.partner && view ? { heroes: heroesOf(view, setup) } : {});
+  /** 1v1: the player's life as it stands, for a finished fight and for one the computer gives up; a Survival run carries it on. */
+  const life = (): { lifePm?: number } => {
+    const lifePm = pick.partner ? undefined : leadLifePm(view);
+    return lifePm === undefined ? {} : { lifePm };
+  };
   let kept: { readonly replay: ReplayFile | undefined } | undefined;
   /** Stored once, as soon as the fight is decided: `onEnd` waits out the K.O. banner, and a page left or reloaded then never gets it. */
   const keepReplay = (): ReplayFile | undefined => {
@@ -245,7 +250,7 @@ export function arcadeLaunch(pick: ArcadePick, seed: number, o: ArcadeLaunchOpti
       mountAimIndicator(arena, v, alpha);
       // The hook's fraction is the Arena's hold-aware `pos` (HoldLerp), so the camera does not sawtooth in hit-stop.
       mountArenaPan(arena, v, alpha, () => getPrefs().reduceMotion, alpha);
-      if (o.aiConcede === true && !local) mountAiConcede(arena.events, v, () => { o.onResult({ outcome: 'win', gaveUp: true, pick, ...team() }); });
+      if (o.aiConcede === true && !local) mountAiConcede(arena.events, v, () => { o.onResult({ outcome: 'win', gaveUp: true, pick, ...life(), ...team() }); });
       mountBattleSound(arena, v);
     },
     ...(o.onRestart ? { onRestart: o.onRestart } : {}),
@@ -255,9 +260,8 @@ export function arcadeLaunch(pick: ArcadePick, seed: number, o: ArcadeLaunchOpti
     onEnd: (end) => {
       const replay = keepReplay();
       const outcome: ArcadeOutcome = end.winner === 0 ? 'win' : end.winner === 1 ? 'lose' : 'draw';
-      const lifePm = pick.partner ? undefined : leadLifePm(view);
       const knockout = view !== undefined && loserKnockedOut(view, end.winner);
-      o.onResult({ outcome, pick, ...(knockout ? { knockout } : {}), ...(lifePm === undefined ? {} : { lifePm }), ...(end.rounds ? { rounds: end.rounds } : {}), ...(replay ? { replay } : {}), ...team() });
+      o.onResult({ outcome, pick, ...(knockout ? { knockout } : {}), ...life(), ...(end.rounds ? { rounds: end.rounds } : {}), ...(replay ? { replay } : {}), ...team() });
     },
   };
 }

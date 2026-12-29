@@ -9,6 +9,7 @@ import type { Rebase } from '../platform/storage/save-store';
 import { replayButtons } from './results-replay';
 import type { FlowCtx } from './flow-ctx';
 import type { ResultReport } from './garrison-cap';
+import '@ui/styles/career-result.css';
 
 /** DOM id of the "Retry saving" button on the results screen. */
 export const RETRY_SAVE_ID = 'retrySave';
@@ -50,7 +51,7 @@ export function resultsScreen(ctx: FlowCtx): Screen {
   return {
     mount: (container) => {
       const r = ctx.state.report;
-      const page = el('div', 'menuPage');
+      const page = el('div', 'menuPage careerResult');
       node = page;
       container.append(page);
       if (!r) {
@@ -61,16 +62,18 @@ export function resultsScreen(ctx: FlowCtx): Screen {
       page.append(el('h1', 'heading', r.victory ? 'Victory!' : 'Defeat'));
       appendStatusBlocks(ctx, page);
       appendResultBody(ctx, page, r);
+      // Filled buttons, stacked and centred: underlined text links did not read over the arena art.
+      const links = el('div', 'careerResultLinks');
       for (const [label, href] of [
         ['Current Objectives', '#currentObjectives'],
         ['Garrison', '#garrison'],
         ['Main Menu', '#main'],
       ] as const) {
-        const a = el('a', 'menuLink', label);
+        const a = el('a', 'menuButton', label);
         a.setAttribute('href', href);
-        a.style.display = 'block';
-        page.append(a);
+        links.append(a);
       }
+      page.append(links);
     },
     unmount: () => {
       node?.remove();
@@ -108,7 +111,7 @@ function appendStatusBlocks(ctx: FlowCtx, page: HTMLElement): void {
           ctx.state.unsaved = undefined;
           warn.remove();
           retry.remove();
-          page.querySelector<HTMLElement>('a.menuLink')?.focus();
+          page.querySelector<HTMLElement>('a.menuButton')?.focus();
         } else {
           warn.textContent = `Could not save progress: ${ctx.state.saveError}`;
           retry.disabled = false;

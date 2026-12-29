@@ -158,6 +158,7 @@ function attachViewProbes(
   let lastHits = 0;
   let inCombo = false;
   // A new match (Reset, Restart, a drill or ghost change): the readouts of the last one no longer describe anything.
+  drills.restarted();
   panel.setCombo(undefined);
   panel.setFrameData(undefined, 0);
   panel.setFrameData(undefined, 1);

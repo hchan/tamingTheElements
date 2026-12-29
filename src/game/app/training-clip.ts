@@ -50,8 +50,10 @@ export function createClipController(host: ClipControllerHost): ClipController {
     request(req) {
       if (req === 'record') {
         recorder = new ClipRecorder();
-        slot = applyClipSlotAction(slot, { type: 'startRecording' });
-        host.showSlot(slot);
+        const next = applyClipSlotAction(slot, { type: 'startRecording' });
+        // The new recording replaces a ready clip at once: the dummy must not go on playing it.
+        if (slot.phase === 'ready') set(next, []);
+        else host.showSlot((slot = next));
       } else if (req === 'stop') {
         stop();
       } else {
