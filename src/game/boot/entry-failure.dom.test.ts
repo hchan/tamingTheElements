@@ -43,6 +43,18 @@ describe('the entry file that does not start', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it('still says it in a browser without replaceChildren, which is too old to read the game', () => {
+    Object.defineProperty(box(), 'replaceChildren', { value: undefined });
+    fail({ target: win, message: 'Uncaught SyntaxError: Unexpected token' });
+    expect(box().textContent).not.toContain('Loading...');
+    expect(box().querySelector('button')?.textContent).toBe('Reload page');
+  });
+
+  it('does not promise that a reload fixes a file the browser cannot read', () => {
+    fail({ target: win, message: 'Uncaught SyntaxError: Unexpected token' });
+    expect(box().querySelector('p')?.textContent).toBe('The game did not load. Reload the page. If that does not help, update your browser.');
+  });
+
   it('names the connection while the browser is offline', () => {
     onLine = false;
     fail({ target: script() });
@@ -134,5 +146,24 @@ describe('the entry file that does not start', () => {
     expect(box().textContent).toBe('Loading...');
     document.body.replaceChildren();
     expect(() => { fail({ target: win }); }).not.toThrow();
+  });
+});
+
+describe('a browser that never runs the entry file', () => {
+  it('says that JavaScript is needed when it is off, in place of Loading', () => {
+    const [head = '', body = ''] = page.split('</head>');
+    expect(/<noscript>\s*<style>\s*#loadingMessage\s*\{\s*display:\s*none/.test(head)).toBe(true);
+    const said = /<noscript>([\s\S]*?)<\/noscript>/.exec(body)?.[1] ?? '';
+    expect(said).toContain('The game needs JavaScript. Turn it on, then reload the page.');
+  });
+
+  it('says that it is too old when it does not know module scripts', () => {
+    const code = /<script nomodule>([\s\S]*?)<\/script>/.exec(page)?.[1] ?? '';
+    document.body.innerHTML = '<div id="loadingMessage">Loading...</div>';
+    // eslint-disable-next-line @typescript-eslint/no-implied-eval -- runs the page's own script
+    (new Function('document', code) as (d: Document) => void)(document);
+    expect(document.getElementById('loadingMessage')?.textContent).toBe('This browser is too old to run the game. Update it, or use a newer one.');
+    // After the box it writes into, or there is nothing to find yet.
+    expect(page.indexOf('<script nomodule>')).toBeGreaterThan(page.indexOf('id="loadingMessage"'));
   });
 });
