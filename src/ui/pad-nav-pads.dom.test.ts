@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPadNav, installPadNav, SETTLE_MS } from './pad-nav';
 
 /** Which pads the menu keys read, when they stand down, and what they do without any pad. */
+const A = 0;
 const B = 1;
 const DOWN = 13;
 
@@ -152,5 +153,49 @@ describe('pad menu keys with nothing to read', () => {
     expect(() => { frames[0]?.(16); }).not.toThrow();
     expect(cancelled).toEqual([frames.length]);
     off();
+  });
+});
+
+
+describe('Player 1\'s pad pulled out mid-press with a second pad listed', () => {
+  const two = (): (() => number) => {
+    slots = [[], []];
+    page('<button id="one">One</button><button id="two">Two</button>');
+    const clicks = vi.fn();
+    document.getElementById('one')?.addEventListener('click', clicks);
+    document.getElementById('one')?.focus();
+    return () => clicks.mock.calls.length;
+  };
+
+  it('does not read the pulled cable as letting go of A or B', () => {
+    for (const button of [A, B]) {
+      const clicked = two();
+      const seen = escapes();
+      slots[0] = [button];
+      tick();
+      slots[0] = null;
+      tick();
+      tick();
+      expect(clicked()).toBe(0);
+      expect(seen()).toBe(0);
+      poll = createPadNav(document);
+    }
+  });
+
+  it('does not take what already rests on the other pad for a new press', () => {
+    slots = [[], [DOWN]];
+    page('<button id="one">One</button><button id="two">Two</button>');
+    document.getElementById('one')?.focus();
+    slots[0] = null;
+    for (let i = 0; i < 60; i++) tick();
+    expect(focused()).toBe('one');
+  });
+
+  it('still hears the other pad\'s own presses afterwards', () => {
+    const clicked = two();
+    slots[0] = null;
+    tick();
+    press(A, 1);
+    expect(clicked()).toBe(1);
   });
 });
