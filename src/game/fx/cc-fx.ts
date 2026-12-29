@@ -1,7 +1,7 @@
 import { SimEventKind, RecoveredReason, SnagEvent, abilitySlugAt, type SimEvent } from '@core/index';
 import { clamp01 } from '../views/pose-math';
 import {
-  BIT, CC_HOLDS, CC_PRIORITY, FLUNG_MIN_SPEED, HOLD_IN_TICKS, LATCH_TIMEOUT_TICKS, MIRE_GAIT, SLOW_DRAG_GAIT,
+  BIT, CC_HOLDS, CC_PRIORITY, FLUNG_MIN_SPEED, FLUNG_TRAIL_MIN_STEP, HOLD_IN_TICKS, LATCH_TIMEOUT_TICKS, MIRE_GAIT, SLOW_DRAG_GAIT,
   type CcKind, type CcKindOrNone, type CcRelease,
 } from './cc-fx-look';
 
@@ -20,6 +20,9 @@ export interface CcRead {
   rootImmuneLeft: number;
   mireLeft: number;
   kbSpeed: number;
+  /** Px this hero moved on the last sim tick (the knock-back read-out has a speed only, so this gives its direction). */
+  dx: number;
+  dy: number;
   /** Classic: status 5 live, or the Vines victim (`frozen` with no live melee box on the team). */
   locked: boolean;
   lockedLeft: number;
@@ -35,7 +38,7 @@ export interface CcRead {
   awaySide: number;
 }
 export function makeRead(): CcRead {
-  return { stunLeft: 0, rootLeft: 0, rootImmuneLeft: 0, mireLeft: 0, kbSpeed: 0, locked: false, lockedLeft: 0, slowed: false, slowLeft: 0, icedLeft: 0, downedLeft: 0, silencedLeft: 0, dazedLeft: 0, awaySide: 1 };
+  return { stunLeft: 0, rootLeft: 0, rootImmuneLeft: 0, mireLeft: 0, kbSpeed: 0, dx: 0, dy: 0, locked: false, lockedLeft: 0, slowed: false, slowLeft: 0, icedLeft: 0, downedLeft: 0, silencedLeft: 0, dazedLeft: 0, awaySide: 1 };
 }
 
 /** The resolved look of one hero (the tracker owns one per slot and reuses it). */
@@ -51,7 +54,10 @@ export interface CcState {
   hold: number;
   /** Gait multiplier of locomotion (drag and mired scale it even under another kind). */
   gait: number;
+  /** +1 thrown (or facing) right, -1 left; a flung hero takes it from its real movement. */
   side: number;
+  /** A flung hero moving mostly upright: -1 up, +1 down, else 0. */
+  lift: number;
   /** Tick the current kind began. */
   startTick: number;
   release: CcRelease;
@@ -68,7 +74,7 @@ export interface CcState {
 }
 function makeState(): CcState {
   return {
-    kind: 'none', age: 0, left: 0, total: 0, hold: 0, gait: 1, side: 1, startTick: 0, release: 'none', releaseTick: -1e9, releaseAge: 1e9,
+    kind: 'none', age: 0, left: 0, total: 0, hold: 0, gait: 1, side: 1, lift: 0, startTick: 0, release: 'none', releaseTick: -1e9, releaseAge: 1e9,
     releaseFresh: false, breakout: false, releaseSeq: 0, rootImmune: false,
   };
 }
@@ -112,7 +118,7 @@ export class CcTracker {
     const to = slot === undefined ? this.slots : slot + 1;
     for (let i = from; i < to; i++) {
       const s = this.states[i] as CcState;
-      s.kind = 'none'; s.age = 0; s.left = 0; s.total = 0; s.hold = 0; s.gait = 1; s.release = 'none'; s.releaseTick = -1e9; s.releaseAge = 1e9;
+      s.kind = 'none'; s.age = 0; s.left = 0; s.total = 0; s.hold = 0; s.gait = 1; s.lift = 0; s.release = 'none'; s.releaseTick = -1e9; s.releaseAge = 1e9;
       s.releaseFresh = false; s.breakout = false; s.releaseSeq = 0; s.rootImmune = false;
       for (let k = 0; k < LATCHES; k++) this.latch[i * LATCHES + k] = 0;
       this.prevMask[i] = 0;
@@ -199,8 +205,10 @@ export class CcTracker {
       st.kind = kind;
       st.startTick = tick;
       st.side = r.awaySide >= 0 ? 1 : -1;
+      st.lift = 0;
       st.total = kind === 'none' ? 0 : ownLeft(kind, r);
     }
+    if (kind === 'flung') followThrow(st, r.dx, r.dy);
     st.left = kind === 'none' ? 0 : ownLeft(kind, r);
     if (st.left > st.total) st.total = st.left;
     st.age = kind === 'none' ? 0 : Math.max(0, tick - st.startTick);
@@ -262,6 +270,17 @@ export class CcTracker {
     st.release = rel;
     st.releaseTick = tick;
     st.releaseSeq++;
+  }
+}
+
+/** Points a flung look along the way the hero really goes (a wall bounce turns it round); upright when over twice as tall as wide. */
+function followThrow(st: CcState, dx: number, dy: number): void {
+  const ax = Math.abs(dx);
+  const ay = Math.abs(dy);
+  if (ay >= FLUNG_TRAIL_MIN_STEP && ay > ax * 2) st.lift = dy < 0 ? -1 : 1;
+  else if (ax >= FLUNG_TRAIL_MIN_STEP) {
+    st.side = dx < 0 ? -1 : 1;
+    st.lift = 0;
   }
 }
 

@@ -104,9 +104,11 @@ function addBand(out: CcOut, cap: number, cx: number, cy: number, rx: number, ry
 /**
  * Overlay parts of the hold of `kind` round `b`, `ageTicks` after it began with `leftTicks` of its timer left. Writes into
  * `out` (reset first) and returns the part count; `out.nSegs` is the line segment count. `salt` scatters (hash01); `tier`
- * halves the caps on phones. Reduced motion freezes the age: the same parts, still.
+ * halves the caps on phones. Reduced motion freezes the age: the same parts, still. `side` (+1 thrown right, -1 left) and
+ * `lift` (-1 up, +1 down, 0 sideways) say which way a flung hero goes, so its speed lines trail behind.
  */
-export function ccParts(kind: CcKindOrNone, b: Box, ageTicks: number, leftTicks: number, reduced: boolean, tier: IdleTier, salt: number, out: CcOut): number {
+export function ccParts(kind: CcKindOrNone, b: Box, ageTicks: number, leftTicks: number, reduced: boolean, tier: IdleTier, salt: number, out: CcOut,
+  side = 1, lift = 0): number {
   out.nParts = 0;
   out.nSegs = 0;
   if (kind === 'none') return 0;
@@ -205,8 +207,14 @@ export function ccParts(kind: CcKindOrNone, b: Box, ageTicks: number, leftTicks:
     case 'flung': {
       for (let i = 0; i < 4; i++) {
         const a = reduced ? 0.4 : ((t + i * 4) % 15) / 15;
-        const y = feetY - b.h * (0.04 + i * 0.05);
-        addSeg(out, caps.segs, cx - b.w * 0.2 + i * b.w * 0.02, y, cx - b.w * (0.5 + 0.2 * a), y, 0.55 * (1 - a), CcLineKind.scuff);
+        if (lift === 0) {
+          const y = feetY - b.h * (0.04 + i * 0.05);
+          addSeg(out, caps.segs, cx - side * (b.w * 0.2 - i * b.w * 0.02), y, cx - side * b.w * (0.5 + 0.2 * a), y, 0.55 * (1 - a), CcLineKind.scuff);
+        } else { // thrown up: lines under the feet; thrown down: over the head
+          const x = cx + (i - 1.5) * b.w * 0.14;
+          const edge = lift < 0 ? feetY : b.y;
+          addSeg(out, caps.segs, x, edge + lift * b.h * 0.04, x, edge - lift * b.h * (0.14 + 0.1 * a), 0.55 * (1 - a), CcLineKind.scuff);
+        }
       }
       break;
     }
