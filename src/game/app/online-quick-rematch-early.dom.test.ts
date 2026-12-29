@@ -4,7 +4,8 @@ import type { ArenaLaunch } from '../scenes/launch';
 import { attachRelayCore } from '../../testing/net/relay-core-service';
 import { resetRestMemory } from './online-quick-model';
 import { click, play, rig, run, say, sessionWith, shown, type Rig } from './online-quick-kit';
-import { REMATCH_TEXT } from './online-rematch';
+import { QUICK_FAILURE_ID } from './online-quick-view';
+import { REMATCH_OFFER_TIMEOUT_MS, REMATCH_TEXT } from './online-rematch';
 
 const h$ = vi.hoisted(() => ({ created: [] as Array<{ launch: ArenaLaunch }> }));
 
@@ -48,4 +49,14 @@ describe('Play again pressed before the opponent has reached the result screen',
     r.unmounts.forEach((u) => { u(); });
   });
 
+
+  it('leaves the old match and searches on a new socket when the opponent never gets there', async () => {
+    const { r, a } = await onlyAEnded();
+    click(a, 'quickAgain');
+    await run(r, REMATCH_OFFER_TIMEOUT_MS + 3000);
+    expect(say(a)).toContain(`${REMATCH_TEXT.noRematchNote}Looking for an opponent...`);
+    expect(shown(a, QUICK_FAILURE_ID)).toBe(false);
+    expect(r.h.svc.sockets).toHaveLength(3);
+    r.unmounts.forEach((u) => { u(); });
+  });
 });
