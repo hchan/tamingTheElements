@@ -263,7 +263,7 @@ export function mountTerrainView(
     stood: () => { made(); },
     healed: () => { healAt = now(); },
     say,
-  }, localTwoOf(arena));
+  }, localTwoOf(arena), () => hasVoidFighter(view));
   fx.start(view.arcade()?.stage ?? 0);
 
   function draw(_time: number, delta: number): void {

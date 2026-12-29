@@ -47,19 +47,23 @@ export const GUST_COLOR = 0xc8f0ff;
 /** A block spark lives this many view ticks. */
 export const SPARK_TICKS = 14;
 
-/** Live-region line when the stage turns to `stage` (the swap has landed; `from` 0 is the first layout of the match). */
-export function changedLine(stage: number, from: number): Announcement {
+/**
+ * Live-region line when the stage turns to `stage` (the swap has landed; `from` 0 is the first layout of the match).
+ * In the Void's arena (`inVoid`) the stage keeps its name, so only the patches are said to change.
+ */
+export function changedLine(stage: number, from: number, inVoid = false): Announcement {
   const name = STAGE_NAMES[stage - 1] ?? 'plain';
   return {
     key: `stage${String(stage)}`,
-    text: from === 0 ? `The stage is ${name}.` : `The stage turns to ${name}.`,
+    text: inVoid ? `The Void's patches ${from === 0 ? 'are' : 'turn to'} ${name}.` : `The stage ${from === 0 ? 'is' : 'turns to'} ${name}.`,
     important: false,
   };
 }
 
 /** Live-region line at the start of the 30-tick telegraph. */
-export function swapLine(stage: number): Announcement {
-  return { key: `stageSwap${String(stage)}`, text: `The stage will turn to ${STAGE_NAMES[stage - 1] ?? 'plain'}.`, important: false };
+export function swapLine(stage: number, inVoid = false): Announcement {
+  const what = inVoid ? "The Void's patches" : 'The stage';
+  return { key: `stageSwap${String(stage)}`, text: `${what} will turn to ${STAGE_NAMES[stage - 1] ?? 'plain'}.`, important: false };
 }
 
 export const BLOCKED_LINE: Announcement = { key: 'rockBlock', text: 'Rock blocks the shot.', important: false };
@@ -100,7 +104,7 @@ export class TerrainFx {
   private lastSeq = -1;
   private stage = 0;
 
-  constructor(private readonly sink: TerrainSink, private readonly localTwo = false) {}
+  constructor(private readonly sink: TerrainSink, private readonly localTwo = false, private readonly inVoid: () => boolean = () => false) {}
 
   /** The stage drawn before any event (a view that mounts after the layout was drawn). */
   start(stage: number): void {
@@ -116,7 +120,7 @@ export class TerrainFx {
       switch (e.kind) {
         case SimEventKind.terrainSwap:
           this.sink.swap(e['stage'] ?? 0, e['ticks'] ?? SWAP_TICKS);
-          this.sink.say(swapLine(e['stage'] ?? 0));
+          this.sink.say(swapLine(e['stage'] ?? 0, this.inVoid()));
           break;
         case SimEventKind.terrainChanged: {
           const stage = e['stage'] ?? 0;
@@ -124,7 +128,7 @@ export class TerrainFx {
           this.stage = stage;
           this.sink.changed(stage, e['count'] ?? 0, from);
           // A new layout of the same stage (a round start) is silent.
-          if (stage !== from) this.sink.say(changedLine(stage, from));
+          if (stage !== from) this.sink.say(changedLine(stage, from, this.inVoid()));
           break;
         }
         case SimEventKind.projectileBlocked:

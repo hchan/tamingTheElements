@@ -39,7 +39,7 @@ describe('limitTextureBatch', () => {
 });
 
 describe('mountStageMusic', () => {
-  const view = (el: string | undefined): never => ({ heroElement: () => el }) as never;
+  const view = (el: string | undefined): never => ({ heroElement: () => el, arcade: () => undefined }) as never;
   const arenaAudio = (): never => ({ audio: { ctx: {}, buses: { music: {} }, muted: false, isUnlocked: true } }) as never;
 
   it('is undefined without audio or a scored stage, and registers no cleanup', () => {
