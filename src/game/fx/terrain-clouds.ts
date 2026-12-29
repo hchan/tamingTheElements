@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { FLOOR_OVERHANG_H } from './arena-camera';
 import { hash01 } from './grim-fx';
 
 /**
@@ -54,7 +55,7 @@ export function mountCloudShadows(arena: Phaser.Scene): CloudShadows {
       g.setVisible(stage === 4 && alpha > 0);
       if (stage !== 4 || alpha <= 0) return;
       g.setAlpha(alpha);
-      g.fillStyle(SKY, SKY_ALPHA).fillRect(0, 0, WORLD_W, Y1);
+      g.fillStyle(SKY, SKY_ALPHA).fillRect(0, 0, WORLD_W, 720 + FLOOR_OVERHANG_H);
       for (let k = 0; k < CLOUDS; k++) {
         const c = cloudShadow(k, t, still);
         for (let i = 0; i < LAYERS; i++) g.fillStyle(SHADOW, c.a / LAYERS * 1.4).fillEllipse(c.x, c.y, c.w * (1 - i * 0.22), c.h * (1 - i * 0.22));

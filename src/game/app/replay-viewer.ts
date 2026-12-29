@@ -8,7 +8,7 @@ import { mmss } from '../platform/text';
 import { retryLoad } from '../platform/retry-load';
 import type { ReplayStore } from '../platform/storage/replay-store';
 import { teardown } from '../platform/test-hook';
-import type { PlaybackControls, PlaybackStatus } from '../scenes/launch';
+import type { PlaybackControls, PlaybackSpeed, PlaybackStatus } from '../scenes/launch';
 import { destroyGame, type GameHandle } from './game-handle';
 import { INPUT_DISPLAY_ID, type InputDisplay } from './input-display';
 import { MAX_REPLAY_BYTES, REPLAY_TOO_BIG, decodeShareText, encodeShareLink, encodeShareText, matchup, readShareLink, replayRefusal, replayTextRefusal, versionMark } from './replay-share';
@@ -140,10 +140,16 @@ export const REPLAY_STATUS_ID = 'replayStatus';
 const NO_REPLAY = 'Open a replay first.';
 export const REPLAY_PROMPT = 'Choose a .replay.json file. To record your own fights, turn on Record Versus playtests in Settings, Advanced.';
 
+/** What the viewer's player chose; it holds for every playback the screen starts. */
+interface ViewChoices {
+  showInputs: boolean;
+  speed: PlaybackSpeed;
+}
+
 function buildBar(
   controls: { current: PlaybackControls | undefined },
   inputs: { current: InputDisplay | undefined },
-  view: { showInputs: boolean },
+  view: ViewChoices,
   current: { replay: ReplayFile | undefined },
 ): BarParts {
   const bar = el('div', 'replayBar');
@@ -170,11 +176,19 @@ function buildBar(
   restart.type = 'button';
   restart.id = 'replayRestart';
   // Once playback is over the Arena holds it: Play starts it again, the others say so instead of doing nothing.
-  const live = (run: (c: PlaybackControls) => void, over?: () => void) => (c: PlaybackControls): void => {
+  const live = (run: (c: PlaybackControls) => void, over?: () => void, again = '') => (c: PlaybackControls): void => {
     const ended = status.dataset['ended'];
     if (ended === undefined) run(c);
     else if (over) over();
-    else status.textContent = `${ended}. Press Restart or Play to watch it again.`;
+    else status.textContent = `${ended}. Press Restart or Play to watch it again${again}.`;
+  };
+  // Also taken once playback is over: the next playback starts at it.
+  const atSpeed = (speed: PlaybackSpeed): ((c: PlaybackControls) => void) => {
+    const apply = live((c) => { c.setSpeed(speed); }, undefined, ` at ${String(speed)}x`);
+    return (c) => {
+      view.speed = speed;
+      apply(c);
+    };
   };
   const back = el('a', 'menuButton', 'Back');
   back.href = backTarget('replay');
@@ -183,9 +197,9 @@ function buildBar(
     restart,
     button('replayPause', 'Pause', live((c) => { c.setPaused(true); })),
     button('replayPlay', 'Play', live((c) => { c.setPaused(false); }, () => { restart.click(); })),
-    button('replayHalf', '0.5x', live((c) => { c.setSpeed(0.5); })),
-    button('replay1x', '1x', live((c) => { c.setSpeed(1); })),
-    button('replay2x', '2x', live((c) => { c.setSpeed(2); })),
+    button('replayHalf', '0.5x', atSpeed(0.5)),
+    button('replay1x', '1x', atSpeed(1)),
+    button('replay2x', '2x', atSpeed(2)),
     button('replayStep', 'Step', live((c) => { c.step(); })),
     toggle,
     status,
@@ -322,7 +336,7 @@ interface ViewerCtx {
   readonly progress: HTMLElement;
   readonly controls: { current: PlaybackControls | undefined };
   readonly inputs: { current: InputDisplay | undefined };
-  readonly view: { showInputs: boolean };
+  readonly view: ViewChoices;
   readonly current: { replay: ReplayFile | undefined };
   readonly life: { disposed: boolean; generation: number };
   readonly session: { game: GameHandle | undefined; host: HTMLElement | undefined };
@@ -359,6 +373,8 @@ function playbackOptions(ctx: ViewerCtx, replay: ReplayFile): { replay: ReplayFi
     },
     attach: (c) => {
       controls.current = c;
+      // A new playback starts at 1x.
+      if (ctx.view.speed !== 1) c.setSpeed(ctx.view.speed);
     },
   };
 }
@@ -436,7 +452,7 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
       root.id = 'replayViewer';
       const controls: ViewerCtx['controls'] = { current: undefined };
       const inputs: ViewerCtx['inputs'] = { current: undefined };
-      const view = { showInputs: true };
+      const view: ViewChoices = { showInputs: true, speed: 1 };
       const current: ViewerCtx['current'] = { replay: undefined };
       const { bar, input, status, progress, restart, toggle } = buildBar(controls, inputs, view, current);
       root.append(bar);

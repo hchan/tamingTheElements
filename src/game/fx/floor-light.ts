@@ -79,6 +79,7 @@ export function mountFloorLight(scene: Phaser.Scene, w: number, h: number): Floo
 
   /** Builds the sheet for `stage`: a flat dark base whose normal map (drawn once from simplex noise) carries the floor's grit. */
   function build(host: { lights: LightsMgr; add: Record<string, unknown> }, stage: number): void {
+    // Cells follow the sheet's height, so the grit keeps its size where the sheet reaches below the arena.
     const tm = scene.textures as unknown as {
       addDynamicTexture(k: string, w: number, h: number): { fill(c: number): unknown; draw(o: unknown, x: number, y: number): unknown; render(): unknown; getWebGLTexture(): unknown; destroy(): void } & { dataSource: unknown[] };
     };
@@ -86,7 +87,7 @@ export function mountFloorLight(scene: Phaser.Scene, w: number, h: number): Floo
     const base = tm.addDynamicTexture(`tte-floor-base-${String(stage)}`, LIGHT_TEX_W, LIGHT_TEX_H);
     keys.push(`tte-floor-normal-${String(stage)}`, `tte-floor-base-${String(stage)}`);
     const make = host.add['noisesimplex2d'] as (c: object, x: number, y: number, w: number, h: number) => Noise;
-    const noise = make.call(host.add, { noiseCells: [7, 4], noiseIterations: 3, noiseWarpAmount: 0.5, noiseSeed: stage * 29 + 3, noiseNormalMap: true }, 0, 0, LIGHT_TEX_W, LIGHT_TEX_H);
+    const noise = make.call(host.add, { noiseCells: [7, (4 * h) / 720], noiseIterations: 3, noiseWarpAmount: 0.5, noiseSeed: stage * 29 + 3, noiseNormalMap: true }, 0, 0, LIGHT_TEX_W, LIGHT_TEX_H);
     noise.setOrigin(0, 0);
     normal.draw(noise, 0, 0);
     normal.render();

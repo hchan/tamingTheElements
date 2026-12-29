@@ -6,6 +6,7 @@ import { mountTileFloor, type TileFloor } from './terrain-floor';
 import { mountVoidFloor, type VoidFloor } from './void-floor';
 import { mountEarthLight, type EarthLight } from './earth-light';
 import { mountStageShade, type StageShade } from './stage-shade';
+import { FLOOR_OVERHANG_H } from './arena-camera';
 import { coreDisplayWidth } from '../boot/viewport';
 import { mountAmbient } from './terrain-ambient';
 import { backdropImage, makeText, type TerrainParts } from './terrain-view-draw';
@@ -210,7 +211,7 @@ export function mountLayers(arena: Phaser.Scene, base: string, seed: number): Te
   const voidFloor: VoidFloor = mountVoidFloor(arena, ARENA_W, ARENA_H, TILES_DEPTH);
   const stageArt: StageBackdrop = mountStageBackdrop(arena, base);
   const earthLight: EarthLight = mountEarthLight(arena);
-  const shade: StageShade = mountStageShade(arena, ARENA_W, ARENA_H, TILES_DEPTH + 0.05);
+  const shade: StageShade = mountStageShade(arena, ARENA_W, ARENA_H + FLOOR_OVERHANG_H, TILES_DEPTH + 0.05);
   return {
     stageArt,
     shade,

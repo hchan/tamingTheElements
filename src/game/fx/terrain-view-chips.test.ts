@@ -93,7 +93,7 @@ describe('terrain view (fake scenes)', () => {
     m.frame();
     expect(m.arena.layers).toHaveLength(1);
     const paint = m.arena.made.filter((o) => o.kind === 'image' && o.texture.key === PAINT);
-    expect(paint).toHaveLength(1); // the painted floor under the layer
+    expect(paint).toHaveLength(2); // the painted floor under the layer, and its mirrored copy below the arena
     expect(paint[0]?.visible).toBe(true);
     const layer = m.arena.layers[0];
     expect(layer?.data).toHaveLength(17); // 23 rows less the 6 under the stage backdrop band (WALL_Y)

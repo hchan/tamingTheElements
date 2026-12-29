@@ -8,12 +8,9 @@
   margin-top: calc(env(safe-area-inset-top, 0px) + var(--arena-h) * (1 - var(--canvas-fraction, 1)) / 2);
 }
 
-/* While the input columns show, the arena leaves each a band at its side, so they cover no fighter either. Not on a very short
-   window, where the scrolling bar clips the columns away. */
-@media (min-height: 501px) {
-  #replayViewer:has(#inputDisplay:not([hidden])) #game {
-    width: calc((100vw - var(--safe-x) - 2 * 130px) * var(--canvas-fraction, 1));
-  }
+/* While the input columns show, the arena leaves each a band at its side, so they cover no fighter either. */
+#replayViewer:has(#inputDisplay:not([hidden])) #game {
+  width: calc((100vw - var(--safe-x) - 2 * 130px) * var(--canvas-fraction, 1));
 }
 
 /* The copy and paste row stays below the fold while a fight is on, not faintly behind the bar. */
@@ -23,8 +20,8 @@
 
 /*
  * Replay viewer copy and paste row. It follows the full-height arena in the page, and the control bar is fixed over the
- * bottom of the window: without the room below, the bar covers the row even when scrolled to the end. Centred so the
- * input display in the two bottom corners does not hide it.
+ * bottom of the window: without the room below, the bar covers the row even when scrolled to the end. Centred, and kept out of
+ * the input columns' bands while they show, so they do not hide it.
  */
 #replayViewer .replayShare {
   display: flex;
@@ -32,14 +29,24 @@
   justify-content: center;
   align-items: center;
   gap: 8px;
-  padding: 8px 8px 9em;
+  padding: 8px 8px calc(var(--replay-bar-h, 9em) + 8px);
 }
 
-/* The input columns hang above the control bar (their parent), so they never cover "Choose File" or a button. Each fits the
-   130px band beside the arena (4px edge, 122px column, 4px gap). */
+#replayViewer:has(#inputDisplay:not([hidden])) .replayShare {
+  padding-inline: 130px;
+}
+
+/* A control the keyboard reaches scrolls clear of the bar, not merely into the window behind it. */
+#replayViewer .replayShare > * {
+  scroll-margin-bottom: var(--replay-bar-h, 0px);
+}
+
+/* The input columns sit on top of the control bar, so they never cover "Choose File" or a button. Fixed, although the bar is
+   their parent: the scrolling bar of a short window clips what sticks out of it. Each column fits the 130px band beside the
+   arena (4px edge, 122px column, 4px gap). */
 #replayViewer #inputDisplay {
-  position: absolute;
-  bottom: 100%;
+  position: fixed;
+  bottom: var(--replay-bar-h, 0px);
   padding: 4px;
 }
 

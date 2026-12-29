@@ -4,9 +4,12 @@ import { mountStageNoise, NOISE_DEPTH, STAGE_NOISE } from './stage-noise';
 
 interface Rec { flow: number; visible: boolean; alpha: number; endAlpha: number; depth: number; destroyed: boolean }
 
+const configs: { noiseCells: number[] }[] = [];
+
 function fakeScene(type = 2, withFactory = true, throws = false): { scene: Phaser.Scene; made: Rec[] } {
   const made: Rec[] = [];
-  const noisesimplex2d = (): unknown => {
+  const noisesimplex2d = (config: { noiseCells: number[] }): unknown => {
+    configs.push(config);
     if (throws) throw new Error('no shader');
     const r: Rec = { flow: 0, visible: false, alpha: 1, endAlpha: 1, depth: 0, destroyed: false };
     made.push(r);
@@ -46,6 +49,12 @@ describe('stage-noise', () => {
       expect(made[0]?.endAlpha).toBeCloseTo(s.alpha * 0.5);
       expect(made[0]?.flow).toBeCloseTo(10 * s.speed);
     });
+  });
+
+  it('keeps the grain size when the layer reaches below the arena', () => {
+    const { scene } = fakeScene();
+    mountStageNoise(scene, 1920, 900).update(1, 1, 0, false);
+    expect(configs.at(-1)?.noiseCells).toEqual([6, 5]);
   });
 
   it('holds still under reduced motion and swaps the object when the stage changes', () => {

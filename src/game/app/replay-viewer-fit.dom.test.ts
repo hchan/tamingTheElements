@@ -86,6 +86,21 @@ describe('replay viewer: the control bar hides no part of the fight', () => {
     expect(rule(css, '#replayViewer #inputDisplay .inputCol')).toContain('width: 122px;');
   });
 
+  it('shows the input columns above the bar at any window height, also when the bar scrolls', async () => {
+    const css = await read('src/ui/styles/replay-share.css');
+    // Fixed, not absolute: the scrolling bar of a short window clips what sticks out of it, and "Inputs: on" showed nothing.
+    expect(rule(css, '#replayViewer #inputDisplay')).toContain('position: fixed;');
+    expect(rule(css, '#replayViewer #inputDisplay')).toContain('bottom: var(--replay-bar-h, 0px);');
+    expect(css).not.toContain('min-height: 501px');
+  });
+
+  it('scrolls a copy or paste control clear of the bar, by keyboard and at the end of the page', async () => {
+    const css = await read('src/ui/styles/replay-share.css');
+    expect(rule(css, '#replayViewer .replayShare')).toContain('calc(var(--replay-bar-h, 9em) + 8px);');
+    expect(rule(css, '#replayViewer:has(#inputDisplay:not([hidden])) .replayShare')).toContain('padding-inline: 130px;');
+    expect(rule(css, '#replayViewer .replayShare > *')).toContain('scroll-margin-bottom: var(--replay-bar-h, 0px);');
+  });
+
   it('spaces the paste box from the buttons beside it', async () => {
     const css = await read('src/ui/styles/replay-share.css');
     expect(rule(css, '#replayViewer .replayShare')).toContain('display: flex;');
