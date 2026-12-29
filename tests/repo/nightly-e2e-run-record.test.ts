@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { collect, submit, type Deps, type RunResult } from '../../tools/ci/nightly-e2e';
+import { readStatus } from '../../tools/ci/nightly-e2e-helpers';
 import { LEDGER_FILE, readLedger } from '../../tools/ci/pc-run-ledger';
 import { fakeSha } from './helpers/fake-sha';
 
@@ -54,6 +55,12 @@ describe('nightly collect writes a PcRun ledger row', () => {
     collect(deps(attach(1, { suites: [spec('a.spec.ts', 'unexpected'), spec('b.spec.ts', 'unexpected')] })));
     expect(ledger()).toMatchObject([{ runId: 'raw-9', verdict: 'red', next: 'fix' }]);
     expect(ledger()[0]?.failing).toEqual(['a.spec.ts:7', 'b.spec.ts:7']);
+  });
+  it('a stopped collect keeps the run pending, and the next collect records it', () => {
+    collect(deps((cmd) => (cmd === 'corepack' ? { code: 130, stdout: '', stderr: 'stopped following raw-9; it goes on running\n' } : ok())));
+    expect(readStatus(join(dir, 'gate'))).toMatchObject({ state: 'pending', rawId: 'raw-9' });
+    collect(deps(attach(0, { suites: [spec('a.spec.ts', 'expected')] })));
+    expect(ledger()).toMatchObject([{ runId: 'raw-9', verdict: 'ok' }]);
   });
   it('collecting twice leaves one row', () => {
     collect(deps(attach(0, { suites: [spec('a.spec.ts', 'expected')] })));

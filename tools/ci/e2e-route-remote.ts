@@ -388,7 +388,13 @@ async function waitTurn(d: Deps, ahead: (rawId: string) => Promise<number>, rawI
   }
 }
 
-/** Wait for a raw job, fetch its out/ and print the report. An abort cancels the job once and gives 130. */
+/** Printed (stderr) when a follower that did not submit the job is stopped; `nightly:collect` keeps the run pending on it. */
+export const STOPPED_FOLLOWING = 'stopped following';
+
+/**
+ * Wait for a raw job, fetch its out/ and print the report. An abort gives 130; it cancels the job once when this process submitted it (`owed`),
+ * and leaves it running when it only attached (a 60 s limit on `nightly:collect` once cancelled the full run it was watching).
+ */
 async function followQueued(d: Deps, q: QueueClient, rawId: string, id: string, sha: string | undefined, lane: LaneName, workers: number, dir: string, env: Env, note: Note, signal?: AbortSignal, owed?: Owed): Promise<number> {
   let code: number;
   try {
@@ -399,7 +405,11 @@ async function followQueued(d: Deps, q: QueueClient, rawId: string, id: string, 
         else signal.addEventListener('abort', () => res('abort'), { once: true });
       });
       wait.catch(() => undefined);
-      if ((await Promise.race([wait, aborted])) === 'abort') return await cancelQueued(d, q, rawId, owed);
+      if ((await Promise.race([wait, aborted])) === 'abort') {
+        if (owed) return await cancelQueued(d, q, rawId, owed);
+        d.err.write(`${STOPPED_FOLLOWING} ${rawId}; it goes on running (to cancel it: pnpm e2e:remote -- --pc-cancel ${rawId})\n`);
+        return 130;
+      }
       code = await wait;
     } else code = await wait;
   } catch (e) {
@@ -422,8 +432,8 @@ async function followQueued(d: Deps, q: QueueClient, rawId: string, id: string, 
   return code;
 }
 
-async function cancelQueued(d: Deps, q: QueueClient, rawId: string, owed?: Owed): Promise<number> {
-  if (owed) d.err.write(owedLine(owed, 'cancelled'));
+async function cancelQueued(d: Deps, q: QueueClient, rawId: string, owed: Owed): Promise<number> {
+  d.err.write(owedLine(owed, 'cancelled'));
   try {
     await q.cancelRaw(rawId, "e2e router aborted (signal)");
     d.err.write(`cancelled PC job ${rawId}\n`);

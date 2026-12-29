@@ -412,7 +412,7 @@ export async function main(argv: readonly string[], env: Env = process.env, cwd 
       for (const s of ['SIGINT', 'SIGTERM'] as const) {
         process.on(s, () => {
           // Say who stopped the run: otherwise the aborted ssh below reads as a network drop.
-          if (!ctl.signal.aborted) process.stderr.write(`router received ${s} (stopped from outside, not an ssh failure); cancelling the PC job\n`);
+          if (!ctl.signal.aborted) process.stderr.write(`router received ${s} (stopped from outside, not an ssh failure)${p.attach?.startsWith('raw-') ? '' : '; cancelling the PC job'}\n`);
           ctl.abort();
         });
       }
