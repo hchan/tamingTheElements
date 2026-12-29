@@ -22,8 +22,8 @@ test('damage number against the time-of-day chip', async ({ page }, testInfo) =>
   const floor = Math.max(...chars.map((c) => c.y));
   let best = 0;
   const started = Date.now();
-  for (const x of [260, 340, 420, 480, 120]) {
-    for (const jump of [8, 14, 22]) {
+  for (const x of [340]) {
+    for (const jump of [14]) {
       if (Date.now() - started > 180_000) break;
       const put = `a.place(${String(me)}, ${String(x + 70)}, ${String(floor)}, 4); a.place(${String(foe)}, ${String(x)}, ${String(floor)}, 0);`;
       await page.evaluate(`(async () => { const a = window.__TTE__.arena; await a.shockSeek(100000); ${put} a.step(60); ${put} a.step(2); await a.shockSeek(100000); a.step(${String(jump)}, [1, 1]); })()`);
@@ -38,7 +38,7 @@ test('damage number against the time-of-day chip', async ({ page }, testInfo) =>
           const boxes = await page.evaluate<Box[]>(`window.__TTE__.arena.fx().popBoxes`);
           const hit = Math.max(0, ...boxes.map(area));
           console.log(`x=${String(x)} jump=${String(jump)} t=${String(t)} ms=${String(ms)} foeY=${String(s.y)} hp=${String(s.hp)} overlap=${String(Math.round(hit))} boxes=${JSON.stringify(boxes.map((b) => [b.x, b.y, b.w, b.h].map(Math.round)))}`);
-          if (hit > best) {
+          if (ms === 420) {
             best = hit;
             const png = await page.screenshot();
             await testInfo.attach('worst', { body: png, contentType: 'image/png' });
