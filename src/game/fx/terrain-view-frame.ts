@@ -7,7 +7,7 @@ import { mountVoidFloor, type VoidFloor } from './void-floor';
 import { mountEarthLight, type EarthLight } from './earth-light';
 import { mountStageShade, type StageShade } from './stage-shade';
 import { FLOOR_OVERHANG_H } from './arena-camera';
-import { coreDisplayWidth } from '../boot/viewport';
+import { coreDisplayWidth, followFontPx } from '../boot/viewport';
 import { mountAmbient } from './terrain-ambient';
 import { backdropImage, makeText, mirrorBelow, type TerrainParts } from './terrain-view-draw';
 import {
@@ -150,10 +150,20 @@ export function layoutChanged(drawn: LayoutDrawn, stage: number, count: number, 
   return true;
 }
 
+// Up to 1.3x on a phone (the weather badge's boost), so the words stay near 8 CSS px.
+const wordBoost = (hud: Phaser.Scene): number => Math.min(1.3, Math.max(1, 900 / (coreDisplayWidth(hud) || 900)));
+
+/** Re-sizes the floor words and the badge for the window as it is now; true when a size changed. */
+export function sizeTerrainTexts(p: Pick<TerrainParts, 'labels' | 'badge'>, hud: Phaser.Scene): boolean {
+  const boost = wordBoost(hud);
+  let changed = followFontPx(p.badge, Math.round(BADGE_PX * boost));
+  for (const t of p.labels) changed = followFontPx(t, Math.round(LABEL_PX * boost)) || changed;
+  return changed;
+}
+
 /** The terrain view's Phaser objects, made on the first frame the Hud runs. */
 export function makeTerrainParts(arena: Phaser.Scene, hud: Phaser.Scene): TerrainParts {
-  // Up to 1.3x on a phone (the weather badge's boost), so the words stay near 8 CSS px.
-  const boost = Math.min(1.3, Math.max(1, 900 / (coreDisplayWidth(hud) || 900)));
+  const boost = wordBoost(hud);
   return {
     bg: undefined,
     next: undefined,
