@@ -45,6 +45,9 @@ export function aboutScreen(): Screen {
       screenBackdrop(heading, 'credits');
       node.append(heading);
       const panel = el('div', 'aboutPanel');
+      // Firefox makes a scrolling box a Tab stop, so it needs a name.
+      panel.setAttribute('role', 'region');
+      panel.setAttribute('aria-label', 'About the game');
       for (const line of m.lines) panel.append(el('p', undefined, line));
       panel.append(el('div', undefined, 'written by:'), el('div', undefined, m.author));
       const link = el('a', 'contactLink', m.contactUrl);

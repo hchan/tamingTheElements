@@ -61,6 +61,9 @@ function buildDock() {
 
   const panel = el('div', 'chatPanel', 'chat-panel');
   panel.hidden = true;
+  // Firefox makes a scrolling box a Tab stop, so the panel and the log need names.
+  panel.setAttribute('role', 'group');
+  panel.setAttribute('aria-label', 'Chat');
   const head = el('div', undefined, 'chat-head');
   const filterLabel = el('label', undefined, 'chat-filter');
   const filter = el('input', 'chatFilter');
@@ -74,6 +77,7 @@ function buildDock() {
 
   const log = el('div', 'chatLog', 'chat-log');
   log.setAttribute('role', 'log');
+  log.setAttribute('aria-label', 'Chat history');
   log.setAttribute('aria-live', 'polite');
   log.setAttribute('aria-relevant', 'additions');
 
