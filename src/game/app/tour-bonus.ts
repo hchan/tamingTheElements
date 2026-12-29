@@ -22,9 +22,9 @@ export function focusCardAction(view: HTMLElement): void {
   button?.focus({ preventScroll: true });
 }
 
-/** The card after a Survival run: focus on Survival, not the main button (Enter there would start the Daily Challenge). */
-export function focusSurvival(view: HTMLElement | undefined): void {
-  const button = view?.querySelector<HTMLElement>('#tourSurvival') ?? null;
+/** The card after a Survival run or a Ladder fight: focus on the mode just played, not the main button (Enter there would start the Daily Challenge). */
+export function focusPlayed(view: HTMLElement | undefined, id: 'tourSurvival' | 'tourLadder'): void {
+  const button = view?.querySelector<HTMLElement>(`#${id}`) ?? null;
   settlePresses(button);
   button?.focus({ preventScroll: true });
 }
