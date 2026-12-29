@@ -1,6 +1,9 @@
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
-import { GEM_STRIDE, GEM_TEAM_BASE, GEM_WORLD_BASE, GEMS_LENGTH, GemF, GemT, GemW, SimEventKind, type RenderView, type SimEvent } from '@core/index';
+import {
+  ARCADE_WORLD_BASE, ArcadeW, characterId, Cmd, createMatch, createRenderView, DEFAULT_SIM_FLAGS, GEM_STRIDE, GEM_T, GEM_TEAM_BASE, GEM_WORLD_BASE,
+  GEMS_LENGTH, GemF, GemT, GemW, SimEventKind, step, type RenderView, type SimEvent,
+} from '@core/index';
 import { burstLife } from './gem-burst';
 import { BURST_DEPTH, BURST_VIEW_SCALE, gemViewState, mountGemView, untakenGems } from './gem-view';
 import { drawGem } from './gem-shapes';
@@ -126,6 +129,51 @@ describe('mountGemView', () => {
     expect(a.calls.destroyed).toBe(true);
     expect(a.events.count).toBe(0);
     expect(gemViewState(a.scene)).toBeUndefined();
+  });
+});
+
+describe('a Bubble guard that takes a hit', () => {
+  const BUBBLE = 3; // GemT.active is the water power plus one; Bubble guard is power 2
+  const TEAM1 = GEM_TEAM_BASE + GEM_T;
+  /** A real duel on a water stage, fiara facing a water hero who holds a Bubble guard for `ticks`; the gem view draws every step. */
+  function guarded(ticks: number) {
+    const world = createMatch({
+      simVersion: 0, seed: 7, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true }, chapter: 1, difficulty: 1,
+      p1: [{ character: characterId('fiara'), xp: 1 }], p2: [{ character: characterId('ishimi'), xp: 1 }],
+    }, true);
+    const s = world.state;
+    for (let t = 0; t < 600 && (s.gems[GEM_WORLD_BASE + GemW.placed] ?? 0) === 0; t++) step(world, [0, 0]);
+    for (let i = 0; i * GEM_STRIDE < GEM_TEAM_BASE; i++) s.gems[i * GEM_STRIDE + GemF.taken] = 1;
+    s.arcade[ARCADE_WORLD_BASE + ArcadeW.stage] = 2;
+    s.arcade[ARCADE_WORLD_BASE + ArcadeW.patchCount] = 0;
+    s.x[0] = 500; s.y[0] = 300; s.x[1] = 580; s.y[1] = 300; s.dir[0] = 0;
+    s.hp[1] = 10_000;
+    const view = createRenderView(world);
+    s.gems[TEAM1 + GemT.active] = BUBBLE;
+    s.gems[TEAM1 + GemT.until] = (view.arcade()?.gameTick ?? 0) + ticks;
+    const a = setup();
+    mountGemView(a.scene, view, () => s.gems, () => false);
+    const tick = (cmd: number): void => { step(world, [cmd, 0]); a.events.emit('postupdate'); };
+    a.events.emit('postupdate');
+    return { s, a, tick };
+  }
+
+  it('pops in a burst, once', () => {
+    const { s, a, tick } = guarded(600);
+    expect(gemViewState(a.scene)?.bursts).toBe(0);
+    for (let t = 0; t < 200 && s.gems[TEAM1 + GemT.active] !== 0; t++) tick(Cmd.secondary);
+    expect(s.gems[TEAM1 + GemT.active]).toBe(0);
+    expect(s.hp[1]).toBe(10_000);
+    expect(gemViewState(a.scene)?.bursts).toBe(1);
+    tick(0);
+    expect(gemViewState(a.scene)?.bursts).toBe(1);
+  });
+
+  it('runs out without a burst', () => {
+    const { s, a, tick } = guarded(5);
+    for (let t = 0; t < 10; t++) tick(0);
+    expect(s.gems[TEAM1 + GemT.active]).toBe(0);
+    expect(gemViewState(a.scene)?.bursts).toBe(0);
   });
 });
 
