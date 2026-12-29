@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { rgbaCss } from './color-css';
 import { hash01 } from './grim-fx';
+import { FLOOR_OVERHANG_H } from './arena-camera';
 import { mountCloudShadows } from './terrain-clouds';
 
 /**
@@ -231,7 +232,7 @@ export function mountAmbient(arena: Phaser.Scene, hud: Phaser.Scene, depth: numb
     lift.clear();
     const look = LOOK[stage - 1];
     if (!look) return;
-    lift.fillStyle(look.lift, 1).fillRect(0, 0, WORLD_W, Y1);
+    lift.fillStyle(look.lift, 1).fillRect(0, 0, WORLD_W, Y1 + FLOOR_OVERHANG_H);
     for (let k = 0; k < POOLS; k++) {
       const cx = ((k + 0.5) / POOLS) * WORLD_W;
       const cy = 330 + hash01(k, stage * 53) * 240;

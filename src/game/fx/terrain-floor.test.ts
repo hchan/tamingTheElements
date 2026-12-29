@@ -14,7 +14,7 @@ describe('mountTileFloor', () => {
     expect(floor.stage).toBe(2);
     expect(arena.layers).toHaveLength(1);
     expect(arena.made.filter((o) => o.kind === 'layer')).toHaveLength(1);
-    expect(arena.made.filter((o) => o.kind === 'image' && o.texture.key === PAINT)).toHaveLength(1);
+    expect(arena.made.filter((o) => o.kind === 'image' && o.texture.key === PAINT)).toHaveLength(2); // the floor and its mirrored copy below the arena
     expect(arena.made.filter((o) => o.kind === 'rectangle')).toHaveLength(2);
     expect(arena.made.every((o) => o.visible)).toBe(true);
   });

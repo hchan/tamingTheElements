@@ -32,7 +32,8 @@ describe('pickers and Replay Viewer at other sizes', () => {
   it('Replay Viewer bar stops short of the share buttons and scrolls in a short window', () => {
     const block = /@media \(max-height: 500px\) \{\s*#replayViewer \.replayBar \{([^}]*)\}/.exec(controls)?.[1];
     expect(block, 'short-window replay bar rule').toBeDefined();
-    expect(block).toMatch(/max-height: calc\(100dvh - 128px\);/);
+    // Two fifths, not all but 128px: the arena is sized to end where the bar starts, so the bar cap is the arena floor.
+    expect(block).toMatch(/max-height: 40dvh;/);
     expect(block).toMatch(/overflow-y: auto;/);
     expect(block).toMatch(/box-sizing: border-box;/);
   });
