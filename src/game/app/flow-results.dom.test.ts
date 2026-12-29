@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SaveV2 } from '@core/menu-index';
 import type { UiFlags } from '../platform/flags';
@@ -79,11 +80,26 @@ describe('results screen', () => {
     expect(page.textContent).toContain('Victory!');
     expect(page.textContent).toContain('XP');
     expect(page.querySelector(`.${WIN_QUOTE_CLASS}`)).not.toBeNull();
-    expect(page.querySelectorAll('a.menuLink').length).toBe(3);
+    expect(page.querySelectorAll('a.menuButton').length).toBe(3);
     expect(page.querySelector(`#${RETRY_SAVE_ID}`)).toBeNull();
     expect(page.querySelector(`#${DOWNLOAD_REPLAY_ID}`)).toBeNull();
     s.unmount();
     expect(page.querySelector('.menuPage')).toBeNull();
+  });
+
+  it('centres the whole page and draws its three links as filled buttons, not text links', async () => {
+    const r = await played();
+    const page = document.createElement('div');
+    r.screens.victory(null).mount(page);
+    const links = [...page.querySelectorAll<HTMLAnchorElement>('.careerResult .careerResultLinks > a')];
+    expect(links.map((a) => [a.textContent, a.getAttribute('href'), a.className, a.style.display])).toEqual([
+      ['Current Objectives', '#currentObjectives', 'menuButton', ''],
+      ['Garrison', '#garrison', 'menuButton', ''],
+      ['Main Menu', '#main', 'menuButton', ''],
+    ]);
+    const css = readFileSync('src/ui/styles/career-result.css', 'utf8');
+    expect(css).toMatch(/\.careerResult\s*\{[^}]*text-align:\s*center/);
+    expect(css).toMatch(/\.careerResult \.careerResultLinks\s*\{[^}]*align-items:\s*center/);
   });
 
   it('shows defeat', async () => {
