@@ -429,42 +429,16 @@ describe('what is held on a pad when the fight starts', () => {
   });
 });
 
-describe('a second pad connected with Start already held', () => {
-  const heldStart = (): void => {
-    hold(1, START, true);
-    frame();
-    frame();
-  };
-  const pressStartAgain = (): void => {
-    hold(1, START, false);
-    frame();
-    hold(1, START, true);
-    frame();
-  };
-
-  it('does not open the hero picker, until Start is let go and pressed', () => {
+describe('a second pad first seen with Start down', () => {
+  // Browsers list a pad only once a button on it is pressed, so a friend's first Start looks like one already held.
+  it('opens the hero picker on that press', () => {
     menuKey();
     rig.pads = [fakePad(0)];
     const root = join();
     frame();
     rig.pads = [fakePad(0), fakePad(1)];
-    heldStart();
-    expect(picking(root())).toBe(false);
-    pressStartAgain();
-    expect(picking(root())).toBe(true);
-  });
-
-  it('nor does one pulled out and plugged back, with no other pad there', () => {
-    menuKey();
-    rig.pads = [null, fakePad(1)];
-    const root = join();
+    hold(1, START, true);
     frame();
-    rig.pads = [];
-    frame();
-    rig.pads = [null, fakePad(1)];
-    heldStart();
-    expect(picking(root())).toBe(false);
-    pressStartAgain();
     expect(picking(root())).toBe(true);
   });
 });

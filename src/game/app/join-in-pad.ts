@@ -4,7 +4,6 @@
  * choose the friend's hero.
  */
 import { menuStickThreshold } from '../platform/input/pad-bindings';
-import { createPadSettle } from '../platform/input/pad-hand';
 import { createPinnedPad, firstPad, type PadSnapshot } from '../platform/input/pad-select';
 import { PAD_START, playerOneKeepsStart, playerOneStartPad, startPadPick } from '../platform/input/pad-join';
 
@@ -84,9 +83,8 @@ function createChooser(screen: JoinPadScreen, first: PadSnapshot): (pad: PadSnap
 export function watchJoinPads(screen: JoinPadScreen): () => void {
   const seatOne = createPinnedPad(0);
   const start = new Map<number | undefined, boolean>();
-  // A Start held since the screen before, or as its pad is connected, is not a press.
-  const settle = createPadSettle();
-  settle(readPads(), null);
+  // A Start still held from the screen before is not a press.
+  for (const p of readPads()) start.set(p.index, p.buttons[PAD_START]?.pressed === true);
   let choosing: { readonly index: number | undefined; readonly drive: ((pad: PadSnapshot) => void) | undefined } | undefined;
   let said = '';
   let raf = 0;
@@ -106,8 +104,6 @@ export function watchJoinPads(screen: JoinPadScreen): () => void {
 
   const poll = (): void => {
     const pads = readPads();
-    // Also with no pad there, so one plugged back is first read again.
-    settle(pads, null);
     const own = playerOneStartPad(pads, seatOne(pads));
     const kept = playerOneKeepsStart();
     const free = pads.filter((p) => !(kept && p.index === own?.index));
@@ -120,7 +116,7 @@ export function watchJoinPads(screen: JoinPadScreen): () => void {
     const mine = pads.find((p) => p.index === choosing?.index);
     if (mine && !dialogUp(screen.root)) choosing?.drive?.(mine);
     for (const p of pads) {
-      const down = (settle(pads, p) ?? p).buttons[PAD_START]?.pressed === true;
+      const down = p.buttons[PAD_START]?.pressed === true;
       const pressed = down && start.get(p.index) !== true;
       start.set(p.index, down);
       if (pressed && free.includes(p) && screen.phase() === 'open' && !dialogUp(screen.root)) open(p, pads);
