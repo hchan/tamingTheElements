@@ -4,7 +4,7 @@ import { backTarget } from '@ui/keyboard';
 import type { Screen } from '@ui/screens/screen';
 import { isMissingPart, MISSING_PART_TEXT, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
-import { mmss } from '../platform/text';
+import { mmss, plural } from '../platform/text';
 import { retryLoad } from '../platform/retry-load';
 import type { ReplayStore } from '../platform/storage/replay-store';
 import { teardown } from '../platform/test-hook';
@@ -33,11 +33,11 @@ export function formatReplayClock(tick: number): string {
 
 /** The visible position beside the status line. It names no state: the status line does that, so the bar says it once. */
 export function describeProgress(s: PlaybackStatus): string {
-  return `tick ${String(s.tick)} / ${String(s.total)} (${formatReplayClock(s.tick)} / ${formatReplayClock(s.total)})`;
+  return `frame ${String(s.tick)} / ${String(s.total)} (${formatReplayClock(s.tick)} / ${formatReplayClock(s.total)})`;
 }
 
 /**
- * The screen-reader text: state, pause and speed only, never the tick counter, so the live region changes
+ * The screen-reader text: state, pause and speed only, never the frame counter, so the live region changes
  * only when something worth announcing changes (not 50 times a second).
  */
 export function describeAnnouncement(s: PlaybackStatus): string {
@@ -85,7 +85,7 @@ function recentList(entries: readonly { readonly replay: ReplayFile }[], open: (
   entries.forEach((entry, i) => {
     // Marked before the click: a replay from another version is only refused once opened.
     const mark = versionMark(entry.replay.header.simVersion, SIM_VERSION);
-    const b = menuButton(`#${String(i + 1)} (${String(entry.replay.header.tickCount)} ticks${mark ? `, ${mark}` : ''})`);
+    const b = menuButton(`#${String(i + 1)} (${plural(entry.replay.header.tickCount, 'frame')}${mark ? `, ${mark}` : ''})`);
     b.type = 'button';
     b.addEventListener('click', () => {
       open(entry.replay);
@@ -124,7 +124,7 @@ function buildBar(
   status.id = REPLAY_STATUS_ID;
   status.setAttribute('role', 'status');
   status.textContent = REPLAY_PROMPT;
-  // Visible progress (tick counter) is not a live region: it updates every frame.
+  // Visible progress (frame counter) is not a live region: it updates every frame.
   const progress = el('span');
   progress.id = 'replayProgress';
   const button = controlButton(controls);

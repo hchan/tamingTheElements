@@ -94,7 +94,7 @@ describe('announcementsFor', () => {
     const cast = (team: number, element: number, cleared = 0): string | undefined =>
       announcementsFor([ev(SimEventKind.elementalCast, { team, element, cleared })])[0]?.text;
     expect(cast(0, 1)).toBe('Your Ember: attack up.');
-    expect(cast(1, 3)).toBe('Enemy Stoneskin: armor up.');
+    expect(cast(1, 3)).toBe('Enemy Stoneskin: armour up.');
     expect(cast(0, 4)).toBe('Your Gale: speed up.');
     expect(cast(0, 2, 2)).toBe('Your Tidecall: 2 debuffs cleared.');
     expect(cast(1, 2, 1)).toBe('Enemy Tidecall: 1 debuff cleared.');

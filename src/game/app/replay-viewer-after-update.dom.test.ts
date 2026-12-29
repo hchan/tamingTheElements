@@ -34,7 +34,7 @@ describe('replays from before an update', () => {
     mount({ replays: store });
     await vi.waitFor(() => { expect(recent()).toHaveLength(2); });
     const ticks = String(golden.header.tickCount);
-    expect(recent().map((b) => b.textContent)).toEqual([`#1 (${ticks} ticks)`, `#2 (${ticks} ticks, older version)`]);
+    expect(recent().map((b) => b.textContent)).toEqual([`#1 (${ticks} frames)`, `#2 (${ticks} frames, older version)`]);
 
     recent()[1]?.click();
     await flush();
