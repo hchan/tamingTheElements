@@ -43,12 +43,26 @@ export interface WaitDeps {
   sleep: (ms: number) => void;
 }
 
-/** Polls until the branch's result line appears in text written after `from` (default: the call start); undefined on timeout. */
-export function waitForResult(branch: string, timeoutMs: number, d: WaitDeps, pollMs = 5000, from?: number): WaitResult | undefined {
-  const start = from ?? d.readLog().length;
+/** How much of the old end of the log is remembered to find it again after a trim. */
+const ANCHOR_CHARS = 4096;
+
+/**
+ * Polls until the branch's result line appears in text written after `before`, the log as it was (default: at the call start);
+ * undefined on timeout. The runner trims the log in place (trim-log.sh), so the old end is looked up again by its text; once
+ * it has been cut away, everything left is newer.
+ */
+export function waitForResult(branch: string, timeoutMs: number, d: WaitDeps, pollMs = 5000, before?: string): WaitResult | undefined {
+  const seen = before ?? d.readLog();
+  const anchor = seen.slice(-ANCHOR_CHARS);
+  let start = seen.length;
   const deadline = d.now() + timeoutMs;
   for (;;) {
-    const r = findResult(d.readLog().slice(start), branch);
+    const log = d.readLog();
+    if (log.slice(start - anchor.length, start) !== anchor) {
+      const at = log.lastIndexOf(anchor);
+      start = at < 0 ? 0 : at + anchor.length;
+    }
+    const r = findResult(log.slice(start), branch);
     if (r) return r;
     if (d.now() >= deadline) return undefined;
     d.sleep(pollMs);

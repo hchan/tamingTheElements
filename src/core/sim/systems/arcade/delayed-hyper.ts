@@ -45,7 +45,7 @@ export function chainPressReady(world: SimWorld, team: number): boolean {
 
 /**
  * Builds the delayed-hyper context (data/arcade-delayed-hyper.ts) for `team` from world state. The link start is read from the live
- * super effect (`spawnTick` = start + 1), so no SimState field is needed (D10). Dark: nothing in the sim pipeline calls this.
+ * super effect (`spawnTick` = start + 1), so no SimState field is needed (D10). Read by `delayedHyperReady`.
  */
 export function delayedHyperContextOf(world: SimWorld, team: number): DelayedHyperContext {
   const s = world.state;
@@ -62,7 +62,7 @@ export function delayedHyperContextOf(world: SimWorld, team: number): DelayedHyp
   };
 }
 
-/** True when `team` may chain a delayed hyper now. Dark: `enabled` defaults to the flag, so false while it is off. */
+/** True when `team` may chain a delayed hyper now. `enabled` defaults to DELAYED_HYPER_ENABLED (live since SIM_VERSION 174). */
 export function delayedHyperReady(world: SimWorld, team: number, enabled: boolean = DELAYED_HYPER_ENABLED): boolean {
   if (!enabled) return false;
   return delayedHyperAllowed(delayedHyperContextOf(world, team));
