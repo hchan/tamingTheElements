@@ -8,7 +8,7 @@ import { arc, bar } from './action-bar-testkit';
 interface Label { text: string; x: number; y: number; [k: string]: unknown }
 const fake = (): Label => {
   const o: Label = { text: '', x: 0, y: 0, width: 10, height: 10 };
-  for (const m of ['setDepth', 'setOrigin', 'setVisible', 'setScale', 'setColor']) o[m] = (): Label => o;
+  for (const m of ['setDepth', 'setOrigin', 'setVisible', 'setScale', 'setColor', 'setFontSize']) o[m] = (): Label => o;
   o['setText'] = (t: string): Label => { o.text = t; return o; };
   o['setPosition'] = (x: number, y: number): Label => { o.x = x; o.y = y; return o; };
   return o;

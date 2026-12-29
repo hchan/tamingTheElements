@@ -6,6 +6,20 @@ import { terrainState } from './terrain-view';
 import { ev, mount } from './terrain-view-testkit';
 
 describe('terrain view (fake scenes)', () => {
+  it('re-sizes the floor words and the badge when the window changes (hud-text-after-resize-1229)', () => {
+    const m = mount();
+    const sizes = (): number[] => [...new Set([...m.arena.made, ...m.hud.made].flatMap((o) => (typeof o.fontPx === 'number' ? [o.fontPx] : [])))];
+    const window = m.hud.scene.scale.displaySize;
+    m.frame();
+    const wide = sizes();
+    window.width = 640;
+    m.frame();
+    expect(Math.min(...sizes())).toBeGreaterThan(Math.min(...wide));
+    window.width = 1280;
+    m.frame();
+    expect(sizes()).toEqual(wide);
+  });
+
   it('draws a distinct pattern per stage: flames, waves, bricks, swirls', () => {
     const calls: Record<number, string[]> = {};
     for (const stage of [1, 2, 3, 4]) {

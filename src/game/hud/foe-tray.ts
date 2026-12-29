@@ -22,6 +22,8 @@ interface FoeChip {
 /** Game ticks per second (50 Hz), derived from the tick length. */
 /** Where the tray sits (HUD px): aligned to the outer end of the foe's bar, a 6-7 px gap under the name line. */
 const FOE_TRAY_Y = 60;
+/** Least gap (HUD px) between the foe's health words and the tray: the words grow in a small window and push it down. */
+const FOE_UNDER_GAP = 1;
 const FOE_FONT_PX = 10;
 /** Whole-tray opacity. The label gets no dimming of its own: its pale lavender keeps 4.5:1 over the top scrim on any sky (foe-tray.test.ts). */
 export const FOE_TRAY_ALPHA = 0.7;
@@ -72,9 +74,12 @@ export class FoeTray {
   private readonly texts: Phaser.GameObjects.Text[] = [];
   constructor(private readonly scene: Phaser.Scene) {}
 
-  draw(chips: readonly FoeChip[], highContrast: boolean): void {
+  /** `words`: each side's health words beside its bar; the tray keeps under the foe's. */
+  draw(chips: readonly FoeChip[], highContrast: boolean, words: readonly (Phaser.GameObjects.Text | undefined)[] = []): void {
     const segs = foeSegments(chips, highContrast, localTwoOf(this.scene));
     const onLeft = localSideOf(this.scene) === 1;
+    const above = words[onLeft ? 0 : 1];
+    const under = above ? above.y + above.height + FOE_UNDER_GAP : 0;
     while (this.texts.length < segs.length) this.texts.push(hudText(this.scene, FOE_FONT_PX));
     let x = onLeft ? slimBar(0).minX : slimBar(1).maxX;
     for (let n = 0; n < segs.length; n++) {
@@ -83,7 +88,7 @@ export class FoeTray {
       const s = segs[i];
       if (!t || !s) continue;
       if (t.text !== s.text) t.setText(s.text);
-      setTextColor(t, s.color).setOrigin(onLeft ? 0 : 1, 0.5).setAlpha(s.alpha).setVisible(true).setPosition(x, FOE_TRAY_Y);
+      setTextColor(t, s.color).setOrigin(onLeft ? 0 : 1, 0.5).setAlpha(s.alpha).setVisible(true).setPosition(x, Math.max(FOE_TRAY_Y, under + t.height / 2));
       x += (onLeft ? 1 : -1) * (t.width + FOE_GAP_PX);
     }
     for (let i = segs.length; i < this.texts.length; i++) this.texts[i]?.setVisible(false);

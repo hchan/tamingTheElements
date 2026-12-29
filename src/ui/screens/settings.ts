@@ -267,6 +267,8 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
       el('p', 'settingsIntro', introText(touchShown)),
     );
     const form = el('form', 'settingsForm');
+    // Firefox makes this scroll box a Tab stop (arrows and Page keys scroll it from there), so it needs a name.
+    form.setAttribute('aria-label', 'Settings options');
     const status = el('div', 'settingsStatus');
     status.setAttribute('role', 'status');
     const saveBtn = el('button', 'menuButton', 'Save');
