@@ -15,6 +15,7 @@ class: bug
 - `src/game/app/online-quick-flow.ts`
 - `src/game/app/online-quick-flow.test.ts`
 - `src/game/net/ws/transport.ts`
+- `src/game/net/ws/peer-concede.test.ts`
 - `src/game/app/online-leave-lost-1228.dom.test.ts`
 - `docs/ONLINE-CLIENT.md`
 - `ideas/done/objectives-and-leaving-say-what-happened-1228.md`

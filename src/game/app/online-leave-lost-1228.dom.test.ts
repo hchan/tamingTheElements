@@ -8,7 +8,7 @@ import { decodeFrame } from '../net/ws/wire';
 import { createSaveStore } from '../platform/storage/create-save-store';
 import type { ArenaLaunch } from '../scenes/launch';
 import { OnlineWorld, type Player } from './online-links-kit';
-import { netStatusText, OPPONENT_LEFT_TEXT, resetRestMemory } from './online-quick-model';
+import { CHECKING_TEXT, netStatusText, OPPONENT_LEFT_TEXT, resetRestMemory } from './online-quick-model';
 import { WALL } from './online-quick-kit';
 
 /**
@@ -33,8 +33,9 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
 });
 const worlds: OnlineWorld[] = [];
-afterEach(() => {
+afterEach(async () => {
   for (const w of worlds.splice(0)) w.dispose(); // also after a failure: a screen left behind would go on writing the record
+  await settle(); // what a disposed screen still writes must land before the next case clears the record
   vi.useRealTimers();
   vi.restoreAllMocks();
   window.history.replaceState(null, '', '/');
@@ -72,8 +73,8 @@ interface Fight {
   readonly lost: Concede[];
 }
 
-/** Both in a running match; from now on the relay never gets the concede frames named in `lose`. */
-async function fighting(lose: readonly Concede[]): Promise<Fight> {
+/** Both have pressed Ready and nothing more has run; from now on the relay never gets the concede frames named in `lose`. */
+async function readying(lose: readonly Concede[]): Promise<Fight> {
   const pageHide: (() => void)[] = [];
   const add = window.addEventListener.bind(window);
   vi.spyOn(window, 'addEventListener').mockImplementation((type, fn, o) => {
@@ -98,9 +99,15 @@ async function fighting(lose: readonly Concede[]): Promise<Fight> {
   await w.until('the pick screen', () => a.can('quickReady') && b.can('quickReady'), 3000);
   a.click('quickReady');
   b.click('quickReady');
-  await w.until('the arena', () => !!a.arena && !!b.arena, 5000);
-  await w.run(3000);
   return { net, w, a, b, pageHide, lost };
+}
+
+/** Both in a running match. */
+async function fighting(lose: readonly Concede[]): Promise<Fight> {
+  const t = await readying(lose);
+  await t.w.until('the arena', () => !!t.a.arena && !!t.b.arena, 5000);
+  await t.w.run(3000);
+  return t;
 }
 
 const WAYS = [
@@ -147,6 +154,17 @@ describe('Online: a player leaves mid-fight and a frame is lost', () => {
     expect(t.lost).toEqual(['batch', 'pause']);
     expect(t.b.text).toBe(OPPONENT_LEFT_TEXT);
     expect(await record()).toEqual({ wins: 0, losses: 1 });
+  });
+
+  it('leaves while still checking, the other already in the arena: no fight was played, so no win and no loss', async () => {
+    const t = await readying([]);
+    await t.w.until('their arena', () => !!t.b.arena, 5000);
+    expect([t.a.arena, t.a.text]).toEqual([undefined, CHECKING_TEXT]);
+    t.a.click('quickLeave');
+    await t.w.run(30_000);
+    expect(t.b.said).not.toContain(LEFT);
+    expect(t.b.text).toBe(OPPONENT_LEFT_TEXT);
+    expect(await record()).toEqual({ wins: 0, losses: 0 });
   });
 
   it('the one who stays was the one cut off: no win for them', async () => {
