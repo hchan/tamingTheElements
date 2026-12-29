@@ -67,11 +67,18 @@ describe('arena camera', () => {
     expect(cameraTarget(input, undefined, 1 / 60)).toEqual(ideal);
   });
 
-  it('reduced motion: no smoothing and zoom fixed at 1', () => {
-    const input = { ...base, x1: 160, x2: 1760, reducedMotion: true };
-    const f = cameraTarget(input, { centerX: 640, zoom: 0.9 }, 1 / 60);
-    expect(f.zoom).toBe(1);
-    expect(f.centerX).toBe(clampCenter(960, 1, 1920, 1280));
+  it('reduced motion: no smoothing, zoom 1 while both bodies fit and the whole arena when they do not', () => {
+    const near = cameraTarget({ ...base, x1: 1400, x2: 1600, reducedMotion: true }, { centerX: 640, zoom: 1 }, 1 / 60);
+    expect(near).toEqual({ centerX: clampCenter(1500, 1, 1920, 1280), zoom: 1 });
+    const far = cameraTarget({ ...base, x1: 160, x2: 1760, reducedMotion: true }, { centerX: 640, zoom: 1 }, 1 / 60);
+    expect(far).toEqual({ centerX: 960, zoom: CAMERA_ZOOM_MIN });
+  });
+
+  it('one very long frame lands on the ideal framing without passing it', () => {
+    const input = { ...base, x1: 1400, x2: 1600 };
+    const f = cameraTarget(input, { centerX: 640, zoom: CAMERA_ZOOM_MIN }, 30);
+    expect(f.centerX).toBeCloseTo(idealFraming(input).centerX, 9);
+    expect(f.zoom).toBeCloseTo(1, 9);
   });
 
   it('is frame-rate independent for the same elapsed time', () => {
