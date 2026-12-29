@@ -18,6 +18,7 @@ import { cameByPad, createPlayerOneClaim, notePlayerOneKey, notePlayerOnePad, pl
 import { followPads, forgetLostPads, lastDevice, padsAtStart, padUsed } from '../platform/input/pad-used';
 import { counted } from '../platform/test-hook';
 import { readPads } from './arena-faults';
+import { pauseKeys, type PauseKeysSeat } from '../app/pause-keys';
 import type { SwapFeedback } from './swap-feedback';
 import type { ArenaLaunch } from './launch';
 
@@ -75,6 +76,8 @@ interface Seat {
   /** The pad this seat was taken from on one press only (`createPlayerOneClaim`). */
   readonly displaced: () => number | undefined;
   readonly names: SeatLabels;
+  /** Whether the player last played on a pad (before any press: whether they came by one). */
+  readonly byPad: () => boolean;
 }
 
 /** Tells the controls hint when player `side` changes device. */
@@ -95,7 +98,9 @@ function createSeat(n: number, { seats, held }: FightPads, arcade: boolean, loca
   // Before their first press: a player who worked the menus with a pad (or joined with one), and still holds one, reads pad names.
   const names: SeatLabels = createSeatLabels(arcade, () => (local2 ? cameByPad(n) : padUsed()) && pad() !== null);
   const tell = deviceTeller(n);
+  let onPad: boolean | undefined;
   const used = (device: 'pad' | 'keys'): void => {
+    onPad = device === 'pad';
     if (device === 'pad') names.usedPad();
     else names.usedKey();
     tell(device === 'pad');
@@ -118,7 +123,7 @@ function createSeat(n: number, { seats, held }: FightPads, arcade: boolean, loca
     if (n === 0 && notePlayerOneKey()) held.clear();
     used('keys');
   };
-  return { pad, sit: () => { pin(readPads()); }, displaced: () => claim?.displaced(), names: { ...names, usedKey: key } };
+  return { pad, sit: () => { pin(readPads()); }, displaced: () => claim?.displaced(), names: { ...names, usedKey: key }, byPad: () => onPad ?? (local2 ? cameByPad(n) : padUsed()) };
 }
 
 /**
@@ -190,10 +195,11 @@ function createPlayerOne(ctx: ArenaInputContext, seat: Seat, dialog: PauseDialog
   });
 }
 
-function createPause(ctx: ArenaInputContext): PauseDialog {
+function createPause(ctx: ArenaInputContext, seats: readonly PauseKeysSeat[]): PauseDialog {
   const { launch } = ctx;
   const tester = launch.tester;
   return createPauseDialog({
+    keys: () => pauseKeys(ctx.view, seats, padUsed(), assistOn(ctx)),
     onResume: () => { ctx.togglePause(); },
     // A shared online match cannot be paused by one side: no Escape pause, no button.
     ...(ctx.online ? {} : { onPause: () => { ctx.togglePause(); } }),
@@ -264,7 +270,9 @@ export function mountArenaInput(ctx: ArenaInputContext): ArenaInput {
   const seats = playerTwoSeats();
   if (!local2) seats.clear();
   const pads: FightPads = { seats, held: new Set<number>() };
-  const pauseDialog = createPause(ctx);
+  // Filled in below, once the players exist; read when the dialog opens.
+  const playing: PauseKeysSeat[] = [];
+  const pauseDialog = createPause(ctx, playing);
   const one = createSeat(0, pads, ctx.arcade, local2, () => keyboard.holdsKey());
   const two = createSeat(1, pads, ctx.arcade, local2);
   const keyboard = createPlayerOne(ctx, one, pauseDialog);
@@ -287,6 +295,8 @@ export function mountArenaInput(ctx: ArenaInputContext): ArenaInput {
     second = createSecondPlayer(ctx, two, pauseDialog);
     cleanups.push(second.attach(counted(window)));
   }
+  playing.push({ team: ctx.side ?? 0, bindings: () => keyboard.currentBindings(), byPad: one.byPad });
+  if (second) playing.push({ team: 1, bindings: () => P2_BINDINGS, byPad: two.byPad });
   const actionBar = createActionBar(ctx, keyboard, one);
   const actionBar2 = second ? createActionBar2(ctx, two) : undefined;
   if (assistOn(ctx)) cleanups.push(nameAssistKeys(ctx, keyboard));
