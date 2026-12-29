@@ -1,7 +1,7 @@
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { workTreeFiles } from '../../tools/ci/changed-files';
 import { globalTimeoutMs, lowOverrides } from '../../tools/ci/timeout-guard-scan';
 import { repoRoot as ROOT } from './helpers/repo-root';
 
@@ -10,9 +10,7 @@ const globalMs = globalTimeoutMs(ROOT);
 describe('per-test timeouts', () => {
   it('no test file sets a timeout below the global one', () => {
     expect(globalMs).toBeGreaterThan(0);
-    const files = execFileSync('git', ['ls-files', 'tests', 'src'], { cwd: ROOT, encoding: 'utf8', timeout: 60_000 })
-      .split('\n')
-      .filter((f) => f.endsWith('.test.ts'));
+    const files = workTreeFiles(['tests', 'src'], ROOT).filter((f) => f.endsWith('.test.ts'));
     const low = files.flatMap((f) => lowOverrides(readFileSync(join(ROOT, f), 'utf8'), globalMs).map((l) => `${f}:${l}`));
     expect(low, 'delete the override so the global timeout in vitest.config.ts applies, or mark the line `timeout-floor-ok: <reason>`').toEqual([]);
   });

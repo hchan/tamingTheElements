@@ -163,7 +163,7 @@ const MUTED_ID = 'soundMuted';
  */
 function mutedNotice(sliders: readonly HTMLInputElement[]): HTMLElement {
   const box = el('div', 'settingsOption');
-  const line = statusEl('div', 'settingsMuted');
+  const line = statusEl('div');
   line.id = MUTED_ID;
   line.textContent = 'Sound is muted. You will hear nothing until you unmute.';
   const unmute = el('button', 'menuButton', 'Unmute sound');
