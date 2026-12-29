@@ -51,9 +51,13 @@ async function shoot(page: Page, name: string, attackerX: number, victimX: numbe
   expect(got?.segs ?? 0).toBeGreaterThan(0);
   const x0 = (await chars(page)).find((c) => c.id === foe)?.x ?? NaN;
   await page.screenshot({ path: `${dir}/knockback-${name}.png` });
-  await step(page, 2);
-  await frames(page);
-  await page.screenshot({ path: `${dir}/knockback-${name}-later.png` });
+  // The hit burst covers the lines at first; shoot again as it fades, one view frame per tick.
+  for (let n = 1; n <= 7; n++) {
+    await step(page, 1);
+    await frames(page);
+    if (n === 4 || n === 7) await page.screenshot({ path: `${dir}/knockback-${name}-plus${String(n)}.png` });
+  }
+  expect((await fx(page, foe))?.kind).toBe('flung');
   const x1 = (await chars(page)).find((c) => c.id === foe)?.x ?? NaN;
   console.log(`${name}: victim x ${x0.toFixed(1)} then ${x1.toFixed(1)}`);
   expect(name === 'thrown-right' ? x1 - x0 : x0 - x1).toBeGreaterThan(0);
@@ -63,8 +67,8 @@ test('knocked-back marks trail behind a throw to the right and to the left', asy
   test.setTimeout(300_000);
   const errors = collectErrors(page);
   const dir = SHOT_DIR ?? info.outputDir;
-  await shoot(page, 'thrown-right', 500, 620, dir);
-  await shoot(page, 'thrown-left', 780, 660, dir);
+  await shoot(page, 'thrown-right', 300, 600, dir);
+  await shoot(page, 'thrown-left', 900, 600, dir);
   expect(errors).toEqual([]);
   await page.evaluate('window.__TTE__.settled()');
 });
