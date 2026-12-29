@@ -127,7 +127,7 @@ stunned or block-stunned, not casting a super, in the fight phase, not dashing o
 `health` slot is `arcadeSuper` (`arcade/super.ts`): `Cmd.super` spends a meter bar for a super (a 16-tick freeze, then
 an `effect` entity whose hits go through `applyArcadeHit` as strength 3). Arcade aims 8 ways (`arcade/aim.ts`): movement
 stores the dir8 of the held input in the entity's `aim` slot next to the 4-way `dir` (the reels), and the projectile and
-melee cast sites read `castDir` (the plain `dir` in Classic); the super band keeps the 4-way `dir`. Dark, when `DELAYED_HYPER_ENABLED` (false, `data/arcade-delayed-hyper.ts`): a delayed hyper branch in `arcadeSuper` is designed in [design/delayed-hyper.md](design/delayed-hyper.md); no sim system reads the flag yet. The Arcade input
+melee cast sites read `castDir` (the plain `dir` in Classic); the super band keeps the 4-way `dir`. Delayed hyper (`DELAYED_HYPER_ENABLED`, `data/arcade-delayed-hyper.ts`): a fresh Super press inside a running team super's window cuts it, tags the next living teammate in and starts that hero's super (`chainSuper` in `arcadeSuper`, [design/delayed-hyper.md](design/delayed-hyper.md)). The Arcade input
 buffer (`arcade/buffer.ts`) records press edges in the `input` slot on every tick, frozen ones included; the cast
 systems and `arcadeSuper` read their command through `bufferedCmd`, which adds a press that is pending (at most 8 game
 ticks old, not used yet) and turns a primary and secondary chord into `Cmd.super` (it returns the raw command in
@@ -184,7 +184,7 @@ characters 0.3% of max HP every 10 game ticks up to the rest cap (the red life),
 | 15 | cc (`systems/arcade/cc.ts`) | Arcade only (returns at once in Classic): crowd-control timers, diminishing returns, daze, ice shatter and wake invulnerability |
 | 16 | overTime (`systems/arcade/over-time.ts`) | Arcade only, flag `withOverTime`: burning, venom, bleed and static (air shock; riders dark behind `BLEED_ENABLED` / `STATIC_ENABLED`; mending rider of steal-health behind `HOT_ENABLED`, heals its attacker, or its more hurt tag partner behind `HOT_PARTNER_ENABLED`) damage over time, mending heal over time |
 | 17 | status (`systems/status.ts`, timers) | implemented |
-| 18 | rest (`systems/rest.ts`, benched healing) | implemented; Arcade: 1% every 10 game ticks, benched only |
+| 18 | rest (`systems/rest.ts`, benched healing) | implemented; Arcade: 0.3% every 10 game ticks, benched only |
 | 19 | cleanup (`systems/arcade/round.ts`) | Arcade only (returns at once in Classic): `arcadeRound`, round phases, timer, KO, best of 3, reset between rounds (`roundStarted`, `fight`, `ko`, `timeOver`, `roundEnded`) |
 | 20 | end (`systems/end.ts`, match-end check, `matchEnded` event) | implemented; Arcade: after the round that gives a side 2 round wins |
 
@@ -278,8 +278,8 @@ sequenceDiagram
 
 - Replays (`src/core/replay/`): `format.ts` (`ReplayHeader`, `ReplayFile`, hash checkpoint every `HASH_INTERVAL = 50` ticks),
   `rle.ts`, `recorder.ts`, `player.ts` (`playReplay` verifies hashes and reports the first divergent tick), `record-bots.ts`.
-  The golden fixture is `tests/fixtures/replays/random-vs-random.replay.json`.
-- Save format: [SAVE-FORMAT.md](SAVE-FORMAT.md), code in `src/core/save/` (valibot, v0 to v1 migration), storage in
+  The golden fixtures are `tests/fixtures/replays/*.replay.json`.
+- Save format: [SAVE-FORMAT.md](SAVE-FORMAT.md), code in `src/core/save/` (valibot, v0 and v1 saves migrate to v2), storage in
   `src/game/platform/storage/`. `src/core/save/validate.ts` adds semantic checks (known characters, ranges, sizes) that
   `migrate()` runs; `src/core/replay/validate.ts` validates a replay (including RLE run lengths, without decoding) before
   `createMatch`. Neither changes the on-disk formats. The IndexedDB store restores the newest good backup of the last 5 when
@@ -346,7 +346,7 @@ The defence view mounts the clash burst (`src/game/fx/clash-view.ts`, WP-arcade-
 `codeSplitting` group) in the Arena and hands it the same events: one Graphics made on the first `clash`, a typed-array
 pool of bursts drawn at the overlap centre the event carries, one `postupdate` listener (pure rules in `clash-fx.ts`).
 The weather view mounts the tag-team view (`src/game/hud/tag-view.ts`, WP-arcade-tag-view; its own `tag-view` chunk and
-`codeSplitting` group) first and passes its events through it; with one hero a side it builds nothing. In 2v2 it reads
+`codeSplitting` group) first and passes its events through it; with one hero a side it builds nothing. In a team fight it reads
 every hero off `RenderView.forEachCharacter` (benched and dead included) and the tag cooldown off
 `RenderView.actionBar(team)` (`swapReadyTick` against the game clock, `TAG_COOLDOWN_TICKS` from core) once per view tick,
 and draws in the `Hud` scene the red life (rest cap above the health) as dashes on each bar, a gold frame on the active
@@ -360,13 +360,13 @@ battle, results, save). `main.ts` adds the route with a dynamic import, so its c
 the menu entry stays small and Phaser-free. The screen (`src/game/app/arcade-versus.ts`, DOM in
 `src/ui/screens/arcade-versus.ts`, picks in `src/game/app/arcade-pick.ts`) runs picker, battle and results inside the
 one route. With the battle it loads the match builder, its own `arcade-setup` chunk: `arcadeLaunch`
-(`src/game/app/arcade-setup.ts`) builds a 1v1 or 2v2 `MatchSetup` with `rulesetArcade`, `difficulty: 1` unless a Versus handicap is picked, chapter 1 (no
-Capture) and 0 XP (in 2v2 the player's two races, and the AI's race plus a second one drawn from the match seed among
-the races nobody picked), and the core `ScriptedAI` with its Arcade layer as the enemy (Easy drops its super; in 2v2 one
+(`src/game/app/arcade-setup.ts`) builds a 1v1, 2v2 or 3v3 `MatchSetup` with `rulesetArcade`, `difficulty: 1` unless a Versus handicap is picked, chapter 1 (no
+Capture) and 0 XP (in a team fight the player's two or three races, and the AI's race plus partners drawn from the match seed among
+the races nobody picked), and the core `ScriptedAI` with its Arcade layer as the enemy (Easy drops its super; in a team fight one
 per hero, the one in play answering, as the tools' team bot). The Arena needs nothing new: the Arcade HUD, juice, super
 key and cinematic follow the world flag. The Arcade-only view the builder brings is the 8-way aim arrow
 (`src/game/fx/aim-view.ts`), handed to the Arena as the launch's `arcadeView` hook (which also keeps the render view, so
-the 2v2 results can name every hero's HP or knock-out): one Graphics drawn once,
+the team results can name every hero's HP or knock-out): one Graphics drawn once,
 moved and turned after each scene update from `RenderView.arcade().aim`, static (no tween, so reduced motion needs no
 variant), removed with the scene. The same hook loads the Arcade audio layers (`src/game/audio/arcade-audio.ts`,
 WP-arcade-audio-layers; its own `arcade-audio` chunk, so Classic never downloads it): they wrap the battle
@@ -374,9 +374,10 @@ WP-arcade-audio-layers; its own `arcade-audio` chunk, so Classic never downloads
 cues with oscillators and band-passed noise into the `sfx` bus (no audio files; rules, voice limit and the hit pitch cycle
 in the pure `arcade-cues.ts`), cut the music for 300 ms on a KO, and come off with the Arena (every synth node
 disconnected, the class `consume` back). The flow has no save store, so it writes no progress,
-XP, capture, objectives or garrison (a repo test and a unit test guard it); the only write is the playtest replay, when
-recording is on. The route is always offered (the Versus menu entry; the old Settings preview opt-in is gone, README). Pointer-only Super, Guard,
-Dash and Weather buttons over the arena (and Tag in 2v2, the Swap 1 key) hold the bound key of their action for touch
+XP, capture, objectives or garrison (a repo test and a unit test guard it); it does store device-local things such as the
+playtest replay (when recording is on), a Board game in progress (`board-run.ts`) and, after a win, the retired
+new-player pointer (`practice-pointer.ts`). The route is always offered (the Versus menu entry; the old Settings preview opt-in is gone, README). Pointer-only Super, Guard,
+Dash and Weather buttons over the arena (and Tag in a team fight, plus Tag 2 in 3v3) hold the bound key of their action for touch
 players.
 
 ## Legacy concept map
