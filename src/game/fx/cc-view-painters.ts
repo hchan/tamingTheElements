@@ -68,6 +68,8 @@ export interface CcPaint {
   readonly puffX: Float32Array;
   readonly puffY: Float32Array;
   readonly puffDir: Int8Array;
+  /** The top (-1) or bottom (1) wall of a puff, 0 for neither. */
+  readonly puffRise: Int8Array;
   readonly teamX: Float64Array;
   readonly teamSeen: Uint8Array;
   readonly meleeLive: Uint8Array;
@@ -144,16 +146,18 @@ export function drawPuff(s: CcPaint, slot: number, age: number, depth: number): 
   if (fade <= 0.02 || s.usedParts + PUFF_LOBES.length > MAX_CC_PARTS_TOTAL) return;
   const size = s.reducedNow ? 84 : 70 + 34 * u;
   const dir = s.puffDir[slot] ?? 0;
+  const rise = s.puffRise[slot] ?? 0;
   const drift = s.reducedNow ? 0 : u;
   for (let i = 0; i < PUFF_LOBES.length; i++) {
     const [out, along, share, grit] = PUFF_LOBES[i] ?? [0, 0, 1, false];
     const im = imageAt(s, s.usedParts++, grit ? 'chip' : 'mote');
     const sc = size * share / CELL;
-    // The cloud spreads along the wall, past the hero's outline; the grit flies out of it. A side wall is also the screen
-    // edge, so every piece stays on the play side of it, the nearest ones touching it.
+    // The cloud spreads along the wall, past the hero's outline; the grit flies out of it. A wall is the edge of the play
+    // area (screen edge, health rows, action bar), so every piece stays on the play side of it, the nearest ones touching it.
     const away = Math.max(out + (grit ? drift * 0.3 : 0), share * MOTE_RIM) * size;
     const x = (s.puffX[slot] ?? 0) + (dir === 0 ? along * size : -dir * away);
-    const y = (s.puffY[slot] ?? 0) + (dir === 0 ? 0 : along * size) - drift * 12;
+    // Off a side wall the dust rises; off the ceiling or floor it drifts away from that wall.
+    const y = (s.puffY[slot] ?? 0) + (dir === 0 ? -rise * (away + drift * 12) : along * size - drift * 12);
     im.setVisible(true).setPosition(x, y).setScale(sc, sc).setRotation(grit ? i + drift * 2 : 0).setAlpha(grit ? fade : fade * 0.82).setTint(grit ? GRIT_COLOR : PUFF_COLOR).setBlendMode(0);
     if (im.depth !== depth) im.setDepth(depth);
   }
@@ -219,6 +223,7 @@ function latchPuff(s: CcPaint, c: RenderCharacter, slot: number): void {
   const b = visualBox(c.x, c.y, c.w, c.h, arcadeBodyScale(c.sprite, c.h), CONTACT, pf.w);
   s.puffBorn[slot] = s.tick;
   s.puffDir[slot] = wx;
+  s.puffRise[slot] = wy;
   s.puffX[slot] = b.x + (b.w * (1 + wx)) / 2;
   s.puffY[slot] = b.y + b.h * (wy === 0 ? 0.8 : (1 + wy) / 2);
   s.sPuff++;

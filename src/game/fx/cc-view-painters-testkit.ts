@@ -69,7 +69,7 @@ export function makePaint(o: Opts = {}): { s: CcPaint; arena: ReturnType<typeof 
     imgs: [], rows: [] as CcRow[],
     ringSeq: new Int32Array(SLOTS), ringBorn: new Float64Array(SLOTS).fill(-1e9), crackSeq: new Int32Array(SLOTS),
     wallPrev: new Uint8Array(SLOTS), puffBorn: new Float64Array(SLOTS).fill(-1e9),
-    puffX: new Float32Array(SLOTS), puffY: new Float32Array(SLOTS), puffDir: new Int8Array(SLOTS),
+    puffX: new Float32Array(SLOTS), puffY: new Float32Array(SLOTS), puffDir: new Int8Array(SLOTS), puffRise: new Int8Array(SLOTS),
     teamX: new Float64Array(2), teamSeen: new Uint8Array(2), meleeLive: new Uint8Array(2),
     tier: 'full', gfx: undefined, glow: undefined,
     tick: 0, fracTick: 0, reducedNow: false, contrastNow: false,
