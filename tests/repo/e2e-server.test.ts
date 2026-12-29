@@ -1,10 +1,11 @@
 import { createServer as createHttpServer, get as httpGet } from 'node:http';
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { holdFrontOn, viteBinPath } from '../../tools/ci/e2e-server';
+import { holdFrontOn, viteBinPath, withLimit } from '../../tools/ci/e2e-server';
+import { answers, logText, report, waitFor, waitLive, type Sup } from './helpers/e2e-server-waits';
 
 // Not the tsx CLI launcher: on SIGTERM it waits 30 ms for the child to ack, then re-sends SIGTERM and SIGKILLs (tsx cli relaySignals),
 // so under load the supervisor was killed before it could log `stop: SIGTERM` (test B flake). `--import tsx` keeps one process.
@@ -15,16 +16,6 @@ const FAST = '{"probeMs":100,"probeTimeoutMs":1000,"startupGraceMs":500,"hangMs"
 // H's timing: FAST's 3 s hang limit takes a preview that restarts slowly (a loaded machine) for a hung one and kills it, which
 // is one more start. H is about the held request; D covers the hang kill.
 const NO_HANG_KILL = JSON.stringify({ ...(JSON.parse(FAST) as Record<string, number>), hangMs: 60_000 });
-
-interface Sup {
-  child: ChildProcess;
-  log: string;
-  port: number;
-  stderr: () => string;
-  exited: () => { code: number | null; signal: NodeJS.Signals | null } | undefined;
-  /** Exited and its stderr read to the end. */
-  closed: () => boolean;
-}
 
 let work: string;
 const running: Sup[] = [];
@@ -46,45 +37,9 @@ afterEach(async () => {
   rmSync(work, { recursive: true, force: true });
 });
 
-const logText = (s: Sup): string => (existsSync(s.log) ? readFileSync(s.log, 'utf8') : '');
-
-/** What the supervisor said and how it ended, for every failed wait. */
-function report(s: Sup): string {
-  const x = s.exited();
-  const state = x ? `exited code=${String(x.code)} signal=${String(x.signal)}` : 'still running';
-  return `supervisor (port ${String(s.port)}) ${state}\n--- log ---\n${logText(s)}\n--- stderr ---\n${s.stderr()}`;
-}
-
-/** For waits that may outlast the supervisor (it has gone, vite has gone, the port refuses). */
-async function waitFor(s: Sup, cond: () => boolean | Promise<boolean>, what: string, timeoutMs = 60_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (!(await cond())) {
-    if (Date.now() > deadline) {
-      const message = `timed out waiting for: ${what}\n${report(s)}`;
-      // Printed at once: vitest shows a failure's text only at the end of the run, and a gate stopped before that loses the log.
-      console.error(message);
-      throw new Error(message);
-    }
-    await new Promise((r) => setTimeout(r, 50));
-  }
-}
-
-/** For waits that need a live supervisor: fails at once when it has exited. */
-async function waitLive(s: Sup, cond: () => boolean | Promise<boolean>, what: string): Promise<void> {
-  await waitFor(
-    s,
-    async () => {
-      if (await cond()) return true;
-      if (s.closed()) throw new Error(`supervisor exited while waiting for: ${what}\n${report(s)}`);
-      return false;
-    },
-    what,
-  );
-}
-
 /** A free port from the OS, on the host vite and the probe use. */
 function freePort(): Promise<number> {
-  return new Promise((res, rej) => {
+  const picked = new Promise<number>((res, rej) => {
     const s = createServer();
     s.once('error', rej);
     s.listen(0, 'localhost', () => {
@@ -92,16 +47,7 @@ function freePort(): Promise<number> {
       s.close(() => { res(p); });
     });
   });
-}
-
-async function answers(port: number): Promise<boolean> {
-  try {
-    const r = await fetch(`http://localhost:${String(port)}/`, { signal: AbortSignal.timeout(1000) });
-    await r.body?.cancel();
-    return r.ok;
-  } catch {
-    return false;
-  }
+  return withLimit(picked, 10_000, 'the test picking a free port');
 }
 
 const PORT_PICKS = 3;
@@ -126,8 +72,11 @@ function spawnSup(port: number, log: string, extraEnv: Record<string, string>, e
       ...extraEnv,
     },
   });
+  const born = Date.now();
   let stderr = '';
+  let lastOutputAt: number | undefined;
   child.stderr.on('data', (d: Buffer) => {
+    lastOutputAt = Date.now();
     stderr = (stderr + d.toString()).slice(-20_000);
   });
   let result: { code: number | null; signal: NodeJS.Signals | null } | undefined;
@@ -138,7 +87,7 @@ function spawnSup(port: number, log: string, extraEnv: Record<string, string>, e
   child.on('close', () => {
     closed = true;
   });
-  const sup: Sup = { child, log, port, stderr: () => stderr, exited: () => result, closed: () => closed };
+  const sup: Sup = { child, log, port, stderr: () => stderr, exited: () => result, closed: () => closed, born, lastOutputAt: () => lastOutputAt, steps: [] };
   running.push(sup);
   return sup;
 }
@@ -257,6 +206,38 @@ describe('e2e-server supervisor (fake vite)', () => {
     const lsofArgs = join(work, 'lsof-args');
     await waitLive(s, () => existsSync(lsofArgs), 'lsof asked');
     expect(readFileSync(lsofArgs, 'utf8')).toContain(`-iTCP:${readFileSync(join(work, 'badport'), 'utf8')} `);
+  });
+
+  // A tool that ignores SIGTERM and outlasts the test: only SIGKILL at the limit ends the supervisor's wait for it.
+  const stubTool = (name: string): string => {
+    writeFileSync(join(work, name), '#!/bin/sh\ntrap "" TERM\nexec sleep 90\n', { mode: 0o755 });
+    return `${work}:${process.env['PATH'] ?? ''}`;
+  };
+  const timed = (limits: Record<string, number>): string => JSON.stringify({ ...(JSON.parse(FAST) as Record<string, number>), ...limits });
+
+  it('a git that ignores SIGTERM does not stop the server from starting, and is named', async () => {
+    const s = await launch({ PATH: stubTool('git'), TTE_E2E_SERVER_TIMING: timed({ gitLimitMs: 500 }) });
+    await waitFor(s, () => answers(s.port), 'port answers although git hangs', 20_000);
+    expect(logText(s)).toContain('git rev-parse did not finish within 0.5 s');
+  });
+
+  it('an lsof that ignores SIGTERM does not keep the supervisor from giving up, and is named', async () => {
+    const holder = await takePort();
+    try {
+      const s = await launch({ TTE_E2E_HOLD_FRONT: '0', PATH: stubTool('lsof'), TTE_E2E_SERVER_TIMING: timed({ holderLimitMs: 200 }) }, [], { port: holder.port });
+      await waitFor(s, () => s.exited() !== undefined, 'supervisor gives up although lsof hangs', 30_000);
+      expect(s.exited()?.code).toBe(1);
+      expect(logText(s)).toContain('holder unknown (lsof did not finish within 0.2 s)');
+    } finally {
+      holder.close();
+    }
+  });
+
+  it('a build that never ends is killed at its limit, and the log says so', async () => {
+    const s = await launch({ FAKE_BUILD_HANG: '1', TTE_E2E_SERVER_TIMING: timed({ buildLimitMs: 500 }) });
+    await waitFor(s, () => s.exited() !== undefined, 'supervisor exit although the build hangs', 20_000);
+    expect(s.exited()?.code).not.toBe(0);
+    expect(logText(s)).toContain('build did not finish within 0.5 s');
   });
 
   // Node may emit a preview's `exit` before all of its stderr has arrived: the move depends on that text.
@@ -404,6 +385,42 @@ describe('e2e-server test helper', () => {
     const s = await launch({ FAKE_BUILD_EXIT: '3' }, [], { pick: p.pick });
     expect(p.picks()).toBe(1);
     await expect(waitLive(s, () => false, 'port answers')).rejects.toThrow(/supervisor exited while waiting for: port answers[\s\S]*code=3[\s\S]*build failed status=3/);
+  });
+
+  it('a limited wait that never ends names itself; one that ends passes its value through', async () => {
+    await expect(withLimit(new Promise(() => undefined), 50, 'a listen')).rejects.toThrow('a listen did not finish within 0.05 s');
+    await expect(withLimit(Promise.resolve(7), 50, 'a listen')).resolves.toBe(7);
+  });
+
+  it('a timed-out wait names the step, the times, the last probe, the last output and the processes', async () => {
+    const printed = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const s = await launch();
+      await waitLive(s, () => answers(s.port), 'port answers');
+      s.child.stdin?.end();
+      await waitFor(s, () => s.exited() !== undefined, 'supervisor exit');
+      expect(await answers(s.port)).toBe(false);
+      const failed = await waitFor(s, () => false, 'a step that never ends', 1).then(() => '', (e: unknown) => String(e));
+      expect(failed).toMatch(/timed out waiting for: a step that never ends \(waited \d+\.\d s, \d+ polls, longest gap between polls \d+\.\d s\)/);
+      expect(failed).toMatch(/\d+\.\d s since its spawn; load \d/);
+      expect(failed).toMatch(/steps done: .*port answers \d+\.\d s, supervisor exit \d+\.\d s/);
+      expect(failed).toMatch(/last failed probe of the port: \w+Error ECONNREFUSED, \d+\.\d s ago/);
+      expect(failed).toMatch(/child's last output: \d+\.\d s ago: .*stop: parent gone/);
+      expect(failed).toContain('--- processes of its group ---');
+    } finally {
+      printed.mockRestore();
+    }
+  });
+
+  it('a timed-out wait lists the processes the supervisor still has', async () => {
+    const printed = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const s = await launch();
+      await waitLive(s, () => answers(s.port), 'port answers');
+      await expect(waitFor(s, () => false, 'nothing', 1)).rejects.toThrow(new RegExp(`processes of its group ---[\\s\\S]*\\b${String(pidsStarted(s)[0])}\\b.*preview`));
+    } finally {
+      printed.mockRestore();
+    }
   });
 
   it('a timed-out wait prints the supervisor log at once', async () => {
