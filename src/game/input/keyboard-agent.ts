@@ -32,6 +32,8 @@ interface KeyboardAgentOptions {
   readonly onKeyUse?: () => void;
   /** True while the pause dialog is up, where the pad's A and B belong to the menu keys. */
   readonly dialogOpen?: () => boolean;
+  /** True while a notice covers the screen: nothing is read, and what is held as it goes is no new press. */
+  readonly covered?: () => boolean;
   /**
    * Arcade match: the super (X, pad RT), dash (E, RB), guard (Q, LT) weather (R, pad X) and charge (H, pad R3) send their Arcade bits (and run, on the Backquote key or Tab with `tabRun`);
    * Classic never sends them (RB, LT and RT stay the second, third and fourth swap; pad X does nothing).
@@ -220,8 +222,19 @@ export class KeyboardAgent implements Agent {
     return down;
   }
 
+  /** Under a covering notice: drops all input, and takes buttons still down afterwards as held from before. */
+  private standsDown(): boolean {
+    if (this.opts.covered?.() !== true) return false;
+    this.releaseAll();
+    this.pressed = 0;
+    this.padSwapDown = SWAP_MASK;
+    this.startDown = true;
+    return true;
+  }
+
   /** Call once per rendered frame (also while paused): Start on the pad toggles pause on its press edge. */
   pollPad(): void {
+    if (this.standsDown()) return;
     this.latchPad();
     const cfg = padConfigFor(this.opts.arcade === true);
     const e = pauseEdge(this.startDown, this.opts.gamepad?.() ?? null, cfg);
@@ -237,6 +250,7 @@ export class KeyboardAgent implements Agent {
   }
 
   observe(view: ObservationView): Command {
+    if (this.standsDown()) return 0;
     const capturable = this.opts.capturable(view);
     const arcade = this.opts.arcade;
     this.partner2Up = (view.arcade?.partner2Pm ?? -1) >= 0;

@@ -6,6 +6,7 @@
 import { menuStickThreshold } from '../platform/input/pad-bindings';
 import { createPinnedPad, firstPad, type PadSnapshot } from '../platform/input/pad-select';
 import { PAD_START, playerOneKeepsStart, playerOneStartPad, startPadPick } from '../platform/input/pad-join';
+import { screenCovered } from '../platform/input/screen-cover';
 
 /** What the join screen gives the watcher. */
 export interface JoinPadScreen {
@@ -114,12 +115,13 @@ export function watchJoinPads(screen: JoinPadScreen): () => void {
     }
     if (screen.phase() !== 'picking') choosing = undefined;
     const mine = pads.find((p) => p.index === choosing?.index);
-    if (mine && !dialogUp(screen.root)) choosing?.drive?.(mine);
+    const covered = screenCovered();
+    if (mine && !covered && !dialogUp(screen.root)) choosing?.drive?.(mine);
     for (const p of pads) {
       const down = p.buttons[PAD_START]?.pressed === true;
       const pressed = down && start.get(p.index) !== true;
       start.set(p.index, down);
-      if (pressed && free.includes(p) && screen.phase() === 'open' && !dialogUp(screen.root)) open(p, pads);
+      if (pressed && !covered && free.includes(p) && screen.phase() === 'open' && !dialogUp(screen.root)) open(p, pads);
     }
   };
 

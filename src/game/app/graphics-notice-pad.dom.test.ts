@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPadNav, SETTLE_MS } from '@ui/pad-nav';
 import { createPauseDialog, type PauseDialog } from '../a11y/pause-dialog';
 import { resetPadUsed } from '../platform/input/pad-used';
-import { guardGame, type GuardedGame } from './game-guard';
+import { guardGame, type GuardedGame } from '../boot/game-guard';
 
 /** The graphics notice covers a fight: a key or a click reaches "Reload page" and "Back to menu", and so must a gamepad. */
 const A = 0;
