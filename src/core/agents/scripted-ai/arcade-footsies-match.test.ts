@@ -58,4 +58,4 @@ describe('Easy and Hard command streams do not move with the Normal footsies (SI
   });
 });
 const EASY_HASH = 2598042327; // re-pinned at 184: Wispera plants the Mote Swarm (1882012955 before, still so with the minion map empty)
-const HARD_HASH = 2798692729; // re-pinned at 191 (turned shot boxes; 3264438563 still so with them off); at 189 for computer-uses-every-move-1228
+const HARD_HASH = 3158464524; // re-pinned at 192: Run boost and stun break live (run-boost-and-stun-break-1227, SIM_VERSION 192), 2798692729 still so with both Run flags off; at 191 (turned shot boxes; 3264438563 still so with them off); at 189 for computer-uses-every-move-1228

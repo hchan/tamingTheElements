@@ -94,12 +94,13 @@ function fight(o: { delay?: number } = {}) {
 describe('a refused Run press says why, once', () => {
   describe.each(INPUTS)('from the %s', (input) => {
     it.each([
-      ['cooling down', ArcadeE.runReadyAt, /^Run (Away|Towards) in 3 s$/],
-      ['stunned', ArcadeE.stunUntil, /^Can't run while stunned$/],
-      ['rooted', ArcadeE.rootUntil, /^Can't run while rooted$/],
-    ] as const)('%s', (_why, field, line) => {
+      ['cooling down', [ArcadeE.runReadyAt], /^Run (Away|Towards) in 3 s$/],
+      // With Run ready the press would break the stun, so only a stun during the cooldown is refused (or a Super's).
+      ['stunned while cooling down', [ArcadeE.stunUntil, ArcadeE.runReadyAt], /^Can't run while stunned$/],
+      ['rooted', [ArcadeE.rootUntil], /^Can't run while rooted$/],
+    ] as const)('%s', (_why, fields, line) => {
       const g = fight();
-      g.hold(field, 150);
+      for (const field of fields) g.hold(field, 150);
       g.press(input);
       g.run(5);
       expect(g.running()).toBe(false);
@@ -108,10 +109,22 @@ describe('a refused Run press says why, once', () => {
       expect(g.say).toHaveBeenCalledWith(expect.objectContaining({ text: g.lines()[0] }));
     });
 
+    it('and a press that breaks a stun says nothing', () => {
+      const g = fight();
+      g.hold(ArcadeE.stunUntil, 150);
+      g.press(input);
+      expect(g.running()).toBe(true);
+      g.run(5);
+      expect(g.lines()).toEqual([]);
+    });
+
     it('and an accepted one, or the press that stops the run, says nothing', () => {
       const g = fight();
       g.press(input);
       expect(g.ranWithin(3)).toBe(true);
+      g.press(input); // in the run's first ticks: ignored, and not a refusal either
+      expect(g.running()).toBe(true);
+      g.run(15); // past the run's first 15 ticks (RUN_BREAK_HOLD_TICKS, which core's index does not export)
       g.press(input);
       g.run(3);
       expect(g.running()).toBe(false);
@@ -123,15 +136,16 @@ describe('a refused Run press says why, once', () => {
 /** The sim holds a refused press for a few ticks and may still start the run: such a press is not a refusal. */
 describe('a Run press just before the hero is ready', () => {
   it.each([0, 6])('gets a line only when the run does not start (input delay %i)', (delay) => {
-    for (const field of [ArcadeE.runReadyAt, ArcadeE.stunUntil, ArcadeE.rootUntil]) {
+    const holds = [[ArcadeE.runReadyAt], [ArcadeE.stunUntil, ArcadeE.runReadyAt], [ArcadeE.rootUntil]];
+    for (const fields of holds) {
       let told = 0;
       for (let left = 1; left <= 24; left++) {
         show.mockClear();
         const g = fight({ delay });
-        g.hold(field, left);
+        for (const field of fields) g.hold(field, left);
         g.press();
         const ran = g.ranWithin(40);
-        expect({ field, left, lines: g.lines().length }).toEqual({ field, left, lines: ran ? 0 : 1 });
+        expect({ fields, left, lines: g.lines().length }).toEqual({ fields, left, lines: ran ? 0 : 1 });
         told += g.lines().length;
       }
       expect(told).toBeGreaterThan(0);

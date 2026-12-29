@@ -118,8 +118,8 @@ export const CHARGE_AI_MIN_DIST = 200;
 export const ChargeEnd = { expired: 0, arrived: 1, blocked: 2, interrupted: 3 } as const;
 
 /**
- * Run Away / Run Towards (FUN-DESIGN 2.29), in game ticks. A run lasts RUN_TICKS (5 s) and its cooldown counts from the run's
- * end, RUN_COOLDOWN_TICKS (7 s). The speed per mille multiplies the walk speed (1000 = as walking). Towards holds when the gap to
+ * Run Away / Run Towards (FUN-DESIGN 2.29), in game ticks. With flag experimentalRunBoost off (not the default), a run lasts
+ * RUN_TICKS (5 s) and its cooldown counts from the run's end, RUN_COOLDOWN_TICKS (7 s). The speed per mille multiplies the walk speed (1000 = as walking). Towards holds when the gap to
  * the foe is at most RUN_CONTACT_GAP_PX on an axis; Away stops on an axis with less than RUN_EDGE_PX of room to the arena edge.
  * `RunEnd` is the `runEnded` reason.
  */
@@ -133,13 +133,13 @@ export const RUN_EDGE_PX = 8;
 export const RUN_INVULN_TICKS = 6;
 export const RunEnd = { expired: 0, broken: 1, interrupted: 2, tagged: 3 } as const;
 /**
- * The boosted Run (flag experimentalRunBoost, default off): it replaces RUN_TICKS, RUN_COOLDOWN_TICKS and both speeds.
+ * The boosted Run (flag experimentalRunBoost, default on): it replaces RUN_TICKS, RUN_COOLDOWN_TICKS and both speeds.
  * Read through the helpers of systems/arcade/run-move.ts.
  */
 export const RUN_BOOST_TICKS = 150;
 export const RUN_BOOST_COOLDOWN_TICKS = 250;
 export const RUN_BOOST_SPEED_PM = 1200;
-/** Flag experimentalRunStunBreak (default off): a Run press within the first ticks of a run does not stop it. */
+/** Flag experimentalRunStunBreak (default on): a Run press within the first ticks of a run does not stop it. */
 export const RUN_BREAK_HOLD_TICKS = 15;
 /** `assistEnded` reason (dark, flag yAssist): the assistant left, was hit, a KO swap replaced it, or the round reset. */
 export const AssistEnd = { left: 0, hit: 1, koSwap: 2, roundReset: 3 } as const;
