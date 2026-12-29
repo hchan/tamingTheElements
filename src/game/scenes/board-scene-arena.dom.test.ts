@@ -155,17 +155,17 @@ describe('Board scene fight in the Arena', () => {
   });
 
   it.each([
-    ['the attacker with more health', 50, 40, true],
-    ['the defender on a tie', 40, 40, false],
-  ] as const)('gives a drawn match to %s', async (_, mineHp, theirsHp, attackerStays) => {
+    ['the attacker has more life left', 50, 40],
+    ['both are level', 40, 40],
+  ] as const)('gives a drawn match to the defender when %s', async (_, mineHp, theirsHp) => {
     const m = onArena(newBoardRun(1));
     const { mine, theirs } = playerAttacks(m);
     const launch = await m.launched();
     seeHealth(launch, mineHp, theirsHp);
     launch.onEnd?.({ winner: -1 } as never);
     await flush();
-    expect(pieceIds(m.run).includes(mine.id)).toBe(attackerStays);
-    expect(pieceIds(m.run).includes(theirs.id)).toBe(!attackerStays);
+    expect(pieceIds(m.run)).not.toContain(mine.id);
+    expect(pieceIds(m.run)).toContain(theirs.id);
     m.scene.shutdown();
   });
 

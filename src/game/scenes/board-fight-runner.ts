@@ -17,7 +17,7 @@ import type { HUD_SCENE } from './Hud';
 const ARENA: typeof ARENA_SCENE = 'Arena';
 const HUD: typeof HUD_SCENE = 'Hud';
 
-/** Longest fight the board waits for: 60 s of sim time at 50 Hz. A fight still undecided then goes to the side with more health. */
+/** Longest fight the board waits for: 60 s of sim time at 50 Hz. A fight still undecided then goes to the larger share of maximum life. */
 export const BOARD_FIGHT_MAX_TICKS = 3000;
 /** XP both fighters start with, so a board fight depends on the heroes and the seed only. */
 const BOARD_FIGHT_XP = 0;
@@ -34,19 +34,31 @@ export interface BoardFightResult {
 /** Runs a board fight and reports it. `attackerSide` is the board side of the moving piece; the player is board side 0. */
 export type BoardFightRunner = (req: FightRequest, attackerSide: 0 | 1) => Promise<BoardFightResult>;
 
-/** Attacker result from the match end: a decided match follows its winner; otherwise more health wins, and a tie holds for the defender. */
-export function attackerWinsFrom(winner: number | undefined, attackerHp: number, defenderHp: number): boolean {
-  if (winner === 0) return true;
-  if (winner === 1) return false;
-  return attackerHp > defenderHp;
+interface Life {
+  readonly hp: number;
+  readonly maxHp: number;
 }
 
-function teamHp(hp: Int32Array | Float64Array | number[], kind: ArrayLike<number>, team: ArrayLike<number>, t: number): number {
-  let sum = 0;
+/**
+ * Attacker result of a headless fight: a decided match follows its winner; otherwise the larger share of maximum life wins
+ * (cross-multiplied, so no division rounds), and a tie holds for the defender.
+ */
+export function attackerWinsFrom(winner: number | undefined, attacker: Life, defender: Life): boolean {
+  if (winner === 0) return true;
+  if (winner === 1) return false;
+  return attacker.hp * defender.maxHp > defender.hp * attacker.maxHp;
+}
+
+/** Life and maximum life of one side's hero. */
+function teamLife(hp: ArrayLike<number>, maxHp: ArrayLike<number>, kind: ArrayLike<number>, team: ArrayLike<number>, t: number): Life {
+  let left = 0;
+  let max = 0;
   for (let id = 0; id < MAX_ENTITIES; id++) {
-    if (kind[id] === EntityKind.character && team[id] === t) sum += Math.max(0, hp[id] ?? 0);
+    if (kind[id] !== EntityKind.character || team[id] !== t) continue;
+    left += Math.max(0, hp[id] ?? 0);
+    max += maxHp[id] ?? 0;
   }
-  return sum;
+  return { hp: left, maxHp: max };
 }
 
 /** The sim setup of one board fight: the attacker's hero is team 0, the defender's team 1, seeded by the request. */
@@ -62,13 +74,16 @@ export function boardFightSetup(req: FightRequest): MatchSetup {
   };
 }
 
-/** The Arena's end read back for the board. `outcome` and `health` are the player's first, then the computer's; a draw goes by health like a timed-out headless fight. */
+/**
+ * The Arena's end read back for the board. `outcome` and `health` are the player's first, then the computer's. A drawn match
+ * holds for the defender: its sudden death already ended level by the time-over rule (share of its starting life), so raw life
+ * is not compared again.
+ */
 function boardResultFrom(outcome: ArcadeResult['outcome'], [mine, theirs]: readonly [number, number], attackerSide: 0 | 1): BoardFightResult {
   const attackerHp = attackerSide === 0 ? mine : theirs;
   const defenderHp = attackerSide === 0 ? theirs : mine;
-  const winnerSide = outcome === 'draw' ? undefined : outcome === 'win' ? 0 : 1;
-  const winner = winnerSide === undefined ? undefined : winnerSide === attackerSide ? 0 : 1;
-  return { attackerWins: attackerWinsFrom(winner, attackerHp, defenderHp), attackerHp, defenderHp };
+  const attackerWins = outcome !== 'draw' && (outcome === 'win' ? 0 : 1) === attackerSide;
+  return { attackerWins, attackerHp, defenderHp };
 }
 
 /** Health left of the player (entity 0) and the computer (entity 1) in a 1v1 Arena. */
@@ -160,7 +175,7 @@ export const runBoardFight = async (req: FightRequest): Promise<BoardFightResult
     }
   }
   const s = world.state;
-  const attackerHp = teamHp(s.hp, s.kind, s.team, 0);
-  const defenderHp = teamHp(s.hp, s.kind, s.team, 1);
-  return { attackerWins: attackerWinsFrom(winner, attackerHp, defenderHp), attackerHp, defenderHp };
+  const attacker = teamLife(s.hp, s.maxHp, s.kind, s.team, 0);
+  const defender = teamLife(s.hp, s.maxHp, s.kind, s.team, 1);
+  return { attackerWins: attackerWinsFrom(winner, attacker, defender), attackerHp: attacker.hp, defenderHp: defender.hp };
 };
