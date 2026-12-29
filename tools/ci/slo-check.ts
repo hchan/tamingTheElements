@@ -12,6 +12,7 @@ import { pidAlive } from './browser-slot';
 import { lockHolder } from './gate-locks';
 import { lockRootFor, MERGE_LOCK } from './merge-queue-pure';
 import { ledgerPath, readLedger } from './pc-run-ledger';
+import { mainCheckoutOf } from './pc-checks-status';
 import { LANE_STATE_FILE, type LaneState } from './pc-probe-queue';
 import { osLocalMinutes } from './os-local-clock';
 import { osOffsetMin } from './pc-gate-logic';
@@ -57,12 +58,14 @@ const git = (repo: string, args: string[]): string => execFileSync('git', args, 
 
 /**
  * Launchd jobs `nightly:install --check` reports as not loaded or stale (`<label> not loaded|stale`); undefined when the probe cannot run
- * (unknown, never ok). Injectable in `main` so tests never touch the real launchctl.
+ * (unknown, never ok). Runs the MAIN checkout's script: installed plists name that checkout, so a worktree's copy reads every job stale. Injectable in `main` so tests never touch the real launchctl.
  */
 export function launchdReds(repo: string): string[] | undefined {
-  const bin = join(repo, 'node_modules', '.bin', 'tsx');
+  let main: string;
+  try { main = mainCheckoutOf(repo); } catch { return undefined; }
+  const bin = join(main, 'node_modules', '.bin', 'tsx');
   if (!existsSync(bin)) return undefined;
-  const r = spawnSync(bin, [join(TOOLS_DIR, 'nightly-install.ts'), '--check'], { cwd: repo, encoding: 'utf8', timeout: 60_000 });
+  const r = spawnSync(bin, [join(main, 'tools', 'ci', 'nightly-install.ts'), '--check'], { cwd: main, encoding: 'utf8', timeout: 60_000 });
   if (r.status !== 0 && r.status !== 3) return undefined;
   return parseLaunchdReds(r.stdout);
 }
