@@ -20,7 +20,7 @@ import { snagRootTicks } from '../../src/core/sim/systems/arcade/snag';
 import { isGuarding } from '../../src/core/sim/systems/arcade/stun';
 import type { SimWorld } from '../../src/core/sim/world';
 import { COMMON_EFFECT } from '../../src/game/platform/ability-text';
-import { SNAG_WORDS } from '../../src/game/platform/cleanse-info';
+import { FREEZE_TEXT, ROOT_BLOCKS, SNAG_WORDS } from '../../src/game/platform/cleanse-info';
 import { statusWordCards } from '../../src/ui/screens/guide-data';
 import { LESSONS } from '../../src/ui/screens/help-guide';
 import { SIGNATURE_TRAP_COUNTERPLAY } from '../../src/ui/screens/signature-traps';
@@ -169,5 +169,38 @@ describe('Run words', () => {
     w.state.arcade[ArcadeE.rootUntil] = now(w.state) + 100;
     expect(step(w, [Cmd.run, 0]).some((e) => e.kind === SimEventKind.runStarted)).toBe(false);
     expect(SNAG_WORDS).toContain('no walking, Dash, Charge or Run.');
+  });
+});
+
+describe('rooted words', () => {
+  /** Team 0 (a melee hero, so Charge is one of its moves) presses `cmd`, rooted or not: what it managed to do. */
+  const does = (cmd: Command, rooted: boolean): { walk: boolean; dash: boolean; charge: boolean; run: boolean } => {
+    const w = duel('pax');
+    if (rooted) w.state.arcade[ArcadeE.rootUntil] = now(w.state) + 100;
+    const x = w.state.x[0];
+    const events = step(w, [cmd, 0]);
+    return {
+      walk: w.state.x[0] !== x,
+      dash: (w.state.arcade[ArcadeE.dashUntil] ?? 0) > 0,
+      charge: (w.state.arcade[ArcadeE.chargeUntil] ?? 0) > 0,
+      run: events.some((e) => e.kind === SimEventKind.runStarted),
+    };
+  };
+
+  it('a root stops walking, Dash, the jump (a Dash chord), Charge and Run', () => {
+    const moves = [['walk', Cmd.right], ['dash', Cmd.dash | Cmd.right], ['dash', Cmd.dash | Cmd.up | Cmd.down], ['charge', Cmd.charge], ['run', Cmd.run]] as const;
+    for (const [move, cmd] of moves) {
+      expect(does(cmd, false)[move], `${move} free`).toBe(true);
+      expect(does(cmd, true)[move], `${move} rooted`).toBe(false);
+    }
+  });
+
+  it('every line about a Snag or a Freeze names those moves, not walking alone', () => {
+    expect(ROOT_BLOCKS).toBe('no walking, Dash, Charge or Run');
+    const card = (word: string): string => statusWordCards(true).find((c) => c.word === word)?.text ?? '';
+    for (const text of [card('SNAGGED'), card('FREEZE'), COMMON_EFFECT.snag, SNAG_WORDS, FREEZE_TEXT]) {
+      expect(text).toContain(ROOT_BLOCKS);
+      expect(text).not.toMatch(/cannot walk|can't walk/i);
+    }
   });
 });
