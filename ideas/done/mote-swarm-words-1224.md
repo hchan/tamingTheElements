@@ -11,7 +11,7 @@ priority: high
 
 ## Problem
 
-Wispera's minion is called "Familiar" in the trap words, and her hero panel and action bar would name her Trap after her element ("Gust") with the ability switched on. The trap-timer marks in the lower left are also drawn on top of the first action slot's icon, for every trap kind. Parent: [archon-adept-minion-foundation](../brainstorm/archon-adept-minion-foundation.md).
+Wispera's minion is called "Familiar" in the trap words, and her hero panel and action bar would name her Trap after her element ("Gust") with the ability switched on. The trap-timer marks in the lower left are also drawn on top of the first action slot's icon, for every trap kind. Parent: [archon-adept-minion-foundation](../done/archon-adept-minion-foundation.md).
 
 ## Proposed fix
 

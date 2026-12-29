@@ -30,7 +30,7 @@ export function canSummonMinion(liveCount: number, energy: number): boolean {
 }
 
 /**
- * Minion foundation (ideas/brainstorm/archon-adept-minion-foundation.md; live since SIM_VERSION 184): a minion is trap-table kind
+ * Minion foundation (ideas/done/archon-adept-minion-foundation.md; live since SIM_VERSION 184): a minion is trap-table kind
  * `TrapKind.minion` (6) in the existing seven TrapF ints, whose per-hero row is looked up by owner hero id. `MINIONS_ENABLED` is
  * the default of the trailing `minions` parameter of castTrap, stepTraps, trapCooldownTicks and inTrapRecovery. It is true:
  * the map is `MINION_HERO_ROWS`, which holds only wispera (Mote Swarm). False would make it `NO_MINIONS`, and nothing would plant or step a minion.
@@ -39,10 +39,10 @@ export function canSummonMinion(liveCount: number, energy: number): boolean {
 export const MINIONS_ENABLED = true;
 
 /**
- * Dark (built 2026-12-27, not measured): the Tidal Wave and the Ember Flutter burst damage foe minions, once per cast or burst
- * (ideas/brainstorm/archon-adept-minion-foundation.md). Off, both pass over a minion as before.
+ * Live since SIM_VERSION 192: the Tidal Wave and the Ember Flutter burst damage foe minions, once per cast or burst
+ * (ideas/done/archon-adept-minion-foundation.md). False, both would pass over a minion.
  */
-export const MINION_AREA_HITS_ON: boolean = false;
+export const MINION_AREA_HITS_ON: boolean = true;
 
 /** One minion row (integers; game ticks and px): lifetime after arming, cast cooldown, live-trap cap per team, HP tithe at cast, step per axis, chase on, hp, touch damage and rhythm, steal on. */
 export interface MinionRow {

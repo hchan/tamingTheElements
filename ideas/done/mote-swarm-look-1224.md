@@ -11,7 +11,7 @@ priority: high
 
 ## Problem
 
-Wispera's Mote Swarm rules are in (dark), but the live swarm paints nothing of its own, so a player could not tell where it is, whose it is or how long it has left. Parent: [archon-adept-minion-foundation](../brainstorm/archon-adept-minion-foundation.md).
+Wispera's Mote Swarm rules are in (dark), but the live swarm paints nothing of its own, so a player could not tell where it is, whose it is or how long it has left. Parent: [archon-adept-minion-foundation](../done/archon-adept-minion-foundation.md).
 
 ## Proposed fix
 

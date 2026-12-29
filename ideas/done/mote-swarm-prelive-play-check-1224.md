@@ -11,7 +11,7 @@ priority: medium
 
 ## Goal
 
-Play Wispera's Mote Swarm in a real browser with both switches on (`MINIONS_ENABLED`, `ARCADE_AI_STRIKE_MINION_ON`) in a throwaway state, find defects and fix the display ones. So far it was judged only from stills against Pax. Parent: [archon-adept-minion-foundation](../brainstorm/archon-adept-minion-foundation.md). The switches stay off.
+Play Wispera's Mote Swarm in a real browser with both switches on (`MINIONS_ENABLED`, `ARCADE_AI_STRIKE_MINION_ON`) in a throwaway state, find defects and fix the display ones. So far it was judged only from stills against Pax. Parent: [archon-adept-minion-foundation](../done/archon-adept-minion-foundation.md). The switches stay off.
 
 ## Files
 
