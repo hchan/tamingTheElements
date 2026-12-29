@@ -10,12 +10,12 @@ class: bug
 # Fights, sounds, words and pages hold up after sleep, on odd browsers and screens, on every stage and with Reduce motion
 
 Twenty hunts for things a player would notice, joined into one branch so they are checked and merged once. Each hunt has its
-own done idea with what it found. The branch also gives GitHub's lint step 8 GB of memory: at Node's default 4 GB it ran out on
+own done idea with what it found. The branch also gives the lint command 8 GB of memory everywhere: at Node's default 4 GB it ran out on
 2026-12-28 and stopped the deploy.
 
 ## Files
 
-- `.github/workflows/ci.yml`
+- `package.json`
 - `tests/repo/ci-check-timeout.test.ts`
 - `.gitattributes`
 - `tests/repo/no-dom-imports-in-tests.test.ts`
