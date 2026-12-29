@@ -152,7 +152,7 @@ export const ARCADE_AI_RUN_STILL_TICKS = 10;
 /** The 8 px of room a Run Away needs (RUN_EDGE_PX) to keep a component. */
 const RUN_ROOM_PX = 8;
 
-/** True when a Run Away from `opp` has nowhere to go: both components of the away step are blocked by the playfield edge (the sim's `runDirection` rule, without the perpendicular escape). */
+/** True when a Run Away from `opp` has nowhere to go: both components of the away step are blocked by the playfield edge (the sim's `runDirection` rule, without the perpendicular escape). Rocks do not count: the run goes round them, and where none can be passed the still-tick check ends it. */
 export function runCornered(self: FighterView, opp: FighterView, pf: { x: number; y: number; w: number; h: number }): boolean {
   const dx = opp.x + opp.w / 2 - (self.x + self.w / 2);
   const dy = opp.y + opp.h / 2 - (self.y + self.h / 2);

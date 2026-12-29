@@ -553,5 +553,9 @@
  *    3v3 life re-fit (balance-3v3-spread-1225), after the two steps above, so their 3v3 rows and 3v3 life no longer stand: `ARCADE_3V3_LIFE_ADJ_PM` only (new rows cyclonius 850, glimmaw 850, treenoc 1050, durrok 1050, nykra 1150, abyssor 1150, hyalia 988, umbrel 988, morblass 1015; every earlier row but fiara's and vortigal's moved), so any side of three heroes plays differently and sides of one or two do not. 64 seeds before: 29.7 (lavax) to 71.3 % (sindarosa); 64 seeds after: 44.0 (glimmaw) to 57.1 % (umbrel) (docs/BALANCE.md "3v3 re-fit"). The Arcade goldens with a three-hero side (cc, elemental, tag3, traps, weather) are re-recorded for this.
  *    Minion area hits (archon-adept-minion-foundation): `MINION_AREA_HITS_ON` is true, so a Tidal Wave (once per wave) and the Ember Flutter burst (the half burst of a popped one too) take their own damage off a foe's Mote Swarm. No state layout change.
  *    Re-record reason: Run and four rule faults change Arcade fights on purpose; every Arcade golden also changes its flag header and hashes.
+ *
+ * 193: Arcade only (Classic hashes unchanged). A run goes round the rocks of an earth stage (run-stops-at-earth-rocks-1229): Run Away and Run Towards of a hero that rocks hold take the shortest way round to where they were heading
+ *    (the edge away from the foe, or contact), planned anew each tick from the positions (`systems/arcade/run-route.ts`), and stand only where no way fits. A dash in a run goes the same way. Runs with no rock near their way, earth heroes and the other stages play as in 192. No state layout change.
+ *    Re-record reason: earth-stage fights with a run near a rock change on purpose; every golden also changes its version header.
  */
-export const SIM_VERSION = 192;
+export const SIM_VERSION = 193;

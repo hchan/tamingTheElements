@@ -30,7 +30,7 @@ No drawing or wording fault found; nothing in the game changed. Real-game pictur
 
 - Run: the trail draws while Fiara moves (`.scratch/shots/run-seed2-t30.png`). On the earth stage she stops at the rock and there is
   nothing to trail (`.scratch/shots/run-seed1-t70.png`); that is a sim gap, filed as
-  [run-stops-at-earth-rocks-1229](../brainstorm/run-stops-at-earth-rocks-1229.md).
+  [run-stops-at-earth-rocks-1229](run-stops-at-earth-rocks-1229.md).
 - Time over after sudden death: won, lost and drawn cards read with the share-of-life rule (`.scratch/shots/timeover-decided-t20.png`,
   `.scratch/shots/timeover-draw-t20.png`).
 - Super stun: the line reads "actions locked" and the tile "Can't run: stunned" (`.scratch/shots/superstun-t30.png`).

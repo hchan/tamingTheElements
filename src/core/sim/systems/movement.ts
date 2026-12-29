@@ -14,8 +14,9 @@ import { dirToward, isDiagonal8, setAim } from './arcade/aim';
 import { isRooted } from './arcade/snag';
 import { isStillCast } from './arcade/still-cast';
 import { STILL_CAST_ENABLED } from '../arcade-numbers';
-import { isRunning, runDirection, runSpeedPm, runTick } from './arcade/run-move';
+import { isRunning, runSpeedPm, runStep, runTick } from './arcade/run-move';
 import { chargeWeather } from './arcade/meter';
+import { gridDown } from './arcade/run-route';
 import { rockStop, terrainSpeedPm } from './arcade/terrain';
 import { elementalSpeedPm } from './arcade/elemental-buff';
 import { pushApart } from './arcade/push-apart';
@@ -111,7 +112,8 @@ function arcadeMove(world: SimWorld, id: number, team: number, cmd: Command, sin
   // A run (FUN-DESIGN 2.29) picks the direction itself: a held direction is ignored, and it always faces the foe.
   const foe = controlledId(world, 1 - team);
   const running = foe >= 0 && isRunning(s, id);
-  const d = running ? runDirection(world, id, foe) : dir8FromSigns(ax, ay);
+  const plan = running ? runStep(world, id, foe) : null;
+  const d = plan !== null ? plan.dir : dir8FromSigns(ax, ay);
   // Auto-face (FUN-DESIGN 2.22): the aim, and the reel facing that follows it, is the foe's direction unless a diagonal is
   // held (the player's override); with no foe the held input decides, as before.
   if (foe >= 0 && (running || !isDiagonal8(d))) {
@@ -136,6 +138,20 @@ function arcadeMove(world: SimWorld, id: number, team: number, cmd: Command, sin
   const rpm = running ? runSpeedPm(s, id) : 1000;
   const pm = rpm === 1000 ? pm0 : (pm0 * rpm) / 1000;
   const speed = pm === 1000 ? walkSpeed(s, id) : (walkSpeed(s, id) * pm) / 1000;
+  if (plan?.routed === true) {
+    // Round a rock (arcade/run-route.ts): one ramped speed for both axes, stopping exactly at the leg's end, so it never enters the rock.
+    // Only speed already along `d` carries over: a turn back starts from a stand (FUN-DESIGN 2.3a).
+    const along = Math.max((s.vx[id] ?? 0) * (DIR8_X[d] ?? 0), (s.vy[id] ?? 0) * (DIR8_Y[d] ?? 0), 0);
+    const v = d < 0 ? 0 : gridDown(approachWalk(Math.min(along, speed), speed, speed));
+    s.vx[id] = (DIR8_X[d] ?? 0) * v;
+    s.vy[id] = (DIR8_Y[d] ?? 0) * v;
+    if (d < 0) return;
+    s.x[id] = Math.abs(plan.x - plan.x0) <= v ? plan.x : plan.x0 + (s.vx[id] ?? 0);
+    s.y[id] = Math.abs(plan.y - plan.y0) <= v ? plan.y : plan.y0 + (s.vy[id] ?? 0);
+    chargeWeather(s, id, team, false);
+    sink.emit(id, SimEventKind.moved, { x: s.x[id] ?? 0, y: s.y[id] ?? 0 });
+    return;
+  }
   // Walk inertia (FUN-DESIGN 2.3a): velocity ramps towards the held direction (stale dash or charge speed is capped first).
   const vx = approachWalk(Math.min(Math.max(s.vx[id] ?? 0, -speed), speed), d < 0 ? 0 : running ? (DIR8_X[d] ?? 0) * speed : backwardWalkX(s.x[id] ?? 0, foe >= 0 ? (s.x[foe] ?? 0) : null, (DIR8_X[d] ?? 0) * speed), speed);
   const vy = approachWalk(Math.min(Math.max(s.vy[id] ?? 0, -speed), speed), d < 0 ? 0 : (DIR8_Y[d] ?? 0) * speed, speed);
