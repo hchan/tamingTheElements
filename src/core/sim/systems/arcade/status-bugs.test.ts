@@ -12,7 +12,7 @@ import { createMatch, type MatchSetup } from '../../match';
 import { ARCADE_E, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, ArcadeT, ArcadeW, EntityFlag, GEM_T, GEM_TEAM_BASE, GemT } from '../../state';
 import { step } from '../../step';
 import type { SimWorld } from '../../world';
-import { onProjectileHit } from '../debuffs';
+import { onProjectileHit, walkSpeed } from '../debuffs';
 import { applyBuff, applyTimedStatus, listStatuses, reduceDamage, StatusId } from '../status';
 import { applyOt } from './over-time';
 import { skipIntro } from './round-testkit';
@@ -86,6 +86,18 @@ describe('slows never stop a hero or walk it backwards', () => {
     const x0 = w.state.x[1] ?? 0;
     for (let t = 0; t < 3; t++) step(w, [0, Cmd.right]);
     expect(w.state.x[1] ?? 0).toBeGreaterThan(x0);
+  });
+});
+
+describe('one more slow never makes a hero faster', () => {
+  it.each(['quarrak', 'abyssor', 'pax'])('Tide on top of Ice Blast on %s', (hero) => {
+    const one = world(hero);
+    ice(one);
+    const both = world(hero);
+    tideSlow(both);
+    ice(both);
+    expect(walkSpeed(both.state, 1)).toBeLessThanOrEqual(walkSpeed(one.state, 1));
+    expect(walkSpeed(both.state, 1)).toBeGreaterThan(0);
   });
 });
 

@@ -102,10 +102,13 @@ export function debuffSystem(world: SimWorld): void {
   }
 }
 
-/** The speed `id` walks, dashes and charges at: its stored speed, or half its default when Arcade slows sum to nothing. */
+/** The slowest an Arcade hero walks, in px per tick: under every hero's speed with one Ice Blast, so one more slow never speeds a hero up. */
+const ARCADE_MIN_WALK = 1;
+
+/** The speed `id` walks, dashes and charges at: its stored speed, never under ARCADE_MIN_WALK in Arcade. */
 export function walkSpeed(s: SimState, id: number): number {
   const v = s.speed[id] ?? 0;
-  return v >= 0.2 || !isArcade(s) ? v : (s.baseSpeed[id] ?? 0) / 2;
+  return isArcade(s) ? Math.max(ARCADE_MIN_WALK, v) : v;
 }
 
 /** True while `id` carries an Ice Blast or tidal slow (what a Cleanse ends besides the root and the Puddle slow). */

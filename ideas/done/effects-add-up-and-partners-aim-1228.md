@@ -171,3 +171,6 @@ Fixed in SIM_VERSION 191.
 The new behaviour was not measured for balance, and no baseline was recorded. The render view reports `drawW` and
 `drawH` (the picture size of a turned shot), and `src/game/views/projectile-view.ts` must read them; until it does, upright
 and diagonal shots are drawn at the wrong size and `tests/repo/presentation-coverage.test.ts` is red.
+
+## Review
+No Blocker. The one Major (the renderer ignored the eastward size) is fixed with a test. One Minor fixed: one more slow could make a slow hero faster. Accepted Minors: a shot fired straight up within a few px of the top wall, or left at the left wall, ends before its hit test; steering does not turn a shot's box (no ability that ships steers); the test helper `tideSlow` copies the Super's slow formula.
