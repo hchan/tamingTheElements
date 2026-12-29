@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { slimPortrait } from './slim-hud';
+import { slimPortrait } from '../../src/game/hud/slim-hud';
 
 // Seen in a real 640x360 window: the full screen button covered most of the foe's portrait (fullscreen-button-covers-portrait-1229).
 const css = readFileSync('src/ui/styles/main/01-base.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
