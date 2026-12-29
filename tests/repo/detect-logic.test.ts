@@ -67,3 +67,44 @@ describe('detect-logic rules', () => {
     expect(detect(s)).toEqual([]);
   });
 });
+
+describe('detect-logic gate coverage (the gate only runs on main tip)', () => {
+  // main's first-parent history, oldest first; healthy() is at 15:00+01:00, awake all day.
+  const at = (hhmm: string): string => `2026-12-01T${hhmm}:00+01:00`;
+  const chain = [{ sha: 'm1', at: at('09:00') }, { sha: 'm2', at: at('10:00') }, { sha: 'm3', at: at('11:00') }];
+  const gate = (sha: string, hhmm: string, verdict: string = 'pass'): { sha: string; at: string; verdict: string } => ({ sha, at: at(hhmm), verdict });
+  const withGates = (gates: Snapshot['gates'], commits: Snapshot['commits'] = chain): Snapshot => ({ ...healthy(), commits, gates });
+
+  it('a verdict on a later tip covers every earlier commit, pass or red', () => {
+    expect(detect(withGates([gate('m3', '11:20')]))).toEqual([]);
+    expect(detect(withGates([gate('m3', '11:20', 'red')]))).toEqual([]);
+  });
+
+  it('a true gap is exactly one key, however many commits are in it', () => {
+    expect(detect(withGates([gate('m1', '09:20')]))).toEqual(['gate-no-verdict:main']);
+    expect(detect(withGates([]))).toEqual(['gate-no-verdict:main']);
+  });
+
+  it('the key is the same as commits arrive and age out, and clears once a gate covers the gap', () => {
+    const grown = [...chain, { sha: 'm4', at: at('12:00') }];
+    expect(detect(withGates([], grown))).toEqual(['gate-no-verdict:main']);
+    expect(detect(withGates([], grown.slice(2)))).toEqual(['gate-no-verdict:main']);
+    expect(detect(withGates([gate('m4', '12:30')], grown))).toEqual([]);
+  });
+
+  it('no verdict, an earlier commit and a verdict older than the commit cover nothing later', () => {
+    expect(detect(withGates([gate('m3', '11:20', 'not-run')]))).toEqual(['gate-no-verdict:main']);
+    expect(detect(withGates([gate('m2', '10:20')]))).toEqual(['gate-no-verdict:main']);
+    expect(detect(withGates([gate('m3', '08:00')]))).toEqual(['gate-no-verdict:main']);
+  });
+
+  it('a commit younger than the awake allowance is not a gap yet', () => {
+    expect(detect(withGates([gate('m3', '11:20')], [...chain, { sha: 'm4', at: at('14:30') }]))).toEqual([]);
+  });
+
+  it('a night commit needs no verdict of its own, and its verdict covers the day before', () => {
+    const night = [{ sha: 'd1', at: '2026-11-30T21:00:00+01:00' }, { sha: 'n1', at: '2026-11-30T23:00:00+01:00' }];
+    expect(detect(withGates([], night.slice(1)))).toEqual([]);
+    expect(detect(withGates([{ sha: 'n1', at: '2026-11-30T23:30:00+01:00', verdict: 'pass' }], night))).toEqual([]);
+  });
+});

@@ -15,8 +15,8 @@ import { getUiFlags, type UiFlags } from '../platform/flags';
 import { boardHoldsEscape } from './board-keys';
 import { boardMenuOption } from './board-menu-option';
 import { routeForStart } from './board-route';
-import { loadBoardRun } from './board-run';
-import { browserTourStorage } from './tour-store';
+import { BOARD_KEY, loadBoardRun } from './board-run';
+import { browserTourStorage, heldText } from './tour-store';
 import { launchBoard } from './board-open';
 import { dropKeysHint, keysHint } from './arcade-keys-hint';
 import { afterArenaCreate, firstRunHint, firstRunPickArgs } from './first-run-hint';
@@ -37,7 +37,7 @@ import { destroyGame, type GameHandle } from './game-handle';
 import { seedForStage } from './tour-match';
 import { wireMatchEndMontage, wireVsMontage } from './vs-montage-wire';
 import { canJoinIn, joinedPick, mountJoinIn, type JoinInPlace } from './join-in-screen';
-import { startsOnPad } from '../platform/input/pad-join';
+import { notePlayerTwoKey, startsOnPad } from '../platform/input/pad-join';
 
 /**
  * The `#arcade` route (FUN-DESIGN WP 11), loaded as its own chunk: picker -> battle -> results, all inside this one screen,
@@ -72,6 +72,16 @@ function pickCurrent(p: ArcadePick): Parameters<typeof arcadePickView>[0]['curre
   };
 }
 
+/** Player 2's keys on the two-player hero picker (`ui/screens/pick-input.ts`). */
+const PLAYER_TWO_PICK_KEYS: ReadonlySet<string> = new Set(['KeyI', 'KeyJ', 'KeyK', 'KeyL', 'KeyU', 'KeyO', 'KeyP']);
+
+/** Notes that Player 2 is at the keys, so a spare gamepad is not taken for theirs. A key typed into a field is not theirs. */
+function notePickKey(e: KeyboardEvent, view: HTMLElement | undefined): void {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !PLAYER_TWO_PICK_KEYS.has(e.code)) return;
+  if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return;
+  if (view?.querySelector('.vsCursor2')) notePlayerTwoKey();
+}
+
 /** The picker view, as it was last left (else the last pick); `onStart` receives the raw form values. `freshBoard` (a `?seed=`) ignores a saved Board game. */
 function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => void, freshBoard: boolean): HTMLElement {
   const kept = keptPick('versus');
@@ -83,7 +93,7 @@ function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => vo
     ...(kept?.assist ? { assist: kept.assist } : {}),
     onKeep: (p) => { keepPick('versus', p); },
     onStart,
-    boardOption: boardMenuOption(freshBoard ? undefined : loadBoardRun(browserTourStorage())),
+    boardOption: boardMenuOption(freshBoard ? undefined : loadBoardRun(browserTourStorage()), heldText(browserTourStorage(), BOARD_KEY) !== undefined),
     handicapDifficulty: (h) => (HANDICAP_DIFFICULTY as Readonly<Record<string, number>>)[h] ?? 1,
     p1Bindings: playerOneForLocalTwo(getBindings()),
     p1Lost: keysLostToPlayerTwo(getBindings()),
@@ -272,7 +282,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
       if (routeForStart(v as { readonly board?: boolean }) === 'board') startBoard(v.level);
       else if (complete) startBattle();
     }, deps.flags.seed !== null));
-    listenEscape();
+    listenEscape((e) => { notePickKey(e, view); });
   };
 
   /** Join-in: a second player picks a hero and the match restarts (on `matchSeed` when given) with them on the AI's side. */

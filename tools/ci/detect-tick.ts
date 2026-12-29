@@ -6,7 +6,7 @@ import config from './detect.json';
 import { BEAT_CORRUPT, readBeat } from './beats';
 import { detect, type Beat, type GateEvent, type Snapshot, type Span } from './detect-logic';
 import { ledgerPath, readLedger } from './pc-run-ledger';
-import { closeKey, inboxPath, openKey, openKeys } from './red-inbox';
+import { closeKeys, inboxPath, openKey, openKeys } from './red-inbox';
 import { rejectArgs } from '../assets/bake-rig-args';
 
 export const INTERVAL_S = 300;
@@ -90,8 +90,17 @@ export function tick(d: Deps, inbox: string): TickResult {
     ...corrupt.map((l) => `input-missing:beat:${l}`),
   ];
   const opened = red.filter((k) => openKey(inbox, k, now, 'detect-tick'));
-  const closed = openKeys(inbox).map((r) => r.key).filter((k) => !red.includes(k) && closeKey(inbox, k, now, 'detect-tick'));
+  const closed = closeKeys(inbox, openKeys(inbox).map((r) => r.key).filter((k) => !red.includes(k)), now, 'detect-tick');
   return { red, opened, closed };
+}
+
+export const LOG_KEYS_MAX = 10;
+
+/** The one line per tick in the launchd log: total counts, then at most LOG_KEYS_MAX keys. */
+export function logLine(r: TickResult): string {
+  const more = r.red.length - LOG_KEYS_MAX;
+  const keys = r.red.length ? `: ${r.red.slice(0, LOG_KEYS_MAX).join(', ')}${more > 0 ? ` and ${String(more)} more` : ''}` : '';
+  return `detect-tick: ${String(r.red.length)} red, ${String(r.opened.length)} opened, ${String(r.closed.length)} closed${keys}`;
 }
 
 const git = (args: string[], cwd: string): string | null => {
@@ -134,7 +143,7 @@ export function realDeps(cwd: string = process.cwd()): Deps {
       try { return readLedger(ledgerPath(common)).map((r) => ({ sha: r.sha, kind: r.kind, verdict: r.verdict, finishedAt: r.finishedAt })); } catch { return null; }
     },
     commits() {
-      const out = git(['log', 'main', '--since=3.days', '--format=%H %cI'], cwd);
+      const out = git(['log', 'main', '--first-parent', '--reverse', '--since=3.days', '--format=%H %cI'], cwd);
       if (out === null) return null;
       return out.split('\n').filter(Boolean).map((l) => { const [sha = '', at = ''] = l.split(' '); return { sha, at }; });
     },
@@ -157,6 +166,5 @@ export function realDeps(cwd: string = process.cwd()): Deps {
 
 if (process.argv[1]?.endsWith('detect-tick.ts')) {
   rejectArgs(process.argv.slice(2), 'pnpm detect:tick');
-  const r = tick(realDeps(), inboxPath());
-  console.log(`detect-tick: ${r.red.length} red, ${r.opened.length} opened, ${r.closed.length} closed${r.red.length ? `: ${r.red.join(', ')}` : ''}`);
+  console.log(logLine(tick(realDeps(), inboxPath())));
 }

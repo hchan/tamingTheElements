@@ -14,7 +14,7 @@ import { P2_BINDINGS, playerOneForLocalTwo } from '../input/local-two';
 import { getBindings, type Bindings } from '../platform/input/bindings';
 import { getPadDeadzone } from '../platform/input/pad-bindings';
 import { SEAT_DEVICE_EVENT, type SeatDevice } from '../platform/battle-window-events';
-import { cameByPad, createPlayerOneClaim, notePlayerOneKey, notePlayerOnePad, playerOnePad, playerTwoSeats } from '../platform/input/pad-join';
+import { cameByPad, createPlayerOneClaim, notePlayerOneKey, notePlayerOnePad, playerOnePad, playersPads, playerTwoSeats } from '../platform/input/pad-join';
 import { followPads, forgetLostPads, lastDevice, padsAtStart, padUsed } from '../platform/input/pad-used';
 import { counted } from '../platform/test-hook';
 import { readPads } from './arena-faults';
@@ -70,6 +70,10 @@ interface FightPads {
 /** A player's devices: their `n`th pad (`nthPad`), pinned, and the box labels for whichever of pad and keys they used last. */
 interface Seat {
   readonly pad: () => PadSnapshot | null;
+  /** Pins the seat to its pad without reading it, so it is known which one it is on. */
+  readonly sit: () => void;
+  /** The pad this seat was taken from on one press only (`createPlayerOneClaim`). */
+  readonly displaced: () => number | undefined;
   readonly names: SeatLabels;
 }
 
@@ -114,28 +118,31 @@ function createSeat(n: number, { seats, held }: FightPads, arcade: boolean, loca
     if (n === 0 && notePlayerOneKey()) held.clear();
     used('keys');
   };
-  return { pad, names: { ...names, usedKey: key } };
+  return { pad, sit: () => { pin(readPads()); }, displaced: () => claim?.displaced(), names: { ...names, usedKey: key } };
 }
 
 /**
- * A player's pad coming unplugged pauses the fight (an online match ignores the toggle). `check`, when the fight is ready:
- * one already pulled out (versus splash, loading) pauses it at once, and those brought in count before their first press.
+ * A player's pad coming unplugged pauses the fight (an online match ignores the toggle). Only a pad a seat is on counts: not a
+ * spare one, nor one Player 1 has left for another by pressing it twice (one press may be a bump). `check`, when the fight is
+ * ready: one already pulled out (versus splash, loading) pauses it at once, and those brought in count before their first press.
  */
-function pauseOnPadLoss(ctx: ArenaInputContext, dialog: PauseDialog, held: ReadonlySet<number>): { check: () => void; remove: () => void } {
+function pauseOnPadLoss(ctx: ArenaInputContext, dialog: PauseDialog, { seats, held }: FightPads, players: readonly Seat[]): { check: () => void; remove: () => void } {
   if (typeof window.addEventListener !== 'function') return { check: () => undefined, remove: () => undefined };
   const local2 = ctx.launch.local2 === true;
   let brought: readonly number[] = [];
   const pause = (): void => { if (!dialog.isOpen) ctx.togglePause(); };
   const lost = (e: GamepadEvent): void => {
     const at = e.gamepad.index;
+    if (![...seats.values()].some((s) => s.index === at) && !players.some((p) => p.displaced() === at)) return;
     // Alone, a pad brought in but left for the keys is not missed.
     if (held.has(at) || (brought.includes(at) && (local2 || lastDevice() === 'pad'))) pause();
   };
   window.addEventListener('gamepaddisconnected', lost);
   return {
     check: () => {
-      const pads = padsAtStart(readPads(), local2);
+      const pads = padsAtStart(readPads(), local2 ? playersPads : undefined);
       brought = pads.here;
+      for (const player of players) player.sit();
       if (pads.lost) pause();
     },
     remove: () => {
@@ -272,7 +279,7 @@ export function mountArenaInput(ctx: ArenaInputContext): ArenaInput {
   const hook = devOrTest ? window.__TTE__ : undefined; // only installed in dev/test builds
   if (hook) hook.announcerLog = [];
   const announcer = new Announcer(withHistory((text, assertive) => { live.speak(text, assertive); }, hook?.announcerLog), () => performance.now(), announcerOptionsFor(window.location.search, devOrTest));
-  const padLoss = pauseOnPadLoss(ctx, pauseDialog, pads.held);
+  const padLoss = pauseOnPadLoss(ctx, pauseDialog, pads, local2 ? [one, two] : [one]);
   cleanups.push(() => { padLoss.remove(); pauseDialog.destroy(); live.destroy(); });
   announcer.say(ctx.online ? MATCH_START_ONLINE : MATCH_START);
   let second: KeyboardAgent | undefined;

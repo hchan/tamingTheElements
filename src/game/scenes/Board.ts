@@ -14,6 +14,7 @@ import { BoardArt, hudStyle } from './board-art';
 import { resolutionOf } from '../boot/viewport';
 import { isMeta } from '../input/key-map';
 import { readPads } from './arena-faults';
+import { padUsed } from '../platform/input/pad-used';
 import { finishFight } from '../app/board-fight';
 import { boardLine } from '../app/board-lines';
 import { boardCardLayout, boardResultCard, type BoardCardLayout, fitCard } from '../app/board-result-card';
@@ -367,7 +368,7 @@ export class Board extends Phaser.Scene {
     const won = boardLine({ kind: 'fight-won', winner: card.winner.hero, loser: card.loser.hero, health: card.hpLeft });
     this.events.emit('board-line', card.gaveUp ? `${GAVE_UP_LINE} ${won}` : won);
     const k = resolutionOf(this);
-    this.showCard(boardCardLayout(card, this.scale.width / k, this.scale.height / k));
+    this.showCard(boardCardLayout(card, this.scale.width / k, this.scale.height / k, padUsed()));
   }
 
   /** The end of the game: who won, why, and the two choices. */

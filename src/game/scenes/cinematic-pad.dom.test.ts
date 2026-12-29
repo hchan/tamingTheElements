@@ -154,6 +154,24 @@ describe('the story with a gamepad', () => {
   });
 });
 
+describe('a pad first pressed during the story', () => {
+  it('renames Skip and the page already up', () => {
+    const s = play();
+    const [, caption, skip] = s.made;
+    expect([caption?.value, skip?.value]).toEqual(['Page one\n\n[Press any key to continue]', 'Skip (Enter)']);
+    notePadUsed();
+    expect([caption?.value, skip?.value]).toEqual(['Page one\n\n[Press A to continue, B to skip]', 'Skip (B)']);
+  });
+
+  it('is not listened for once the story has gone', () => {
+    const s = play();
+    off?.();
+    off = undefined;
+    notePadUsed();
+    expect(s.texts.join('|')).not.toContain('Skip (B)');
+  });
+});
+
 /** Relative luminance and contrast as WCAG defines them. */
 const luminance = (rgb: readonly number[]): number =>
   rgb.map((c) => c / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))

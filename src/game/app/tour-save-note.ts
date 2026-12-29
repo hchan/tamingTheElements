@@ -1,4 +1,5 @@
 import { el } from '@ui/dom';
+import { TOUR_INTRO_UNSAVED } from '@ui/screens/tour';
 import { watchStoredKey } from '../platform/storage/watch-stored-key';
 import type { TourRun } from './tour-model';
 import { TOUR_KEY, clearRun, heldText, loadRun, saveRun, type TourStorage } from './tour-store';
@@ -82,6 +83,9 @@ export class TourSaveState {
   }
 
   mark(card: HTMLElement): void {
+    // The team picker promises a save: not when storage is blocked (none at all) or has refused this run.
+    const intro = this.unsaved || !this.storage ? card.querySelector<HTMLElement>('.tourIntro') : null;
+    if (intro) intro.textContent = intro.title = TOUR_INTRO_UNSAVED;
     const text = this.unsaved ? TOUR_NOT_SAVED : (this.otherTab ?? (this.unreadable ? TOUR_UNREADABLE : undefined));
     if (text === undefined || PLAY_VIEWS.includes(card.id)) return;
     addTourNote(card, text);

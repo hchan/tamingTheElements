@@ -46,6 +46,8 @@ interface Followed {
   /** Where it is, or last was. */
   index: number;
   gone: boolean;
+  /** Which press, counted over all the pads, was its latest. */
+  pressed: number;
 }
 
 type Pads = ArrayLike<PadSnapshot | null> | null | undefined;
@@ -55,6 +57,12 @@ const seats: PadSeats = new Map();
 let followed: Followed[] = [];
 /** Side numbers for `createPinnedPad`: never 0, whose pin Player 1 taking up a pad deals again. */
 let sides = 0;
+let pressCount = 0;
+
+/** A place in the run of pad presses, for `pressedSince`. */
+export const pressMark = (): number => pressCount;
+
+export const pressedSince = (index: number, mark: number): boolean => followed.some((f) => f.index === index && f.pressed > mark);
 
 /** Call on every reading of the pads, with the presses that began on it. */
 export function followPads(pads: Pads, presses: readonly Press[] = []): void {
@@ -70,10 +78,11 @@ export function followPads(pads: Pads, presses: readonly Press[] = []): void {
     if (!f) {
       const side = ++sides;
       seats.set(side, { index: pad.index, id: pad.id });
-      f = { read: createPinnedPad(side, seats), side, index: pad.index, gone: false };
+      f = { read: createPinnedPad(side, seats), side, index: pad.index, gone: false, pressed: 0 };
       // Notes which pads are connected beside it, none of which is it coming back.
       f.read(pads);
     }
+    f.pressed = ++pressCount;
     followed = [...followed.filter((o) => o !== f), f];
   }
 }
@@ -84,14 +93,26 @@ export function forgetLostPads(): void {
   followed = followed.filter((f) => !f.gone);
 }
 
+/** The pads by number, the pressed ones that have gone still in their places. */
+function withGone(pads: Pads): (PadSnapshot | null)[] {
+  const all = Array.from(pads ?? []);
+  for (const f of followed.filter((o) => o.gone)) {
+    while (all.length < f.index) all.push(null);
+    all[f.index] = { index: f.index, axes: [], buttons: [] };
+  }
+  return all;
+}
+
 /**
  * For a fight about to start: `here` are the connected pads its players were using, `lost` says one of theirs has gone. One
- * player's is the pad in their hand, else the last one pressed, and only while they play by pad; of two players, either's counts.
+ * player's is the pad in their hand, else the last one pressed, and only while they play by pad. Of two players, `playersOn`
+ * names the pads they are on, out of all of them as they were: a spare one is not missed.
  */
-export function padsAtStart(pads: Pads, twoPlayers: boolean): { readonly lost: boolean; readonly here: readonly number[] } {
+export function padsAtStart(pads: Pads, playersOn?: (asItWas: Pads) => readonly number[]): { readonly lost: boolean; readonly here: readonly number[] } {
   followPads(pads);
   const hand = followed.find((f) => f.index === handIndex()) ?? followed.at(-1);
-  const theirs = twoPlayers ? followed : lastDevice() === 'pad' && hand ? [hand] : [];
+  const two = playersOn?.(withGone(pads));
+  const theirs = two ? followed.filter((f) => two.includes(f.index)) : lastDevice() === 'pad' && hand ? [hand] : [];
   const out = { lost: theirs.some((f) => f.gone), here: theirs.filter((f) => !f.gone).map((f) => f.index) };
   forgetLostPads();
   return out;

@@ -2,6 +2,7 @@
 # tte-run.sh --label L --timeout SEC -- cmd args...
 # Start beat, own process group, external timeout (TERM, then KILL after 10 s, exit 124), end beat.
 # Beats: <git common dir>/tte-gate/beats/<label>.json. The command's exit code passes through unchanged.
+# First, a job log over 20 MB is cut to its last 1 MB (trim-log.sh).
 label=""; timeout=""
 usage() { echo "usage: tte-run.sh --label L --timeout SEC -- cmd args..." >&2; exit 2; }
 while [ $# -gt 0 ]; do
@@ -20,6 +21,9 @@ fi
 case "$timeout" in *[!0-9]*) echo "tte-run.sh: --timeout must be a positive integer" >&2; usage ;; esac
 if [ "$timeout" -le 0 ]; then echo "tte-run.sh: --timeout must be a positive integer" >&2; usage; fi
 case "$label" in *[!A-Za-z0-9._-]*) echo "tte-run.sh: bad label" >&2; exit 2 ;; esac
+
+# The job log is capped by trim-log.sh (20 MB, keeps 1 MB); here only the dev.tte.*.log files of ~/Library/Logs can be cut.
+[ -n "${HOME:-}" ] && sh "$(dirname "$0")/trim-log.sh" "$HOME/Library/Logs" 'dev\.tte\..*\.log'
 
 if [ -n "${TTE_BEATS_DIR:-}" ]; then
   dir="$TTE_BEATS_DIR"

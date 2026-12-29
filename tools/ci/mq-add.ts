@@ -313,11 +313,11 @@ const real: MqDeps = {
     const deps = { readLog: () => read(logFile), now: () => Date.now(), sleep: blockingSleep };
     const cur = read(queue).split('\n').filter(Boolean);
     const queued = cur.some((l) => l.split('\t')[0] === branch);
-    const startLen = read(logFile).length;
+    const before = read(logFile);
     const up = fix === true ? upgradeToFix(cur, branch, subject) : undefined;
     if (up) writeFileSync(queue, up.map((l) => `${l}\n`).join(''));
     if (!queued) appendFileSync(queue, queueLine(branch, subject, fix === true));
-    return waitForResult(branch, timeoutMs, deps, 5000, startLen);
+    return waitForResult(branch, timeoutMs, deps, 5000, before);
   },
 };
 

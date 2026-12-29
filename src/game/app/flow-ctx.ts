@@ -44,6 +44,8 @@ export class FlowState {
    */
   readonly owed = new OwedFights();
   saveError = '';
+  /** The slot the last result was written to when it was played; undefined when it was not saved. */
+  writtenTo: 'real' | 'throwaway' | undefined;
   /** Chapter whose objectives the last result met (so the results screen can point at Current Objectives), or undefined. */
   objectivesChapter: number | undefined;
   failedOnce = false;

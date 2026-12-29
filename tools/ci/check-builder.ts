@@ -2,12 +2,14 @@
  * `pnpm check:builder [--base <ref>]`: the builder-only targeted check (always-5 S7). Changed files (vs base, default main, plus
  * untracked) -> `vitest related --run` + `tsc -b` + eslint on the changed files, run one after another under cpu-slot.ts so only
  * TTE_CPU_SLOTS run at once. A risky path (risk-paths.ts) prints "risky: run full gate:fast" and runs gate:fast instead. The
- * vitest worker cap (VITEST_MAX_WORKERS, load-aware via loadEnv) applies. The merger still runs gate:fast (docs/TESTING.md).
+ * vitest worker cap (VITEST_MAX_WORKERS, load-aware via loadEnv) applies. What the merger runs after the merge depends on its switches
+ * (tools/ci/merge-queue-pure.ts `postMergeSteps`; docs/PROCESS-FLOW.md): not always gate:fast.
  */
 import { spawnSync, execFileSync } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { changedFiles, parseBase } from './changed-files';
+import { isUiGameScanTest } from './check-pc-scan-tests';
 import { flagValue, usageExit } from './flag-arg';
 import { withStatusFile } from './pc-checks-status';
 import { MQ_SUBJECT_RE, queueFrontFile, queuePath } from './mq-queue-front';
@@ -38,11 +40,16 @@ const IDEA_GUARDS = ['tests/repo/ideas-links.test.ts', 'tests/repo/e2e-idea-path
 /** Whole-tree guard tests that `vitest related` never selects; each is chosen by the kind of file that changed. */
 const DOC_PIN_RE = /^(docs-claims-.*|.*-doc)\.test\.ts$/;
 const listRepoTests = (): string[] => { try { return readdirSync('tests/repo'); } catch { return []; } };
+const readRepoTest = (f: string): string => { try { return readFileSync(`tests/repo/${f}`, 'utf8'); } catch { return ''; } };
+/** Matched by the scanner rule but not added: gate only names fixture paths and takes 3 s; touched-specs belongs to the e2e-spec rule below. */
+export const NOT_ADDED_SCANNERS: readonly string[] = ['gate.test.ts', 'touched-specs.test.ts'];
 
 export function repoGuardTests(live: readonly string[], exists: (p: string) => boolean = existsSync, repoTestFiles: () => readonly string[] = listRepoTests): string[] {
   const out: string[] = [];
   // A src/ or tools/ change broke whole-tree doc pins (a line count, an import claim) that only the 351 s PC gate caught (2026-12-19).
   if (live.some((p) => p.startsWith('src/') || p.startsWith('tools/'))) out.push(...repoTestFiles().filter((f) => DOC_PIN_RE.test(f)).sort().map((f) => `tests/repo/${f}`));
+  // Scanners read src/ from disk, so no import edge selects them (ui-class-css-rule went red only on the PC, 2026-12-28). Same selector as check:pc.
+  if (live.some((p) => /^src\/(ui|game)\//.test(p))) out.push(...repoTestFiles().filter((f) => f.endsWith('.test.ts') && !NOT_ADDED_SCANNERS.includes(f) && isUiGameScanTest(f, readRepoTest(f))).sort().map((f) => `tests/repo/${f}`));
   if (live.some((p) => p.endsWith('.md') || p === '.gitignore')) out.push('tests/repo/links.test.ts');
   if (live.some((p) => p.startsWith('ideas/'))) out.push('tests/repo/ideas-no-todo-body.test.ts');
   // Idea moves broke a spec comment citing a moved idea and left a done idea with a brainstorm twin (2026-12-19, 12-minute PC rounds lost).
@@ -278,7 +285,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     if (r.status !== 0) { console.log(`check:builder FAIL: pnpm ${args.slice(0, 3).join(' ')}`); return r.status ?? 1; }
   }
   if (ctx) record(ctx, 'builder');
-  console.log('check:builder pass (the merger still runs gate:fast)');
+  console.log('check:builder pass (merge:queue runs its own post-merge check)');
   return 0;
 }
 

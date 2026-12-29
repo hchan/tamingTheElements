@@ -47,26 +47,26 @@ export interface SimFlags {
    */
   readonly withCrowdControl: boolean;
   /**
-   * Arcade only (docs/design/archon-magic.md, slice M2a): the per-team magic pool `ArcadeT.magic`. Dark: no system reads or
-   * writes it yet, so with it off the field stays 0. It sorts between withCrowdControl and withOverTime ("withM"), so it
+   * Arcade only (docs/design/archon-magic.md, slice M2a): the per-team magic pool `ArcadeT.magic`. Live in Arcade matches since
+   * SIM_VERSION 181 (MAGIC_ENABLED; magic.ts, elemental.ts, cleanse.ts); with it off the field stays 0. It sorts between withCrowdControl and withOverTime ("withM"), so it
    * shifts the world flag bits of withOverTime, withSummons, withWeather, xTrainingHitStun and yAssist by one (SIM_VERSION 168).
    */
   readonly withMagic: boolean;
   /**
    * Arcade only (ideas/done/hot-dot-abilities.md): over-time statuses burning 18, venom 19 and mending 20 with a pulse
-   * system (systems/arcade/over-time.ts). Live in Arcade matches since SIM_VERSION 159 (burning only; the other riders are dark); with it off no over-time path touches state, so hashes are
+   * system (systems/arcade/over-time.ts). Live in Arcade matches since SIM_VERSION 159 (burning first; the later riders are each behind their own switch in data/arcade.ts); with it off no over-time path touches state, so hashes are
    * unchanged. Sorts after withCrowdControl ("wiO" > "wiC"), so no existing flag bit moves.
    */
   readonly withOverTime: boolean;
   /**
-   * Arcade only (ideas/done/summon-temporary-minions.md): the Ember Moth summon (TrapKind.moth). Dark: no system reads it yet,
-   * so hashes are unchanged. Sorts last ("withS" > "withO"), so no existing flag bit moves.
+   * Arcade only (ideas/done/summon-temporary-minions.md): the Ember Moth summon (TrapKind.moth; arcade/trap.ts). Off in real play
+   * (only the dev `?ff=summons` demo turns it on); with it off hashes are unchanged. Sorts after withOverTime ("withS" > "withO"), so no existing flag bit moves.
    */
   readonly withSummons: boolean;
   /**
    * Arcade only (ideas/done/dynamic-weather-during-match.md, D3): the sim derives the stage's ambient weather schedule into
-   * `SimState.weather` (systems/arcade/ambient-weather-step.ts). Dark: no gameplay effect reads it yet, so combat is identical on or off;
-   * off it adds nothing to the hash. Sorts last ("withW" > "withS"), so no existing flag bit moves.
+   * `SimState.weather` (systems/arcade/ambient-weather-step.ts). Arcade matches set it and combat reads the weather (WEATHER_EFFECTS_ENABLED, since SIM_VERSION 154);
+   * off it adds nothing to the hash. Sorts after withSummons ("withW" > "withS"), so no existing flag bit moves.
    */
   readonly withWeather: boolean;
   /**
@@ -77,7 +77,7 @@ export interface SimFlags {
   readonly xTrainingHitStun: boolean;
   /**
    * Arcade only (ideas/done/assist-flag-state-block.md, slice S6 of mvc-variable-assist): allocates the assist state block
-   * (`SimState.assist`: per-entity variant, per-team cooldown and assist phase). Dark: nothing reads or writes it during a tick yet,
+   * (`SimState.assist`: per-entity variant, per-team cooldown and assist phase). Live (ASSIST_ENABLED, since SIM_VERSION 183): team fights set it, not local two-player or online ones,
    * and Classic stays empty even with it on. Off it adds nothing to the hash. Sorts last ("y" > "x"), so no existing flag bit moves
    * (flagBit 8192 since withMagic, SIM_VERSION 168; was 4096).
    */

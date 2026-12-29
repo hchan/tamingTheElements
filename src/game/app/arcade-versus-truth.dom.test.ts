@@ -5,7 +5,7 @@ import { createMatch } from '@core/index';
 import { ARCADE_CHANGE_ID } from '@ui/screens/arcade-versus-results';
 import { arcadeVersusScreen } from './arcade-versus';
 import type { ArcadePick } from './arcade-pick';
-import { newBoardRun } from './board-run';
+import { clearBoardRun, newBoardRun } from './board-run';
 import { keepBoardRun } from './board-save';
 import { browserTourStorage } from './tour-store';
 import { flush } from './flow-kit';
@@ -114,6 +114,25 @@ describe('the Board toggle', () => {
     expect(ctx.host.textContent).not.toContain('Only the AI level still counts');
     expect(q('#arcadeLevel').closest('.settingsOption')?.hasAttribute('data-locked')).toBe(true);
     window.localStorage.clear();
+  });
+
+  it('with a game the browser would not keep says it resumes, without calling it saved', () => {
+    const real = Object.getOwnPropertyDescriptor(globalThis, 'localStorage') as PropertyDescriptor;
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get: () => {
+        throw new DOMException('The operation is insecure.', 'SecurityError');
+      },
+    });
+    try {
+      keepBoardRun({ ...newBoardRun(5), level: 'hard' }, browserTourStorage());
+      open();
+      tick();
+      expect(text('#boardToggleSub')).toBe('Your game resumes (Hard AI)');
+    } finally {
+      clearBoardRun(undefined);
+      Object.defineProperty(globalThis, 'localStorage', real);
+    }
   });
 
   it('without a saved game offers a new one at the chosen AI level', () => {

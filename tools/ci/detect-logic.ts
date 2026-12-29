@@ -13,6 +13,7 @@ export interface Snapshot {
   beats?: Record<string, Beat | null> | null;
   awake?: Span[] | null;
   gates?: GateEvent[] | null;
+  /** main's first-parent history, oldest first. */
   commits?: { sha: string; at: string }[] | null;
   nightly?: { state: string; at: string } | null;
   origin?: { sha: string; at: string } | null;
@@ -65,6 +66,31 @@ function localAt(t: number, tz: number, hhmm: string, days = 0): number {
   return t - localParts(t, tz).minutes * MIN + hm(hhmm) * MIN + days * DAY;
 }
 
+/** One key for the whole gate gap, whatever commits are in it: open while any commit is overdue, closed once a verdict covers them all. */
+export const GATE_GAP_KEY = 'gate-no-verdict:main';
+
+/**
+ * The gate only runs on main's tip, so a verdict covers its commit and every earlier first-parent commit, provided it finished
+ * at or after that commit's time. True when a daytime commit is uncovered for longer than the awake allowance.
+ */
+function gateGap(commits: readonly { sha: string; at: string }[], gates: readonly GateEvent[], now: number, tz: number, awake: readonly Span[], cfg: DetectConfig): boolean {
+  const finished = new Map<string, number>(); // sha -> latest verdict finish
+  for (const g of gates) {
+    const t = ms(g.at);
+    if (VERDICTS.has(String(g.verdict)) && !Number.isNaN(t)) finished.set(g.sha, Math.max(t, finished.get(g.sha) ?? t));
+  }
+  let covered = -Infinity; // latest verdict on this commit or a later one
+  for (let i = commits.length - 1; i >= 0; i--) {
+    const c = commits[i]!;
+    covered = Math.max(covered, finished.get(c.sha) ?? -Infinity);
+    const at = ms(c.at);
+    const lc = localParts(at, tz).minutes;
+    if (lc < hm(cfg.daytimeFrom) || lc >= hm(cfg.daytimeTo)) continue;
+    if (!(covered >= at) && awakeMs(at, now, awake) > cfg.gateAwakeMinutes * MIN) return true;
+  }
+  return false;
+}
+
 export function detect(snap: Snapshot, cfg: DetectConfig = config as DetectConfig): string[] {
   const missing: string[] = [];
   const now = ms(snap.now?.iso ?? '');
@@ -95,16 +121,7 @@ export function detect(snap: Snapshot, cfg: DetectConfig = config as DetectConfi
   // 4: gates (skip, not-run, cancel, 124 and missing are all "no verdict")
   if (!snap.commits) missing.push('input-missing:commits');
   if (!snap.gates) missing.push('input-missing:gates');
-  if (snap.commits && snap.gates && awake) {
-    for (const c of snap.commits) {
-      const at = ms(c.at);
-      const lc = localParts(at, tz).minutes;
-      if (lc < hm(cfg.daytimeFrom) || lc >= hm(cfg.daytimeTo)) continue;
-      const ok = snap.gates.some((g) => g.sha === c.sha && VERDICTS.has(String(g.verdict)) && ms(g.at) >= at);
-      if (!ok && awakeMs(at, now, awake) > cfg.gateAwakeMinutes * MIN) red[3]!.push(`gate-no-verdict:${c.sha}`);
-    }
-  }
-
+  if (snap.commits && snap.gates && awake && gateGap(snap.commits, snap.gates, now, tz, awake, cfg)) red[3]!.push(GATE_GAP_KEY);
   // 5: nightly verdict by 07:00 local
   if (snap.nightly === undefined) missing.push('input-missing:nightly');
   else if (nightOver && lnow.minutes >= hm(cfg.nightlyBy)) {

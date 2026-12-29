@@ -202,6 +202,36 @@ describe('results screen', () => {
     expect(page.textContent).not.toContain('written to your real save');
     expect(page.textContent).toMatch(/gained \d+ XP/);
   });
+
+  it.each([true, false])('tester results that did not save are not said to be written (keep progress %s)', async (keep) => {
+    const session = newSession();
+    session.enable();
+    session.setOption('keepProgress', keep);
+    const r = await played({ failSave: true }, 0, { tester: session });
+    const page = document.createElement('div');
+    r.screens.victory(null).mount(page);
+    expect(page.querySelector('[role=alert]')?.textContent).toContain('Could not save progress');
+    expect(page.textContent).not.toContain('was written to');
+  });
+
+  it('a redraw after keep progress goes on still names the throwaway slot the result went to', async () => {
+    const session = newSession();
+    session.enable();
+    const r = await played({}, 0, { tester: session });
+    session.setOption('keepProgress', true);
+    const page = document.createElement('div');
+    r.screens.victory(null).mount(page);
+    expect(page.querySelector('.testerWarn')?.textContent).toContain('written to the throwaway slot');
+  });
+
+  it('a result saved before tester mode went on is still said to be in the real save', async () => {
+    const session = newSession();
+    const r = await played({}, 0, { tester: session });
+    session.enable();
+    const page = document.createElement('div');
+    r.screens.victory(null).mount(page);
+    expect(page.querySelector('.testerWarn')?.textContent).toContain('written to your real save');
+  });
 });
 
 describe('enemyAgent', () => {

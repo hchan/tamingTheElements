@@ -218,7 +218,7 @@ function runSuper(world: SimWorld, sink: EventSink, team: number): void {
     if (ring > LAST_RING) return;
     placeSquare(s, fx, caster, quakeRingSide(ring, spec.scalePm, s.w[caster] ?? 0));
   }
-  minionAreaHit(s, sink, team, s.x[fx] ?? 0, s.y[fx] ?? 0, s.w[fx] ?? 0, s.h[fx] ?? 0, spec.damage); // dark minions: the pulse wears down foe minions in the area
+  minionAreaHit(s, sink, team, s.x[fx] ?? 0, s.y[fx] ?? 0, s.w[fx] ?? 0, s.h[fx] ?? 0, spec.damage); // the pulse wears down foe minions in the area
   const victim = targetOf(world, team);
   if (victim < 0 || !aabbOverlap(box(s, fx), box(s, victim))) return;
   const bubbled = gemBubbled(s, victim); // read before the strike spends it
@@ -281,7 +281,7 @@ function startSuper(world: SimWorld, sink: EventSink, team: number, chained = fa
 }
 
 /**
- * Delayed hyper link (docs/design/delayed-hyper.md D3 to D5, dark behind DELAYED_HYPER_ENABLED): a fresh Super press while the team's super
+ * Delayed hyper link (docs/design/delayed-hyper.md D3 to D5, live behind DELAYED_HYPER_ENABLED): a fresh Super press while the team's super
  * runs inside the window cuts it at once (`superEnded`, no after-effects), tags the next living teammate in at the caster's spot with no
  * entrance attack and starts that hero's own super (1 bar, `superStarted` with `chained` 1). Every refusal is checked before the cut,
  * so a refused press changes nothing. Returns true when the chain started.

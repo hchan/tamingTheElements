@@ -94,12 +94,14 @@ export function resultsScreen(ctx: FlowCtx): Screen {
 
 /** Tester warning, then what is still owed to the save slot in use. */
 function appendStatusBlocks(ctx: FlowCtx, page: HTMLElement): void {
-  if (ctx.session.enabled) {
+  // By where the result went, not the mode now: a changed option redraws this page, and a refused save went nowhere.
+  const { writtenTo } = ctx.state;
+  if (ctx.session.enabled && writtenTo) {
     page.append(
       el(
         'p',
         'testerWarn',
-        ctx.session.options.keepProgress
+        writtenTo === 'real'
           ? 'TESTER MODE: this result was written to your real save.'
           : 'TESTER MODE: this result was written to the throwaway slot, not your real save.',
       ),
