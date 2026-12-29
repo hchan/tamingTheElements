@@ -18,7 +18,7 @@ A 3v3 knockout left a spare bench portrait on screen into the next round (fixed 
 ## Files
 
 `src/game/views/pose-ghosts.ts`, `src/game/views/projectile-view.ts`, `src/game/views/character-view.ts`,
-`src/game/views/pose-layer.ts`, `src/game/scenes/Hud.ts`, `src/game/hud/hud-bar-painter.ts`,
+`src/game/views/pose-layer.ts`, `src/game/views/pose-layer-rounds.test.ts`, `src/game/scenes/Hud.ts`, `src/game/hud/hud-bar-painter.ts`,
 `src/game/hud/bench-support-feed.ts`, `src/game/hud/bench-support-wiring.ts` and their tests, and
 `tests/e2e/bench-support-real-sim.spec.ts`.
 
@@ -56,6 +56,14 @@ hero who came in shows none (`src/game/hud/bench-support-rounds.test.ts`, seen f
 [support-bench-hud-swap-tick-slice](support-bench-hud-swap-tick-slice.md), which showed such a number on the chip the
 hero held before the step. That spec had pressed swap 2, which tags nobody in 2v2; it now presses swap 1 and checks
 who is on stage.
+
+A knocked-out hero still drawn over the next round's hero in a hand-stepped 3v3 screenshot is not something a player
+sees: 0 ms of overlap. The falling picture of the last knockout is gone about 1.3 s after it (hit-stop, then a 700 ms
+fall), and the next round starts 4.2 s after it, so about 2.9 s later, measured at 60 frames a second. The fade runs on
+the pose layer's animation clock: it advances by the time of each drawn frame (at most 100 ms a frame) while sim ticks
+keep arriving, and stands still in a hit-stop or pause. The screenshot script stepped 311 ticks in one call, with no
+frame between, so the picture had not aged. A tag leaves no such picture: the outgoing hero is hidden on the next drawn
+frame. Both timings are pinned in `src/game/views/pose-layer-rounds.test.ts`.
 
 Settled as not visible to a player:
 
