@@ -66,6 +66,12 @@ export function serializeBoardRun(run: BoardRun): string {
   });
 }
 
+/**
+ * The most life a piece may have in a save: the highest maximum any board hero has had. A save above its hero's present maximum
+ * (a later release lowered it) is cut to that maximum, so the game is kept; above this it is damaged. Raise it, never lower it.
+ */
+export const SAVED_LIFE_CEILING = 150;
+
 const int = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n);
 
 /** Parses a saved run; undefined for anything absent, corrupt or inconsistent with the roster. */
@@ -85,9 +91,9 @@ export function parseBoardRun(text: string | null | undefined): BoardRun | undef
       if (!Array.isArray(row) || row.length !== 6) return undefined;
       const [id, heroId, side, hp, x, y] = row as unknown[];
       const hero = BOARD_ROSTER.find((h) => h.id === heroId);
-      if (!hero || !int(id) || (side !== 0 && side !== 1) || !int(hp) || hp < 1 || hp > hero.maxHealth || !int(x) || !int(y) || x < 0 || x >= BOARD_SIZE || y < 0 || y >= BOARD_SIZE) return undefined;
+      if (!hero || !int(id) || (side !== 0 && side !== 1) || !int(hp) || hp < 1 || hp > SAVED_LIFE_CEILING || !int(x) || !int(y) || x < 0 || x >= BOARD_SIZE || y < 0 || y >= BOARD_SIZE) return undefined;
       if (pieces.some((p) => p.id === id || (p.x === x && p.y === y))) return undefined;
-      pieces.push({ id, hero, side, hp, x, y });
+      pieces.push({ id, hero, side, hp: Math.min(hp, hero.maxHealth), x, y });
     }
     // A game still in play has no winner and a piece for the side to move; anything else is a board that stays stuck.
     if (endedBy === null && (winner !== -1 || !pieces.some((p) => p.side === turn))) return undefined;
