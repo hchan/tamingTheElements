@@ -1,8 +1,8 @@
 # Online client (WebSocket relay)
 
 The browser side of [ONLINE-PROTOCOL.md](ONLINE-PROTOCOL.md) (the contract; section numbers below refer to it). Code: `src/game/net/ws/config.ts` and
-`online-client.ts`, over the 4a transport (`transport.ts`, `wire.ts`, `control-link.ts`). Status: the Online menu entry uses it as a guest-first quick match **only when `VITE_ONLINE_URL` is set** (see "Screen" below); builds without it do not offer
-the Online entry (the retired WebRTC screen is gone). Numbers marked **[estimate]** or **[choice]** are not measured.
+`online-client.ts`, over the 4a transport (`transport.ts`, `wire.ts`, `control-link.ts`). Status: the Online menu entry uses it as a guest-first quick match **only when `VITE_ONLINE_URL` is set** (see "Screen" below); builds without it still show
+the Online entry, and its screen says online play is not available (the retired WebRTC screen is gone). Numbers marked **[estimate]** or **[choice]** are not measured.
 
 ## Configuration
 

@@ -123,9 +123,6 @@ Nothing below is fixed by the checklist work; each needs its own WP or the WP 96
 
 - C25: tables, decisions and timers match (row closed); whether the chase feels equivalent in play is a subjective WP 96 playtest call, not asserted. No oracle-vs-port differential test over identical positions and coins exists (the port tests replay fixtures recorded from legacy).
 - U11: captions and chain order match for all four scenes; pacing (delays, durations, fade timing) is not compared with `scenes.js` and fades are approximated by one tween per sprite; caption order within a scene is not asserted separately (manual, WP 96).
-- `clear-of-pops-pingpong`: fixed (3fbce36c6); the HUD damage-number overlap is now a plain passing test in `src/game/hud/hud-numbers.test.ts`, see `ideas/done/clear-of-pops-pingpong.md`.
-- `nightly-tier-ledger-and-push-check`: fixed (77caa23f5); `nightVerdict` and `pushRoute` now account for the rest tier, covered by `tests/repo/nightly-push-rest-tier.test.ts`, see `ideas/done/nightly-push-rest-tier-it-fails.md`.
-- C30: Ice Blast slow is permanent when all 8 status slots are full (`KNOWN-BUG:ice-blast-slow-permanent-when-slots-full`); fixed 2026-12-19 (`ideas/done/ice-blast-slow-fix-sim-1219.md`).
 - U12, U14, U15 are now intentional divergences (no longer open); the owner sign-off for the key mapping (U14) and the 1.6 s end beat (U15) is still due at WP 96, and the redone art is judged by playtest.
 - E2E: `tests/e2e/parity/golden-paths.spec.ts` covers golden paths 1-9 plus 1c (Story Mode) and 9b (portal via game master presets); none is `test.fixme`. The story chain plays all four legacy scenes (Pria, The Disturbance, Call of the Tamer, Restoring Balance) with per-frame fades approximated by one tween per sprite; the save is written when it ends or is skipped, then the app goes to the garrison (legacy went to chapter 1 objectives).
 

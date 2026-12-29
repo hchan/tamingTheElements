@@ -21,15 +21,30 @@ garrison (from chapter 2), swap garrison members mid-battle, and chapter 4 ends 
   gamepad LB (with the right stick held to a side for the third hero) or the Tag button). It never writes your save (no XP, snag
   or progress). **Two players on one computer**: on the picker set **Who plays** to *Two players, same screen* (3v3 by default; **Team** also offers 1v1 and 2v2; each player picks their heroes). Player 1 keeps the usual keys (W A S D or arrows, Space/Enter, E dash, Q guard (hold), X super, R weather, H charge, Z or 3 trap, V or Minus element ability, Equals cleanse, Backquote run (Tab also runs in a live match), rebindable on Key Bindings); Player 2 uses **I J K L** move, **U** attack, **O** second attack, **Y** dash, **N** guard (hold), **B** super, **T** weather, **G** charge, **M** trap, **Semicolon** element ability, **Quote** cleanse, **Slash** run, **Period** and **Comma** tag (fixed). A second gamepad drives Player 2 (the first drives Player 1). Pause (Shift-P), mute (Ctrl-M) and fullscreen (F) stay shared. In local two-player a key hint under the top HUD on the left fades 8 s after the fight starts, and Player 2 gets a small cooldown/Super readout in a row just above the action bar, on the left. **Giant heroes**: size trades speed for strength; Rokcore is a 2x giant (bigger box, more life and damage, harder to knock back, slower), 1x heroes are unchanged. Design and status: [docs/FUN-DESIGN.md](docs/FUN-DESIGN.md) (giants: section 2.25).
 
-## Status
+## State at the end of 2026
 
-The game is being ported from a legacy Crafty.js version to Phaser 4 + TypeScript + Vite. The legacy game (`war/`) was
-retired from the tree on 2026-11-10; it is preserved at the git tag `legacy-crafty-1.0` and can be restored as a parity
-oracle with `pnpm oracle:restore` (see [docs/legacy/ARCHIVE.md](docs/legacy/ARCHIVE.md), [docs/PARITY.md](docs/PARITY.md)).
+Finished:
+
+- The port from the legacy Crafty.js game to Phaser 4 + TypeScript + Vite. The old tree (`war/`) is kept at git tag
+  `legacy-crafty-1.0` ([docs/legacy/ARCHIVE.md](docs/legacy/ARCHIVE.md)).
+- 24 heroes, the five menu entries and the deploy to GitHub Pages.
+
+Known and left on purpose:
+
+- The older story mode keeps some legacy bugs that Versus fixes ([known bugs](docs/legacy/KNOWN-BUGS.md)).
+- Phones are not supported.
+- Online play needs a build with a relay address (`VITE_ONLINE_URL`).
+- The playtest sign-off of the legacy parity checklist was never recorded ([docs/PARITY.md](docs/PARITY.md)).
+- No licence has been chosen.
+- Old credentials remain in git history; changing them is the owner's task ([SECURITY.md](SECURITY.md)).
+
+Open ideas are files in `ideas/brainstorm/`, grouped by theme in `ideas/epics/`; finished ones are in `ideas/done/`
+([ideas/README.md](ideas/README.md)).
 
 ## Quickstart
 
-Requires Node 22 (see `.nvmrc`) and corepack, which provides the pnpm version pinned in `package.json`.
+Requires Node 22 (see `.nvmrc`) and corepack, which provides the pnpm version pinned in `package.json`. Also needs git:
+clone with full history and tags (no `--depth`), because some tests read the legacy tag.
 
 ```sh
 nvm use              # reads .nvmrc
@@ -39,6 +54,27 @@ corepack pnpm dev      # dev server (Vite)
 corepack pnpm build    # typecheck, then production build into dist/
 corepack pnpm preview  # serve the production build
 ```
+
+To test:
+
+```sh
+corepack pnpm gate:commit                                       # lint, types, unit tests, build; no browser
+corepack pnpm exec playwright install chromium firefox webkit   # once
+corepack pnpm e2e                                               # Playwright, long; e2e -- <spec> runs one file
+corepack pnpm test:browser                                      # same sim hashes in three browser engines
+```
+
+### Optional: only on the owner's machine
+
+Nothing here is needed to build, test or play.
+
+| Extra | Without it |
+|---|---|
+| A GPU PC set with `git config tte.remote` (the `gpu:*` and `pc:*` scripts) | `pnpm e2e` runs on your own machine; no GPU art jobs |
+| macOS scheduled jobs (`pnpm nightly:install`) | No nightly browser run or timed push: run the checks and push yourself |
+| Claude Code hooks and `.claude/*.on` switch files | No agent pool; nothing else changes |
+| `VITE_ONLINE_URL` at build time | Everything but online play works |
+| Rights on the GitHub repository (Actions, Pages) | No deploy; `build` and `preview` still work |
 
 ## Scripts
 
@@ -110,7 +146,7 @@ in [docs/BALANCE.md](docs/BALANCE.md).
 
 ## Deployment
 
-GitHub Pages is rebuilt from `main` once a day (or on manual dispatch) after CI passes; pushes do not trigger it. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+GitHub Pages is rebuilt from `main` once a day (or on manual dispatch) after CI passes; pushes do not trigger it. The owner's scheduled push job also dispatches it. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Contributing
 
