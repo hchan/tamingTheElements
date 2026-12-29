@@ -112,3 +112,83 @@ describe('pad buttons changed in a second tab', () => {
     expect(JSON.parse(localStorage.getItem(PAD_BINDINGS_KEY) ?? '{}')).toEqual({ swap4: 18, swap2: 19 });
   });
 });
+
+describe('the tables already open here when a second tab rebinds', () => {
+  const save = (keyBindings?: Record<string, string[]>) => ({ ...newEmptyState(), ...(keyBindings ? { keyBindings } : {}) });
+  const open = async (): Promise<void> => {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(save()));
+    screen = keyBindingsScreen(fakeStore(save()));
+    screen.mount(root);
+    await vi.dynamicImportSettled();
+  };
+  const slider = (): HTMLInputElement => document.getElementById('padDeadzone') as HTMLInputElement;
+
+  it('show the new key, and the keyboard stays on the same button', async () => {
+    await open();
+    const focused = btn('bind-capture-0');
+    focused.focus();
+    otherTabWrites(SAVE_KEY, save({ capture: ['KeyJ'], _v: ['2'] }));
+    expect(btn('bind-capture-0').textContent).toBe('J');
+    expect(btn('bind-capture-0').getAttribute('aria-label')).toContain('key: J.');
+    expect(document.activeElement).toBe(focused);
+  });
+
+  it('keep a key capture waiting, and take its key afterwards', async () => {
+    await open();
+    const waiting = btn('bind-dash-0');
+    waiting.focus();
+    waiting.click();
+    otherTabWrites(SAVE_KEY, save({ capture: ['KeyJ'], dash: ['KeyK'], _v: ['2'] }));
+    expect(btn('bind-capture-0').textContent).toBe('J');
+    expect(btn('bind-dash-0')).toBe(waiting);
+    expect(waiting.textContent).toBe('Press a key...');
+    expect(document.activeElement).toBe(waiting);
+    press('KeyG');
+    expect(btn('bind-dash-0').textContent).toBe('G');
+    expect(btn('bind-capture-0').textContent).toBe('J');
+  });
+
+  it('show the new pad button, pause row and deadzone, and the keyboard stays on the same button', async () => {
+    await open();
+    const focused = btn('pad-swap4');
+    focused.focus();
+    otherTabWrites(PAD_BINDINGS_KEY, { swap4: 18, pause: 19 });
+    otherTabWrites(PAD_DEADZONE_KEY, 0.25);
+    expect(btn('pad-swap4').textContent).toBe('Button 18');
+    expect(btn('pad-swap4').getAttribute('aria-label')).toContain('gamepad button: Button 18.');
+    expect(root.textContent).toContain('GAMEPAD BUTTON 19');
+    expect(slider().value).toBe('0.25');
+    expect(slider().getAttribute('aria-valuetext')).toContain('25');
+    expect(document.activeElement).toBe(focused);
+  });
+
+  it('keep a pad capture waiting, and take its button afterwards', async () => {
+    vi.useFakeTimers();
+    await open();
+    const waiting = btn('pad-swap2');
+    waiting.focus();
+    waiting.click();
+    otherTabWrites(PAD_BINDINGS_KEY, { swap4: 18 });
+    expect(btn('pad-swap4').textContent).toBe('Button 18');
+    expect(btn('pad-swap2')).toBe(waiting);
+    expect(waiting.textContent).toBe('Press a button...');
+    expect(document.activeElement).toBe(waiting);
+    down = [19];
+    vi.advanceTimersByTime(60);
+    expect(btn('pad-swap2').textContent).toBe('Button 19');
+    expect(btn('pad-swap4').textContent).toBe('Button 18');
+  });
+
+  it('stop listening when the screen closes', async () => {
+    const added = vi.spyOn(window, 'addEventListener');
+    const removed = vi.spyOn(window, 'removeEventListener');
+    await open();
+    screen?.unmount();
+    screen = undefined;
+    const listeners = (calls: readonly unknown[][]): unknown[] => calls.filter((c) => c[0] === 'storage').map((c) => c[1]);
+    expect(listeners(added.mock.calls)).toHaveLength(3);
+    expect(listeners(removed.mock.calls)).toEqual(expect.arrayContaining(listeners(added.mock.calls)));
+    added.mockRestore();
+    removed.mockRestore();
+  });
+});

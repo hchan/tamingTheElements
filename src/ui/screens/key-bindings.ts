@@ -24,8 +24,9 @@ import { tester } from '../../game/platform/tester/session';
 import { retryLoad } from '../../game/platform/retry-load';
 import { asWritten, el, statusEl } from '../dom';
 import { backTarget } from '../keyboard';
+import { watchStoredKey } from '../../game/platform/storage/watch-stored-key';
 import { SAVE_KEY } from '../../game/platform/storage/save-store';
-import { bindingTable } from './binding-table';
+import { bindingTable, relabelRows } from './binding-table';
 import { assistKeyFree } from './help-controls';
 import { loadSave } from './main-menu';
 import type { PadSection } from './pad-bindings-section';
@@ -287,6 +288,7 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
   let node: HTMLElement | null = null;
   let stopCapture: (() => void) | null = null;
   let padSection: PadSection | null = null;
+  let unwatch: (() => void) | null = null;
   return {
     mount(container) {
       const page = el('div', 'menuPage');
@@ -340,11 +342,16 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
           stopCapture = stop;
         });
       };
+      const rows = (): HTMLTableRowElement[] => GAME_ACTIONS.map((action) => bindingRow(s.bindings, action, begin));
       const render = (): void => {
-        body.replaceChildren();
-        for (const action of GAME_ACTIONS) body.append(bindingRow(s.bindings, action, begin));
+        body.replaceChildren(...rows());
         showAssistKeyNote(assistNote, s.bindings);
       };
+      // A second tab's rebind is already in the live bindings (bindings.ts listens first): write it into the table.
+      unwatch = watchStoredKey(SAVE_KEY, () => {
+        relabelRows(body, rows());
+        showAssistKeyNote(assistNote, s.bindings);
+      });
 
       const reset = presetButton(s, 'resetBindings', 'Reset to defaults', RESET_STATUS, resetBindings);
       const sf = presetButton(s, 'presetFighting', 'Fighting-game layout (J K L, U I O, N M)', PRESET_STATUS, () => SF_PRESET_BINDINGS);
@@ -371,6 +378,8 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
       container.append(page);
     },
     unmount() {
+      unwatch?.();
+      unwatch = null;
       padSection?.dispose();
       padSection = null;
       stopCapture?.();

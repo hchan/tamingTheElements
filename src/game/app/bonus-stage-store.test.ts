@@ -31,6 +31,20 @@ describe('bonus stage rewards store', () => {
     expect(grantReward(s, 'gold').totals.gold).toBe(9999);
   });
 
+  it('closes a named stage finished with no medal, keeping the stages named by older saves', () => {
+    const s = mem('{"gold":1,"silver":0,"bronze":0}');
+    s.setItem('tte.tour.bonus.paid', '["7:3"]');
+    expect(grantReward(s, 'none', '7:6')).toEqual({ totals: { gold: 1, silver: 0, bronze: 0 }, saved: true });
+    expect(grantReward(s, 'gold', '7:6')).toEqual({ totals: { gold: 1, silver: 0, bronze: 0 }, saved: true, already: true });
+    expect(grantReward(s, 'gold', '7:3').already).toBe(true);
+    expect(grantReward(s, 'gold', '7:9').totals.gold).toBe(2);
+  });
+
+  it('has nothing to save for no medal, even when storage throws on write', () => {
+    const s = { getItem: () => null, setItem: () => { throw new Error('full'); } } as unknown as TourStorage;
+    expect(grantReward(s, 'none', '7:3')).toEqual({ totals: NO_REWARDS, saved: true });
+  });
+
   it('returns the old totals, marked unsaved, when storage throws on write', () => {
     const s = {
       getItem: () => '{"gold":1,"silver":0,"bronze":0}',
