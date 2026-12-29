@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { phoneBoost, resolutionOf } from '../boot/viewport';
+import { followFontPx, phoneBoost, resolutionOf } from '../boot/viewport';
 import { BANNER_BAND_COLOR, BANNER_BONE, type BandStrip } from './round-cards';
 import { HUD_FONT } from './hud-ctx';
 import { HUD_INK_CSS } from './hud-math';
@@ -47,10 +47,16 @@ function makeText(hud: Phaser.Scene, size: number, y: number, stroke: number, gr
     .setDepth(DEPTH);
 }
 
+/** Sizes and places the WINS captions for the window as it is now; call at creation and each frame (resize, full screen). */
+export function sizePipLabels(hud: Phaser.Scene, labels: readonly Phaser.GameObjects.Text[]): void {
+  const px = Math.round(PIP_LABEL_PX * phoneBoost(hud, 1.7, 1100));
+  labels.forEach((t, team) => { if (followFontPx(t, px)) placePipLabel(t, team === 0 ? 0 : 1); });
+}
+
 /** Creates every round HUD game object in the hud scene. */
 export function buildParts(hud: Phaser.Scene): RoundParts {
   const text = (size: number, y: number, stroke: number, grim = false, x = TIMER_X): Phaser.GameObjects.Text => makeText(hud, size, y, stroke, grim, x);
-  return {
+  const parts: RoundParts = {
     main: text(MAIN_PX, BANNER_Y, 10, true).setOrigin(0.5),
     sub: text(SUB_PX, BANNER_Y + SUB_GAP, 6, true).setOrigin(0.5, 0),
     timer: text(TIMER_PX, TIMER_Y, 5).setOrigin(0.5, 0).setAlign('center'),
@@ -58,7 +64,7 @@ export function buildParts(hud: Phaser.Scene): RoundParts {
     cue: text(16, PIP_Y + PIP_R + 3, 3).setOrigin(0.5, 0).setColor(LOW_TIMER_COLOR).setVisible(false),
     pips: hud.add.graphics().setDepth(DEPTH),
     // One WINS caption centred under each side's pair, so a count is never read as super charge.
-    pipLabels: ([0, 1] as const).map(() => text(PIP_LABEL_PX, PIP_Y + PIP_R + 3, 3, true).setFontSize(Math.round(PIP_LABEL_PX * phoneBoost(hud, 1.7, 1100))).setText('WINS')).map((t, team) => placePipLabel(t, team === 0 ? 0 : 1)),
+    pipLabels: ([0, 1] as const).map(() => text(PIP_LABEL_PX, PIP_Y + PIP_R + 3, 3, true).setText('WINS')),
     halo: hud.add.graphics().setDepth(DEPTH - 1).setBlendMode('ADD').setVisible(false),
     band: hud.add.graphics().setDepth(DEPTH - 2).setVisible(false),
     cardBands: [hud.add.graphics().setDepth(DEPTH - 2).setVisible(false), hud.add.graphics().setDepth(DEPTH - 2).setVisible(false)],
@@ -67,6 +73,8 @@ export function buildParts(hud: Phaser.Scene): RoundParts {
       text(CARD_PX, CARD_Y, 12, true).setOrigin(1, 0.5).setVisible(false),
     ],
   };
+  sizePipLabels(hud, parts.pipLabels);
+  return parts;
 }
 
 /** Paints the first `n` feathered strips onto a cleared band graphic. */

@@ -19,6 +19,7 @@ interface Fake {
 const fake = (w = 10, h = 10): Fake => {
   const o: Fake = { text: '', visible: true, x: 0, y: 0, scaleX: 1, width: w, height: h, color: '' };
   o['setDepth'] = (): Fake => o;
+  o['setFontSize'] = (): Fake => o;
   o['setOrigin'] = (): Fake => o;
   o['setText'] = (t: string): Fake => { o.text = t; return o; };
   o['setColor'] = (c: string): Fake => { o.color = c; return o; };

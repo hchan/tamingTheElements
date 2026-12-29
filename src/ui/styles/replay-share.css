@@ -72,3 +72,36 @@
   gap: 8px;
   font-size: 0.8em;
 }
+
+/*
+ * A window taller than 500px holds the whole viewer: the arena takes the height the copy and paste row and the control bar
+ * leave, so nothing is below the fold and Copy has nothing to scroll. Shorter windows keep the scrolling page above.
+ */
+@media not all and (max-height: 500px) {
+  #replayViewer {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - var(--notice-h, 0px));
+  }
+
+  /* A Display Size under 100% is that share of the free height, centred in it. */
+  #replayViewer #game {
+    flex: var(--canvas-fraction, 1) 1 0;
+    min-height: 0;
+    margin-block: auto;
+  }
+
+  #replayViewer .replayShare,
+  #replayViewer #game:not(:empty) ~ .replayShare {
+    order: 1;
+    margin-top: 0;
+    padding-block: 4px;
+  }
+
+  /* In the page under the row, not over it; the input columns still stand at the bar's top edge. */
+  #replayViewer .replayBar {
+    position: relative;
+    order: 2;
+    margin-top: auto;
+  }
+}
