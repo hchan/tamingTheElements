@@ -65,6 +65,17 @@ test('Training panel toggles flip state and Reset restarts the match', async ({ 
     if (!box) throw new Error(`no ${line} box`);
     expect(box.x + box.width, `${line} stays left of the panel`).toBeLessThanOrEqual(panel.x + 1);
   }
+  // screens-fit-720-1229: every panel button, Back, the keys and the history are on the first screen, with no page scroll.
+  await page.keyboard.down('ArrowRight');
+  await expect(page.locator('#inputList1 li').first()).toBeAttached();
+  await page.keyboard.up('ArrowRight');
+  for (const [width, height] of [[1366, 768], [1280, 720]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const sel of ['[data-row=drillCycle]', '.trainingPage > .menuLink', '#trainingInput', '.trainingHistory']) {
+      await expect(page.locator(sel), `${sel} at ${String(width)}x${String(height)}`).toBeInViewport({ ratio: 1 });
+    }
+  }
+  if (process.env['SHOT_DIR']) await page.screenshot({ path: `${process.env['SHOT_DIR']}/training-fixed-1280.png` });
   for (const row of ['clipRecord', 'drillCycle']) await page.locator(`[data-row=${row}]`).click({ trial: true, timeout: 10_000 });
   const toggles = [
     { row: 'infiniteMeter', label: 'Infinite meter', start: false },
