@@ -6,7 +6,10 @@ vi.mock('../boot/webgl-check', () => webglMock());
 vi.mock('../boot/phaser-config', () => phaserConfigMock());
 vi.mock('@core/lazy-index', () => lazyIndexMock());
 
-import { host, mount, useViewerHarness } from './replay-viewer-testkit';
+import { byIdAs as $ } from '@ui/typed-byid-testkit';
+import { flush } from './flow-kit';
+import { h } from './replay-viewer-mocks-testkit';
+import { host, mount, replayOf, useViewerHarness } from './replay-viewer-testkit';
 
 useViewerHarness();
 
@@ -49,6 +52,30 @@ describe('replay viewer: the control bar hides no part of the fight', () => {
 
     screen.unmount();
     expect(disconnect).toHaveBeenCalled();
+  });
+
+  it('has Phaser refit at once when the bar or the input columns change its box', async () => {
+    let changed: () => void = () => undefined;
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: () => void) { changed = callback; }
+      observe(): void { return undefined; }
+      disconnect(): void { return undefined; }
+    });
+    mount({ initial: () => replayOf() as never });
+    await flush();
+    const scale = { getParentBounds: vi.fn(() => true), refresh: vi.fn() };
+    Object.assign(h.created[0] as object, { scale });
+
+    changed();
+    expect(scale.refresh).toHaveBeenCalledTimes(1);
+
+    // The bar keeps its height here, so nothing else would tell Phaser before its own slow poll.
+    $<HTMLButtonElement>('replayInputs').click();
+    expect(scale.refresh).toHaveBeenCalledTimes(2);
+
+    scale.getParentBounds.mockReturnValue(false);
+    changed();
+    expect(scale.refresh).toHaveBeenCalledTimes(2);
   });
 
   it('sizes the arena to end above the bar and to leave the input columns a band at each side', async () => {

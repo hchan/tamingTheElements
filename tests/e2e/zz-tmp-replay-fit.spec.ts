@@ -34,8 +34,14 @@ test('pictures: replay viewer fit and ghost row', async ({ page }) => {
   const dir = process.env['SHOT_DIR'] ?? '.scratch/shots';
   const shot = async (name: string): Promise<void> => {
     await page.waitForTimeout(900);
-    console.log(name, await page.evaluate<string>(boxes));
+    const measured = await page.evaluate<string>(boxes);
+    console.log(name, measured);
     await page.screenshot({ path: `${dir}/${name}.png` });
+    // The arena ends where the bar starts (not checked for the empty screen, the scrolled page or Training).
+    if (/^(play|back|inputs)/.test(name)) {
+      const m = JSON.parse(measured) as { canvas: number[]; bar: number[] };
+      expect.soft(m.canvas[3], `${name}: canvas bottom against bar top`).toBeLessThanOrEqual((m.bar[1] as number) + 1);
+    }
   };
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/?seed=7#help');
@@ -58,12 +64,17 @@ test('pictures: replay viewer fit and ghost row', async ({ page }) => {
   await page.locator('#replayInputs').click();
   await shot('inputs-off-1280');
   await page.locator('#replayInputs').click();
+  await shot('inputs-on-again-1280');
   await page.mouse.wheel(0, 2000);
   await shot('scrolled-1280');
   await page.mouse.wheel(0, -2000);
   await page.locator('.replayRecent button').nth(4).click();
-  await waitFor(page, 'the 3v3 replay is up', `window.__TTE__.scene === 'Arena' && !!window.__TTE__.arena && window.__TTE__.arena.tick >= 100`);
+  await waitFor(page, 'the 3v3 replay is up', `window.__TTE__.scene === 'Arena' && !!window.__TTE__.arena && window.__TTE__.arena.tick >= 60 && window.__TTE__.arena.tick < 400`);
   await shot('play-3v3-1280');
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await shot('play-3v3-1920');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await shot('back-3v3-1280');
 
   await page.goto('/?seed=7#help');
   await waitForRoute(page, '#help');
