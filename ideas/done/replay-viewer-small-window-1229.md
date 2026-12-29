@@ -31,7 +31,8 @@ window 500 px high or less "Inputs: on" showed nothing, because the scrolling ba
 
 Stepping, pausing, toggling the lists and opening another recent fight while paused told the truth, so they are unchanged.
 
-Tests: `src/game/app/replay-viewer-fit.dom.test.ts`, `src/game/app/replay-viewer.dom.test.ts`.
+Tests: `src/game/app/replay-viewer-fit.dom.test.ts`, `src/game/app/replay-viewer.dom.test.ts`,
+`tests/repo/size-options-narrow-css.test.ts` (the bar cap).
 
 Not checked: browsers other than Chromium, windows under 360 px high, and a speed pressed while a replay is still loading
 (it is ignored, like Pause and Step).

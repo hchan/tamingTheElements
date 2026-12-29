@@ -86,13 +86,6 @@ describe('replay viewer: the control bar hides no part of the fight', () => {
     expect(rule(css, '#replayViewer #inputDisplay .inputCol')).toContain('width: 122px;');
   });
 
-  it('keeps the bar under half of a short window, scrolling, so the arena is not squeezed', async () => {
-    const css = await read('src/ui/styles/main/02-menu-controls.css');
-    const short = /@media \(max-height: 500px\) \{\n {2}#replayViewer \.replayBar \{([^}]*)\}/.exec(css)?.[1] ?? '';
-    expect(short).toContain('max-height: 40dvh;');
-    expect(short).toContain('overflow-y: auto;');
-  });
-
   it('shows the input columns above the bar at any window height, also when the bar scrolls', async () => {
     const css = await read('src/ui/styles/replay-share.css');
     // Fixed, not absolute: the scrolling bar of a short window clips what sticks out of it, and "Inputs: on" showed nothing.
