@@ -18,8 +18,9 @@ import { Arena } from './Arena';
 import { Hud } from './Hud';
 import { fakePhaser, faults } from './fake-arena-phaser-testkit';
 import { BAD_WORDS, checkHud, checkShown, shownWords, type Add } from './random-fight-checks-testkit';
+import { gamepads, newSettings, resizer, type Settings } from './random-fight-window-testkit';
 
-export interface Settings { reduceMotion: boolean; highContrast: boolean; showNumbers: boolean }
+export type { Settings };
 
 type Drive = 'bot' | 'restless' | 'random' | 'keys';
 
@@ -103,7 +104,7 @@ function mashing(seed: number, every: number, inner?: Agent): Agent {
 /** Every bound key but pause. */
 const codesOf = (b: unknown): string[] => Object.values(b as Record<string, unknown>).flat(2).filter((c): c is string => typeof c === 'string' && c !== 'KeyP' && c !== 'Escape');
 
-interface ArenaInside {
+export interface ArenaInside {
   world: SimWorld; view: RenderView; agents: Agent[]; ended: boolean; togglePause: () => void;
   driver: { isPaused: boolean };
   arcadeHud: { combos: readonly { hits: number; live: boolean }[]; numbers: readonly { live: boolean }[]; meters: readonly { hold?: boolean }[] };
@@ -113,13 +114,15 @@ interface ArenaInside {
 }
 
 /** What was said and what reached the display. */
-interface Heard {
+export interface Heard {
   said: number;
   last: string;
   score: string | undefined;
   events: number;
   fight: boolean;
   readonly kinds: Set<number>;
+  /** Every spoken line, for reading over. */
+  readonly lines: string[];
 }
 
 function spy(rnd: (n: number) => number, clock: { now: number }, heard: Heard, add: Add): { mockRestore: () => void }[] {
@@ -133,6 +136,7 @@ function spy(rnd: (n: number) => number, clock: { now: number }, heard: Heard, a
     vi.spyOn(Announcer.prototype, 'say').mockImplementation(function (this: Announcer, line) {
       heard.said++;
       heard.last = `${line.key} ${line.text}`;
+      heard.lines.push(line.text);
       heard.score = /Rounds (\d+ to \d+)\./.exec(line.text)?.[1] ?? heard.score;
       if (BAD_WORDS.test(line.text) || line.text.trim() === '') add('spoken line with a bad word', line.text);
       say.call(this, line);
@@ -179,7 +183,7 @@ async function startFight(plan: FightPlan, meterBurst: () => boolean, heard: Hea
   return { ...fake, arena, a, hud, hudUp: () => hudUp };
 }
 
-type Fight = Awaited<ReturnType<typeof startFight>>;
+export type Fight = Awaited<ReturnType<typeof startFight>>;
 
 /** One frame of `dt` ms, in the order Phaser runs the two scenes. */
 function drawFrame(f: Fight, clock: { now: number }, dt: number): void {
@@ -291,41 +295,48 @@ function leaveFight(f: Fight, over: boolean, add: Add): void {
   f.events.emit('shutdown');
   f.hudScene.events.emit('shutdown');
   for (const n of [...f.events.names(), ...f.hudScene.events.names()]) if (!n.startsWith('destroy:')) add(`listener left after the fight ${n}`);
+  for (const n of (f.world.scale as unknown as { names: () => string[] }).names()) add(`window size listener left after the fight ${n}`);
   for (const n of running) if ((n.kind === 'osc' || (n.kind === 'buffer' && typeof n.buffer !== 'string')) && n.stopped === undefined) add(`a ${n.kind} sound never stopped`);
 }
 
-/** Plays `plan` until the match is over (and 250 frames more) or `maxFrames`. `settings` is what the mocked prefs read. */
-export async function playFight(plan: FightPlan, settings: Settings, maxFrames: number): Promise<FightReport> {
+/** A fight that is open: draws one frame at a time, holding every check after each. */
+export interface Show {
+  readonly fight: Fight;
+  readonly heard: Heard;
+  /** Frames drawn since the match ended. */
+  readonly over: number;
+  readonly rounds: number;
+  readonly words: Set<string>;
+  readonly wordsAtFight: Set<string>;
+  frame: (dt?: number) => void;
+  /** Ends the scene and reports. */
+  close: () => FightReport;
+}
+
+/** Opens `plan`'s fight on the fake scenes. `settings` is what the mocked prefs read. */
+export async function openFight(plan: FightPlan, settings: Settings): Promise<Show> {
   Object.assign(settings, plan.settings);
-  const rnd = random(plan.seed ^ 0x5eed);
+  const rnd = random(plan.seed ^ 0xd0b1e);
   const problems = new Map<string, string>();
   let frame = 0;
   const add: Add = (what, detail = '') => { if (!problems.has(what)) problems.set(what, `frame ${String(frame)} ${detail}`.slice(0, 300)); };
   const clock = { now: 1000 };
-  const heard: Heard = { said: 0, last: '', score: undefined, events: 0, fight: false, kinds: new Set() };
-  const spies = spy(rnd, clock, heard, add);
+  const heard: Heard = { said: 0, last: '', score: undefined, events: 0, fight: false, kinds: new Set(), lines: [] };
+  const spies = spy(random(plan.seed ^ 0xface), clock, heard, add);
   faults.clear();
   let meterBurst = false;
   const f = await startFight(plan, () => meterBurst, heard, add);
   const { a, hud, objects } = f;
-  const keys = keyboard(plan, rnd);
   const wordsAtFight = new Set<string>();
   const words = new Set<string>();
   const atRoundStart = roundStarts(f, add, wordsAtFight);
   const drain = (): void => { for (const k of faults.keys()) add(k); faults.clear(); };
   let rounds = 0;
   let over = 0;
-  let pausedFor = 0;
-  for (frame = 1; frame <= maxFrames && over < 250; frame++) {
-    const dt = plan.unevenFrames ? (rnd(300) === 0 ? 3000 : ([4, 7, 16, 20, 20, 33, 50, 120][rnd(8)] as number)) : 20;
+  const step = (dt = 20): void => {
+    frame++;
+    meterBurst = plan.cheats && frame % 600 > 350;
     clock.now += dt;
-    keys.step();
-    if (plan.cheats) {
-      meterBurst = frame % 600 > 350;
-      if (frame % 500 === 250) applyArenaCheat(a.world, rnd(2) ? 'myHp25' : 'enemyHp25');
-      if (frame > 1500 && frame % 450 === 0) applyArenaCheat(a.world, 'win');
-    }
-    if (plan.pauses && pausedFor === 0 && !a.ended && rnd(300) === 0) { pausedFor = 1 + rnd(60); a.togglePause(); }
     Object.assign(heard, { fight: false, score: undefined });
     drawFrame(f, clock, dt);
     checkHud(hud, a.view, a.world, a.arcadeHud.meters, add);
@@ -334,23 +345,54 @@ export async function playFight(plan: FightPlan, settings: Settings, maxFrames: 
     if (frame % 10 === 0) for (const w of shownWords(objects)) words.add(w.replace(/\d+/g, '#'));
     if (heard.fight) { rounds++; atRoundStart(); }
     if (rnd(7) === 0 && !a.ended) drawTwice(f, clock, heard, add);
-    // The settings can be changed from the pause menu; the window can lose and regain focus at any time.
-    if (pausedFor > 0 && --pausedFor === 0) {
-      if (rnd(3) === 0) Object.assign(settings, { reduceMotion: rnd(2) === 0, highContrast: rnd(2) === 0, showNumbers: rnd(2) === 0 });
-      a.togglePause();
+    drain();
+    if (a.ended) over++;
+  };
+  const close = (): FightReport => {
+    const wordsAtEnd = new Set(shownWords(objects));
+    leaveFight(f, over >= 250, add);
+    drain();
+    for (const s of spies) s.mockRestore();
+    return { ticks: frame, ended: over >= 250, rounds, problems, wordsAtFight, wordsAtEnd, kinds: heard.kinds, words };
+  };
+  return { fight: f, heard, get over() { return over; }, get rounds() { return rounds; }, words, wordsAtFight, frame: step, close };
+}
+
+/** Plays `plan` until the match is over (and 250 frames more) or `maxFrames`, with keys, a window and gamepads at random. */
+export async function playFight(plan: FightPlan, settings: Settings, maxFrames: number): Promise<FightReport> {
+  const pads = gamepads(random(plan.seed ^ 0x9ad));
+  const show = await openFight(plan, settings);
+  const { a, world, hudScene } = show.fight;
+  const rnd = random(plan.seed ^ 0x5eed);
+  const keys = keyboard(plan, rnd);
+  const resize = resizer(world.scale, hudScene.cameras.main, rnd);
+  let pausedFor = 0;
+  for (let frame = 1; frame <= maxFrames && show.over < 250; frame++) {
+    const dt = plan.unevenFrames ? (rnd(300) === 0 ? 3000 : ([4, 7, 16, 20, 20, 33, 50, 120][rnd(8)] as number)) : 20;
+    keys.step();
+    pads.step();
+    if (plan.cheats) {
+      if (frame % 500 === 250) applyArenaCheat(a.world, rnd(2) ? 'myHp25' : 'enemyHp25');
+      if (frame > 1500 && frame % 450 === 0) applyArenaCheat(a.world, 'win');
     }
+    if (plan.pauses && pausedFor === 0 && !a.ended && rnd(300) === 0) { pausedFor = 1 + rnd(60); a.togglePause(); }
+    show.frame(dt);
+    if (rnd(150) === 0) resize();
+    // The settings change from the pause menu, or in the middle of a fight from the system's own.
+    if (rnd(300) === 0) newSettings(settings, rnd);
+    // The window can lose and regain focus at any time.
     if (rnd(400) === 0) {
       window.dispatchEvent(new Event(rnd(2) ? 'blur' : 'focus'));
       keys.releaseAll();
-      if (a.driver.isPaused && pausedFor === 0 && !a.ended) pausedFor = 1 + rnd(60);
     }
-    drain();
-    if (a.ended) over++;
+    // Whatever paused it (a key, a lost window or an unplugged pad), the player comes back.
+    if (pausedFor > 0 && --pausedFor === 0) {
+      if (rnd(3) === 0) newSettings(settings, rnd);
+      if (a.driver.isPaused) a.togglePause();
+    } else if (pausedFor === 0 && a.driver.isPaused && !a.ended) pausedFor = 1 + rnd(60);
   }
-  const wordsAtEnd = new Set(shownWords(objects));
   keys.releaseAll();
-  leaveFight(f, over >= 250, add);
-  drain();
-  for (const s of spies) s.mockRestore();
-  return { ticks: frame - 1, ended: over >= 250, rounds, problems, wordsAtFight, wordsAtEnd, kinds: heard.kinds, words };
+  const report = show.close();
+  pads.restore();
+  return report;
 }
