@@ -1,7 +1,7 @@
 import { el } from '@ui/dom';
 import { watchStoredKey } from '../platform/storage/watch-stored-key';
 import type { TourRun } from './tour-model';
-import { TOUR_KEY, clearRun, loadRun, saveRun, type TourStorage } from './tour-store';
+import { TOUR_KEY, clearRun, heldText, loadRun, saveRun, type TourStorage } from './tour-store';
 
 /** What the World Tour cards say when the run cannot be saved or read, or when another tab changed it. */
 export const TOUR_NOTE_ID = 'tourSaveNote';
@@ -56,6 +56,7 @@ export class TourSaveState {
     this.seen = this.stored();
     const run = loadRun(this.storage);
     this.unreadable = !run && this.seen !== null;
+    this.unsaved = heldText(this.storage, TOUR_KEY) !== undefined;
     return run;
   }
 

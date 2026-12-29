@@ -104,7 +104,13 @@ function padStates(pad: PadSnapshot): [string, boolean][] {
 
 function makePadPoll(h: PickInputHandlers): () => void {
   const held = new Map<string, boolean>();
-  const read = (): readonly (Gamepad | null)[] => (typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : []);
+  const read = (): readonly (Gamepad | null)[] => {
+    try {
+      return typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
+    } catch {
+      return []; // refused by a permissions policy (the game framed in another page): keys and mouse still work
+    }
+  };
   // Buttons already down at creation (carried over from the previous screen) count as held.
   const initial = read();
   const seats: PadSeats = new Map();

@@ -1,4 +1,5 @@
 import manifest from '../assets/manifest.generated.json';
+import { orPageStorage } from '../platform/storage/local-save-store';
 import { readVolumes } from '../platform/volume-setting';
 import { AudioManager, type AudioContextLike } from './audio-manager';
 import { SFX_MUTE_KEY } from './mute-key';
@@ -47,7 +48,7 @@ export function unlockOnFirstGesture(audio: Pick<AudioManager, 'unlock' | 'isUnl
 
 export function readMuted(storage: Pick<MiniStorage, 'getItem'> | undefined): boolean {
   try {
-    return storage?.getItem(MUTE_STORAGE_KEY) === '1';
+    return orPageStorage(storage).getItem(MUTE_STORAGE_KEY) === '1';
   } catch {
     return false;
   }
@@ -90,7 +91,7 @@ export function createArenaAudio(deps: ArenaAudioDeps): ArenaAudio | undefined {
     muted: readMuted(storage),
     onMuteChange: (m) => {
       try {
-        storage?.setItem(MUTE_STORAGE_KEY, m ? '1' : '0');
+        orPageStorage(storage).setItem(MUTE_STORAGE_KEY, m ? '1' : '0');
       } catch {
         // mute still applies for this session
       }

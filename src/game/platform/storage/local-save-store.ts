@@ -3,6 +3,7 @@ import {
   BACKUP_KEY,
   DAMAGED_KEY,
   SAVE_KEY,
+  createMemoryStorage,
   errorMessage,
   isRecord,
   type Rebase,
@@ -20,6 +21,13 @@ export function safeLocalStorage(): Storage | undefined {
   } catch {
     return undefined;
   }
+}
+
+const unstored = createMemoryStorage();
+
+/** For device settings: `store`, or page memory when localStorage is blocked, so a choice still holds until the page goes. */
+export function orPageStorage<S>(store: S | undefined): S | StorageAdapter {
+  return store ?? unstored;
 }
 
 /** Parsed JSON under `key`, or undefined when there is no store, no key, getItem throws or the text is not JSON (a stored `null` stays null). */

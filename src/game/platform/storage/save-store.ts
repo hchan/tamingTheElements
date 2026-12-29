@@ -5,6 +5,18 @@ export const BACKUP_KEY = 'Taming the Elements.v0.bak';
 /** The text of a damaged save whose repair lost progress, set aside before it is overwritten. */
 export const DAMAGED_KEY = 'Taming the Elements.damaged.bak';
 
+/** Set when localStorage was changed while the database was refused: it is ahead, and the database takes the change. */
+export const AHEAD_KEY = 'Taming the Elements.ahead';
+
+export function markAhead(storage: StorageAdapter, change: 'saved' | 'cleared'): void {
+  try {
+    // 'cleared' outlasts later saves: the database still has to forget what it holds.
+    if (change === 'cleared' || storage.getItem(AHEAD_KEY) === null) storage.setItem(AHEAD_KEY, change);
+  } catch {
+    // no room for the mark: the save itself is still in localStorage
+  }
+}
+
 export type StoreError = SaveError | { kind: 'corrupt'; message: string } | { kind: 'storage'; message: string };
 
 /** The stored save itself cannot be read. A newer version's save or blocked storage is not damage: replacing it loses a good save. */
