@@ -198,6 +198,25 @@ describe('a Bonus Stage the player left before it ended', () => {
   });
 });
 
+describe('a Bonus Stage open in two tabs', () => {
+  it('pays one medal: the tab that finishes second is told it was already given', async () => {
+    (await knockOut(2)).onEnd?.(won);
+    const first = $('#bonusStage');
+    const host = document.createElement('div');
+    document.body.prepend(host);
+    const second = tourScreen({ flags: { ...DEFAULT_UI_FLAGS }, navigate, storage, randomSeed: () => 1 });
+    second.mount(host);
+    rigs.push(second);
+    $('#tourResumeRun').click();
+    host.querySelectorAll<HTMLButtonElement>('.bonusTarget').forEach((b) => { b.click(); });
+    expect(golds()).toBe(1);
+    host.remove(); // the second tab is closed again
+    first.querySelectorAll<HTMLButtonElement>('.bonusTarget').forEach((b) => { b.click(); });
+    expect(golds()).toBe(1);
+    expect($('#bonusResult').textContent).toContain('already given in another tab. Medals so far: 1 gold');
+  });
+});
+
 describe('saves from before', () => {
   it.each([3, 6])('a run at stage index %i with no note of an owed stage goes straight to the fight', (stage) => {
     put({ stage });
