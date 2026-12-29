@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
+import { characterId, Cmd, createMatch, createRenderView, DEFAULT_SIM_FLAGS, EntityFlag, MAGIC_SPELLS, MAGIC_ORB, MagicSpell, step } from '@core/index';
 
 vi.mock('phaser', () => ({ default: { Math: { Vector2: class { constructor(public x: number, public y: number) {} } } } }));
 
 import type { HudCharacter } from './bars';
+import { BENCH_HEAL_PIP_ALPHA, HEAL_ORBS } from './bench-heal-ready';
 import { newHudFlags } from './hud-ctx';
 import { HudPortraits } from './hud-portraits';
 
@@ -32,7 +34,7 @@ function make(): { p: HudPortraits; texts: FakeText[] } {
       return t;
     },
   };
-  const p = new HudPortraits({ add } as never, newHudFlags(), { drawBar: vi.fn(), drawTrail: vi.fn() } as never, () => undefined);
+  const p = new HudPortraits({ add, time: { now: 0 } } as never, newHudFlags(), { drawBar: vi.fn(), drawTrail: vi.fn() } as never, () => undefined);
   p.create();
   return { p, texts };
 }
@@ -69,5 +71,39 @@ describe('HudPortraits bench support feed', () => {
     expect(p.labelTexts()).toEqual([]);
     p.destroy();
     expect(texts.every((t) => t.destroyed)).toBe(true);
+  });
+});
+
+describe('HudPortraits bench heal pip with magic', () => {
+  it('dims once the team has spent the orb a heal costs', () => {
+    expect(MAGIC_SPELLS[MagicSpell.Heal].cost).toBe(HEAL_ORBS * MAGIC_ORB);
+    const hero = (name: string) => ({ character: characterId(name), xp: 1 });
+    const world = createMatch({
+      simVersion: 0, seed: 5, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withMagic: true }, chapter: 1, difficulty: 1,
+      p1: [hero('fiara'), hero('pax')], p2: [hero('pax'), hero('fiara')],
+    });
+    const view = createRenderView(world);
+    let benched: HudCharacter | undefined;
+    view.forEachCharacter((c) => {
+      if (c.team === 0 && (c.flags & EntityFlag.benched) !== 0) benched = { id: c.id, sprite: 'none', element: c.element, hp: 1, maxHp: 10, restCap: 10, dead: false, benched: true };
+    });
+    if (!benched) throw new Error('no partner');
+    const partner = benched;
+    step(world, [0, 0]); // the round starts and fills the magic pool
+    world.state.hp[partner.id] = 1; // hurt, so a heal would do something
+    const { p } = make();
+    const pipAlpha = (): number | undefined => {
+      let alpha: number | undefined;
+      const g: Record<string, unknown> = {};
+      for (const m of ['fillStyle', 'fillCircle', 'fillPoints', 'fillRect', 'strokeRect', 'strokePoints', 'lineBetween']) g[m] = () => g;
+      g['lineStyle'] = (_w: number, color: number, a: number) => { if (color === 0x6fd37a) alpha = a; return g; };
+      p.drawChip(g as never, view, 0, 0, partner);
+      return alpha;
+    };
+    expect(pipAlpha()).toBe(BENCH_HEAL_PIP_ALPHA.ready);
+    for (let t = 0; t < 600 && (view.arcade()?.magic[0] ?? 0) >= MAGIC_ORB; t++) step(world, [t % 2 ? Cmd.cleanse : 0, 0]);
+    expect(view.arcade()?.magic[0]).toBeLessThan(MAGIC_ORB);
+    expect(view.arcade()?.supportReadyIn(0)).toBe(0); // the support pool is free: only the orb is missing
+    expect(pipAlpha()).toBe(BENCH_HEAL_PIP_ALPHA.cooling);
   });
 });
