@@ -104,7 +104,14 @@ async function startLive(pick: ArcadePick, seed: number, name: string, players: 
       if (i % 250 === 0) m.arena.update();
     }
   };
-  return { ...m, run, results, store, launch };
+  /** Plays the match out without the 1.6 s pause before the results open (other timers, such as storage guards, keep their time). */
+  const finish = (): void => {
+    const set = globalThis.setTimeout;
+    const atOnce = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) => set(fn, ms === 1600 ? 0 : ms)) as unknown as typeof setTimeout);
+    run(80_000);
+    atOnce.mockRestore();
+  };
+  return { ...m, run, finish, results, store, launch };
 }
 
 /** The saved entry goes out as share text and back in through the viewer's checks, then plays in a second Arena. */
@@ -157,7 +164,7 @@ const CASES = [
 describe('a saved replay plays the fight that was played', () => {
   it.each(CASES)('$name', async (c) => {
     const live = await startLive(c.pick, c.seed, `as-played ${c.name}`, c.players);
-    live.run(80_000);
+    live.finish();
     await vi.waitFor(() => { expect(live.results).toHaveLength(1); }, { timeout: 240_000, interval: 50 });
     const played = live.trace();
     live.shutdown();
@@ -185,7 +192,7 @@ describe('the verdicts of a watched replay', () => {
   ])('$name', async (c) => {
     const live = await startLive({ ...teams(2, 6), level: 'normal', ...(c.local ? { local: true as const } : {}) }, 7, `verdicts ${String(c.local)}`, 'idle');
     live.inner.agents = [live.inner.agents[0] as Agent, arcadeBot(live.launch.setup, 1, 2)];
-    live.run(80_000);
+    live.finish();
     await vi.waitFor(() => { expect(live.results).toHaveLength(1); }, { timeout: 240_000, interval: 50 });
     live.shutdown();
     expect(live.verdicts[0]).toContain(c.round);

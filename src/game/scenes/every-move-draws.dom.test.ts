@@ -26,7 +26,12 @@ const fault = (what: string): void => { faults.set(what, (faults.get(what) ?? 0)
 const MARGIN = 500;
 const PLAYFIELD = { w: 1920, h: 1080 };
 
-interface Fight { readonly pick: ArcadePick; readonly seed: number; readonly ticks: number; readonly cc?: boolean; readonly summons?: boolean }
+/** For a longer hunt set TTE_RANDOM_SEEDS: every tick is drawn and rounds are cut short later. */
+const HUNT = Number(import.meta.env['TTE_RANDOM_SEEDS'] ?? 0) > 0;
+/** Ticks run for each frame drawn. */
+const STRIDE = HUNT ? 1 : 2;
+
+interface Fight { readonly pick: ArcadePick; readonly seed: number; readonly ticks: number; /** The tick after which rounds are cut short mid-move. */ readonly cutAfter: number; readonly cc?: boolean; readonly summons?: boolean }
 
 /** A bot that also presses any button now and then, so moves land on top of each other in ways the AI would not choose. */
 function restless(bot: Agent, seed: number): Agent {
@@ -53,7 +58,7 @@ const RARE: readonly string[] = ['captured', 'captureFailed', 'guardBroken', 'ti
 interface Seen { readonly kinds: Set<number>; readonly heroes: Set<string> }
 
 async function run(f: Fight, seen: Seen): Promise<void> {
-  // One frame is one tick: the clock the fixed-step loop reads moves only here, so each fight replays the same way.
+  // STRIDE ticks a frame: the clock the fixed-step loop reads moves only here, so each fight replays the same way.
   let now = 1000;
   vi.spyOn(performance, 'now').mockImplementation(() => now);
   const { world, events, hudScene, objects, audio } = fakePhaser();
@@ -79,8 +84,8 @@ async function run(f: Fight, seen: Seen): Promise<void> {
     consume(evs, opts);
   };
   let over = 0;
-  for (let i = 1; i <= f.ticks && over < 250; i++) {
-    now += 20;
+  for (let i = STRIDE; i <= f.ticks && over < 250; i += STRIDE) {
+    now += 20 * STRIDE;
     world.game.loop.now = now;
     world.time.now = now;
     audio.ctx.currentTime = i * 0.02;
@@ -88,11 +93,11 @@ async function run(f: Fight, seen: Seen): Promise<void> {
     meter = i % 600 > 300;
     if (i % 500 === 250) applyArenaCheat(a.world, i % 1000 === 250 ? 'myHp25' : 'enemyHp25');
     // Late on, whole rounds are cut short mid-move, so the match ends and what it leaves behind can be checked.
-    if (i > 1200 && i % 400 === 0) applyArenaCheat(a.world, 'win');
-    events.emit('preupdate', now, 20);
-    hudScene.events.emit('preupdate', now, 20);
+    if (i > (HUNT ? 1200 : f.cutAfter) && i % (HUNT ? 400 : 200) === 0) applyArenaCheat(a.world, 'win');
+    events.emit('preupdate', now, 20 * STRIDE);
+    hudScene.events.emit('preupdate', now, 20 * STRIDE);
     arena.update();
-    for (const s of [events, hudScene.events]) for (const n of ['update', 'postupdate', 'prerender']) s.emit(n, now, 20);
+    for (const s of [events, hudScene.events]) for (const n of ['update', 'postupdate', 'prerender']) s.emit(n, now, 20 * STRIDE);
     if (i % 4 === 0) {
       a.view.forEachCharacter((c) => { if ((c.flags & EntityFlag.benched) === 0) seen.heroes.add(c.sprite); });
       for (const o of objects) {
@@ -103,7 +108,7 @@ async function run(f: Fight, seen: Seen): Promise<void> {
       // Every effect is pooled or destroys itself; the busiest honest moment is about 600 objects.
       if (objects.size > 1000) fault('objects pile up');
     }
-    if (a.ended) over++;
+    if (a.ended) over += STRIDE;
   }
   if (over < 250) fault(`the match of ${f.pick.player} did not end`);
   // Leaving the fight drops every listener and every made sound has been stopped.
@@ -121,11 +126,12 @@ describe('every hero, move and rare situation in a drawn fight', () => {
     const r = ARCADE_RACES;
     const seen: Seen = { kinds: new Set(), heroes: new Set() };
     const three = (i: number): ArcadePick => ({ player: r[i] as CharacterId, partner: r[i + 1], partner2: r[i + 2], enemy: r[i + 3] as CharacterId, enemyBench: [r[i + 4] as CharacterId, r[i + 5] as CharacterId], level: 'hard' });
-    const fights: Fight[] = [0, 6, 12, 18].map((i) => ({ pick: three(i), seed: 200 + i, ticks: 4000, cc: true, summons: i % 12 === 6 }));
+    // The second fight has a longer first round, so the weather turns and the ground changes.
+    const fights: Fight[] = ([[0, 300, 800], [6, 406, 1000], [12, 212, 800], [18, 218, 800]] as const).map(([i, seed, cutAfter]) => ({ pick: three(i), seed, ticks: 4000, cutAfter, cc: true, summons: i % 12 === 6 }));
     // The Mote Swarm and the Ember Moth on top of each other, alone and with partners to tag and call.
     const [wispera, fiara] = ['wispera', 'fiara'] as CharacterId[] as [CharacterId, CharacterId];
     const duo: ArcadePick = { player: wispera, enemy: fiara, level: 'hard' };
-    fights.push({ pick: duo, seed: 7, ticks: 4000, cc: true, summons: true }, { pick: { ...duo, player: fiara, enemy: wispera, partner: wispera, enemyBench: [fiara] }, seed: 8, ticks: 4000, summons: true });
+    fights.push({ pick: duo, seed: 7, ticks: 4000, cutAfter: 400, cc: true, summons: true }, { pick: { ...duo, player: fiara, enemy: wispera, partner: wispera, enemyBench: [fiara] }, seed: 8, ticks: 4000, cutAfter: 400, summons: true });
     for (const f of fights) await run(f, seen);
     expect(seen.heroes.size).toBe(CHARACTERS.filter((c) => c.element !== 'void').length);
     expect(Object.entries(SimEventKind).filter(([n, v]) => !seen.kinds.has(v) && !RARE.includes(n))).toEqual([]);
