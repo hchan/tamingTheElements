@@ -164,6 +164,16 @@ describe('Run words', () => {
     for (const text of [RUN_AWAY_DESCRIPTION, RUN_TOWARDS_DESCRIPTION]) expect(text).toContain('If ready and not rooted, press while stunned to break free');
   });
 
+  it('a held Guard stops the stun break, and the Run tooltips say so', () => {
+    const w = duel('fiara');
+    w.state.arcade[ArcadeE.stunUntil] = now(w.state) + 100;
+    expect(step(w, [Cmd.guard | Cmd.run, 0]).some((e) => e.kind === SimEventKind.runStarted)).toBe(false);
+    expect(step(w, [Cmd.run, 0]).some((e) => e.kind === SimEventKind.runStarted)).toBe(false); // Run never let go
+    step(w, [0, 0]);
+    expect(step(w, [Cmd.run, 0]).some((e) => e.kind === SimEventKind.runStarted)).toBe(true);
+    for (const text of [RUN_AWAY_DESCRIPTION, RUN_TOWARDS_DESCRIPTION]) expect(text).toContain('Let go of Guard to break free.');
+  });
+
   it('a stun during a run spends it, so no break, and the words say so', () => {
     const w = duel('fiara');
     expect(step(w, [Cmd.run, 0]).some((e) => e.kind === SimEventKind.runStarted)).toBe(true);

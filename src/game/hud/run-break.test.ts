@@ -202,6 +202,20 @@ describe('the cases where a stunned hero cannot break', () => {
     expect(shown(view, arcadeOf(view))).toMatchObject({ ...LOCKED, stun: expect.stringMatching(/actions locked$/) as string });
   });
 
+  it('Guard held: no offer and no shield, a press is lost, and letting go on the press tick breaks', () => {
+    const { world, view } = fight(true);
+    stunSide(world, view, 0);
+    step(world, [Cmd.guard, 0]);
+    expect([arcadeOf(view).stunned(0), arcadeOf(view).guarding(0)]).toEqual([true, false]);
+    expect(shown(view, arcadeOf(view))).toMatchObject({ ...LOCKED, stun: expect.stringMatching(/actions locked$/) as string });
+    expect(simAccepts(world, view, Cmd.guard)).toBe(false);
+    expect(simAccepts(world, view, 0)).toBe(true); // the tile has not seen the release yet
+    step(world, [Cmd.guard | Cmd.run, 0]);
+    step(world, [0, 0]);
+    expect(arcadeOf(view).running(0)).toBe(false); // the press made under Guard does not carry over
+    expect(shown(view, arcadeOf(view))).toMatchObject(FREE);
+  });
+
   it('player 2 reads player 2, and player 1 is left alone', () => {
     const { world, view } = fight(true);
     stunSide(world, view, 1);
