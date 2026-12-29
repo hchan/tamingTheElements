@@ -59,6 +59,8 @@ export const SLOW_DRAG_GAIT = 0.75;
 export const MIRE_GAIT = 0.6;
 /** Pushed faster than this (px per tick) a hero is flung. */
 export const FLUNG_MIN_SPEED = 4;
+/** A flung hero's trail direction is read from a tick's movement of at least this (px); a smaller one keeps the last direction. */
+export const FLUNG_TRAIL_MIN_STEP = 2;
 /** An armed latch that never meets its stun is dropped after this many ticks. */
 export const LATCH_TIMEOUT_TICKS = 6;
 

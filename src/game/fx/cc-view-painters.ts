@@ -173,6 +173,8 @@ function readHero(s: CcPaint, c: RenderCharacter, slot: number, foe: number): Cc
   read.rootImmuneLeft = ar ? ar.rootImmuneLeft(c.id) : 0;
   read.mireLeft = ar ? ar.mireLeft(c.id) : 0;
   read.kbSpeed = ar ? ar.kbSpeed(c.id) : 0;
+  read.dx = c.x - c.px;
+  read.dy = c.y - c.py;
   const vines = (c.flags & EntityFlag.frozen) !== 0 && (s.meleeLive[c.team & 1] ?? 0) === 0;
   read.locked = s.frozenSeen === 1 || vines;
   read.lockedLeft = s.frozenSeen === 1 ? s.lockedLeft : 0;
@@ -232,7 +234,7 @@ export function visitHero(s: CcPaint, c: RenderCharacter, alpha: () => number, p
   let n = 0;
   const reduced = s.reducedNow;
   const age = reduced ? 0 : st.age + a;
-  if (st.kind !== 'none') n = ccParts(st.kind, box, age, st.left, reduced, s.tier, salt, out);
+  if (st.kind !== 'none') n = ccParts(st.kind, box, age, st.left, reduced, s.tier, salt, out, st.side, st.lift);
   else {
     out.nParts = 0;
     out.nSegs = 0;
