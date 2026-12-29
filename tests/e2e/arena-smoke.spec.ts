@@ -1,8 +1,7 @@
 import type { Page } from '@playwright/test';
 import { collectErrors } from './parity/helpers';
+import { openArenaDemo } from './support/arena-demo';
 import { expect, test } from './support/test';
-import { withLoadRetry } from './support/transient-nav';
-import { waitForArena } from './support/wait';
 
 // Page-side code is passed as strings because tsconfig.node has no DOM lib.
 const CHARS = `window.__TTE__.arena.characters()`;
@@ -15,20 +14,9 @@ interface Ch {
   y: number;
 }
 
-async function openArena(page: Page): Promise<void> {
-  // A code file lost to a host network change gives the game's load-failure page instead of a canvas; one reload is safe.
-  await withLoadRetry(page, async () => {
-    await page.goto('/?ff=arenaDemo&manual=1');
-    const failure = page.locator('[role="alert"] h1');
-    await page.locator('#game canvas').or(failure).first().waitFor();
-    if (await failure.isVisible()) throw new Error(`the game showed its error page: ${(await failure.textContent()) ?? ''}`);
-    await waitForArena(page);
-  });
-}
-
 /** Opens a fresh arena (same seed), steps 100 ticks with the given commands, returns [hash before, hash after]. */
 async function runOnce(page: Page, cmds: [number, number]): Promise<[number, number]> {
-  await openArena(page);
+  await openArenaDemo(page);
   const before = await page.evaluate<number>(`window.__TTE__.arena.hash()`);
   await page.evaluate(`window.__TTE__.arena.step(100, ${JSON.stringify(cmds)})`);
   const after = await page.evaluate<number>(`window.__TTE__.arena.hash()`);
@@ -39,7 +27,7 @@ test('arena renders two finite-positioned characters and steps deterministically
   // Four arena boots and 300 stepped ticks under SwiftShader take 27 s on a quiet lane; the loaded nightly hit 82 s (ideas/done/e2e-nightly-5reds-1128.md).
   test.slow();
   const errors = collectErrors(page);
-  await openArena(page);
+  await openArenaDemo(page);
 
   const chars = await page.evaluate<Ch[]>(CHARS);
   expect(chars).toHaveLength(2);
