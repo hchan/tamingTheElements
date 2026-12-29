@@ -58,6 +58,11 @@ export function partnerOffsets(n: number, teamSize: number): number[] {
   return teamSize === 3 ? [Math.floor(n / 3), Math.floor((2 * n) / 3)] : teamSize === 2 ? [Math.floor(n / 2)] : [];
 }
 
+/** The heroes on the side `race` leads in a roster `list`: itself, then its partners further on. */
+export function lineUpOf(list: readonly string[], race: string, teamSize: number): string[] {
+  return [race, ...partnerOffsets(list.length, teamSize).map((k) => list[(list.indexOf(race) + k) % list.length] ?? race)];
+}
+
 export interface MatchOptions {
   readonly raceA: string;
   readonly raceB: string;

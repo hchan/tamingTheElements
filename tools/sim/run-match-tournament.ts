@@ -10,8 +10,8 @@ import {
   MATRIX_ELEMENTS,
   RACES,
   type Ruleset,
+  lineUpOf,
   matchSeed,
-  partnerOffsets,
   r3,
 } from './run-match-types';
 import { type StyleSummary, styleSummary } from './style-summary';
@@ -162,17 +162,24 @@ export interface TournamentSummary {
 /** The counts of a pairing that the tournament totals are built from (they add up across seed chunks). */
 export type PairCounts = Pick<PairingSummary, 'a' | 'b' | 'matches' | 'winsA' | 'winsB' | 'draws' | 'endReasons'>;
 
+/**
+ * The round robin's pairings in play order. With `heroes`, only those where one of them plays on either side, as lead or
+ * partner. A pairing's match seeds and sides do not depend on the others, so a kept pairing plays as in the full run.
+ */
+export function scheduledPairings(races: readonly string[], teamSize = 1, heroes?: readonly string[]): [string, string][] {
+  const all = races.flatMap((a, i) => races.slice(i + 1).map((b): [string, string] => [a, b]));
+  if (heroes === undefined) return all;
+  return all.filter((pair) => pair.some((race) => lineUpOf(races, race, teamSize).some((h) => heroes.includes(h))));
+}
+
+/** With `heroes`, plays only their pairings: the totals of every other race are then partial. */
 export function runTournament(
   o: Omit<PairingOptions, 'a' | 'b'>,
   races: readonly string[] = RACES,
   withStyle = false,
+  heroes?: readonly string[],
 ): TournamentSummary {
-  const pairs: PairingSummary[] = [];
-  for (let i = 0; i < races.length; i++) {
-    for (let j = i + 1; j < races.length; j++) {
-      pairs.push(runPairing({ ...o, races, a: races[i] ?? '', b: races[j] ?? '' }).summary);
-    }
-  }
+  const pairs = scheduledPairings(races, o.teamSize, heroes).map(([a, b]) => runPairing({ ...o, races, a, b }).summary);
   return aggregateTournament(pairs, races, o, withStyle);
 }
 
@@ -223,11 +230,7 @@ export function aggregateTournament<P extends PairCounts>(
     })
     .sort((x, y) => y.winRate - x.winRate || x.race.localeCompare(y.race));
   const teamSize = o.teamSize ?? 1;
-  const teamOf = (race: string): readonly string[] => {
-    const n = teamSize;
-    const offs = partnerOffsets(races.length, n);
-    return [race, ...offs.map((k) => races[(races.indexOf(race) + k) % races.length] ?? race)];
-  };
+  const teamOf = (race: string): readonly string[] => lineUpOf(races, race, teamSize);
   return {
     races,
     seedsPerPairing: o.seeds,

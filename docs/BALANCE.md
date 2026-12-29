@@ -35,6 +35,20 @@ Baseline parameters (`FULL_PARAMS` in `tools/sim/balance.ts`): 66 pairings x 16 
 
 `pnpm balance:compare` routes by size: `--seeds` 32 or more, `--seeds-2v2`, `--seeds-3v3` or `--team-size 2` or `3` run on the PC through `balance:pc` (falling back to the Mac when the PC is down or the tree is dirty), shorter runs stay on the Mac; `--local` or `TTE_BALANCE_LOCAL=1` forces the Mac, `--pc` forces the PC. `pnpm balance:compare [--ruleset classic|arcade] [--out file] [--tolerance 0.05]` prints per-race baseline, current and delta, and exits 1 when any race moves by more than 5 percentage points (or a race is added or removed). `--seeds N` (positive integer) overrides the seed count per pairing for a report-only run (the report params state it; `balance:record` refuses it), so no local edit of the params is needed. `pnpm balance:pc -- <same args> [--record]` runs the compare as a PC unit-lane job (committed HEAD only, exit 94 when the PC is down, never the Mac) and fetches the report to `.scratch/balance/<id>/report.json`; with `--record` it writes the baseline locally from the PC run. A unit-lane job is killed at its hard limit (`LANES.unit.hardSec` in `tools/ci/pc-job.ts`, 25 min) and returns nothing, so `balance:pc` estimates the run first, from the slowest timings the repo records (`tools/ci/balance-pc-chunks.ts`; classic has none and is over-estimated; `--sec-per-match S` gives your own): likely over the limit it exits 2 without submitting, close to it it warns. `--chunk-seeds N|auto` (a `balance:pc` flag, not a `balance:compare` one) splits the run into seed ranges of one job each (`auto` aims at 60% of the limit and resizes from the chunks' measured time), playing exactly the matches of the unsplit run, and merges the per-pairing counts into the same report. Finished chunks stay in `.scratch/balance/chunks/`; a failed or timed-out chunk is named, no report is written, and the same command at the same HEAD resumes with the missing seeds. Example: `pnpm balance:pc -- --ruleset arcade --team-size 2 --seeds 64 --chunk-seeds auto`. Intentional sim, data or bot changes re-record the baseline with `pnpm balance:record` and say why in the commit message; reviewers read the baseline diff as the balance change. Go-live and other flag-on versus flag-off measures run both arms with the same seeds and the same count: `balance:compare` refuses (exit 2, one line) a baseline whose recorded `seeds` or seed base differs from the current run unless `--allow-seed-mismatch` is passed, so re-run the baseline arm instead of reusing a smaller recorded one.
 
+### Only the fights with some heroes (`--heroes`)
+
+After a change to one hero's own numbers, only the fights that hero is in can change. `--heroes <slug[,slug...]>` (report only) plays just those, as lead or partner, on either side, with the full run's pairings, sides and seeds, so each is the same fight as there:
+
+```
+corepack pnpm exec tsx tools/sim/balance.ts --ruleset arcade --heroes quarrak
+corepack pnpm exec tsx tools/sim/balance.ts --ruleset arcade --team-size 2 --seeds-2v2 64 --allow-seed-mismatch --heroes quarrak
+corepack pnpm exec tsx tools/sim/balance.ts --ruleset arcade --team-size 3 --heroes quarrak
+```
+
+They play 23, 45 and 66 of the 276 pairings (1472 of 17664 matches at 1v1, 2880 of 17664 at 2v2 with 64 seeds, 528 of 2208 at 3v3 with its 8). Only the listed heroes' rates are printed and written; they equal the full run's (in a team run, the rate of the team the hero leads). Their rows are compared with the baseline and exit 1 means one moved beyond the tolerance; exit 0 says nothing about the other heroes, so it is not the gate. (`--allow-seed-mismatch` is there because the 2v2 baseline has 8 seeds, not 64.)
+
+It refuses `--record`, `--seed-range` and `--counts-out`, and `balance:compare` and `balance:pc` refuse it (`unknown flag --heroes`), so call `balance.ts` directly. An earlier full report cannot be combined with such a run to update the other heroes: a report holds each hero's rate and the totals, not the results by pairing.
+
 ### 3v3 (no baseline yet)
 
 ```
