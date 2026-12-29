@@ -31,3 +31,5 @@ The failures are NOT fixed (the builder was told to start no new work):
 3. `tests/repo/disk-guard-finished-agents.test.ts`: `disk-guard-tick.sh go` exited non-zero. Cause not looked into.
 
 Not tried: browser installation, `pnpm e2e` and `test:browser` runs, a clone from GitHub itself, Linux, Windows.
+
+The three failures were followed up in `fresh-clone-gate-passes-1229`.

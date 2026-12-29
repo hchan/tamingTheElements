@@ -63,6 +63,10 @@ def _fake_run(cmd, *a, **kw):
     return REAL_RUN(cmd, *a, **kw)
 
 
+# run-raw waits with os.waitid. Linux (the PC) has it, macOS's own /usr/bin/python3 does not. Test the feature, not the version.
+needs_waitid = unittest.skipUnless(hasattr(os, "waitid"), "this python3 has no os.waitid, which ctl.py run-raw needs")
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="ctltest-")
@@ -1121,6 +1125,7 @@ class RawJobs(Base):
         with mock.patch.dict(os.environ, {"TTE_JOBS_FAKE_FREE_GB": "5"}):
             self.assertEqual(self.raw(jid="low")[0], 97)
 
+    @needs_waitid
     def test_run_failed_rc_and_log(self):
         self.raw(script="echo hi; exit 95\n")
         self.assertEqual(self.run_raw(), 95)
@@ -1129,6 +1134,7 @@ class RawJobs(Base):
         with open(os.path.join(self.off, "jobs", "j1", "out", "output.log")) as f:
             self.assertIn("hi", f.read())
 
+    @needs_waitid
     def test_run_done_and_log_verb(self):
         self.raw(script="echo hello; exit 0\n")
         self.assertEqual(self.run_raw(), 0)
@@ -1145,6 +1151,7 @@ class RawJobs(Base):
         self.assertEqual(self.run_raw(), 143)
         self.assertEqual(self.meta()["state"], "cancelled")
 
+    @needs_waitid
     def test_sigterm_without_cancel_records_a_named_reason(self):
         self.raw(script='kill -TERM $PPID\nsleep 5\n')
         self.run_raw()
@@ -1152,6 +1159,7 @@ class RawJobs(Base):
         self.assertIn("killed: SIGTERM to run-raw", m["reason"])
         self.assertIn("no cancel requested", m["reason"])
 
+    @needs_waitid
     def test_sigterm_inside_main_write_meta_does_not_self_deadlock(self):
         # Deterministic form of the PC-gate hang: SIGTERM lands while the main path holds the meta flock. The handler
         # must wait until the lock is released (old code: it blocked on its own lock forever).
@@ -1180,6 +1188,7 @@ class RawJobs(Base):
         self.assertTrue(fired)
         self.assertIn("killed: SIGTERM to run-raw", self.meta()["reason"])
 
+    @needs_waitid
     def test_sigterm_right_after_spawn_still_records_the_reason(self):
         # The job signals run-raw immediately, inside the spawn-to-bookkeeping window (forced wide by the hook):
         # the handler must already be installed and its reason must survive the later sid write.
@@ -1190,11 +1199,13 @@ class RawJobs(Base):
         self.assertIn("killed: SIGTERM to run-raw", m["reason"])
         self.assertIn("sid", m)
 
+    @needs_waitid
     def test_cancelling_while_running_ends_cancelled(self):
         self.raw(script='python3 - <<EOF\nimport json,os\np=os.path.join(os.environ["TTE_JOBS_HOME"],"jobs","raw-j1","meta.json")\nm=json.load(open(p));m["state"]="cancelling";json.dump(m,open(p,"w"))\nEOF\nexit 3\n')
         self.run_raw()
         self.assertEqual(self.meta()["state"], "cancelled")
 
+    @needs_waitid
     def test_sigterm_kills_whole_session(self):
         pidf = os.path.join(self.tmp, "gc.pid")
         script = ("python3 -c 'import os,time; os.setpgid(0,0); open(os.environ[\"GCPID\"],\"w\").write(str(os.getpid())); time.sleep(60)' &\n"
@@ -1223,6 +1234,7 @@ class RawJobs(Base):
             if p.poll() is None:
                 p.kill()
 
+    @needs_waitid
     def test_fetch_tar(self):
         self.raw(script="mkdir -p out; echo '{}' > out/results.json; echo '{}' > status.json\n")
         self.run_raw()
@@ -1252,6 +1264,7 @@ class RawJobs(Base):
         self.assertIn("cpu-unit", ctl.CPU_GROUPS)
         self.assertEqual(self.raw("u2", lane="cpu-bogus")[0], 2)
 
+    @needs_waitid
     def test_reconcile(self):
         _, o, _ = self.raw()
         _, o2, _ = self.raw("j2")
@@ -1326,6 +1339,7 @@ class RawDedupe(Base):
         self.assertEqual(self.meta("k1")["priority"], "top")
         self.assertEqual(b["place"], 1)
 
+    @needs_waitid
     def test_recent_green_is_reused_old_is_not(self):
         self.keyed("k1")
         self.assertEqual(self.run_raw("k1"), 0)
@@ -1339,6 +1353,7 @@ class RawDedupe(Base):
         self.assertEqual(c["id"], "raw-k3")
         self.assertEqual(len(self.adds()), 2)
 
+    @needs_waitid
     def test_failed_job_is_not_reused(self):
         self.raw("k1", script="# tte-key: ab12\nexit 3\n")
         self.run_raw("k1")
@@ -1449,12 +1464,14 @@ class RawDedupe(Base):
             ctl.reap_queued(ctl.pq_state(), time.time())
         self.assertEqual(depth, [1])
 
+    @needs_waitid
     def test_flake_kind_never_reuses_green(self):
         self.sub("f1")
         self.run_raw("f1")
         self.assertEqual(self.sub("f2", owner="b")[1]["deduped"], "reused")
         self.assertEqual(self.sub("f3", owner="b", flags=["--kind", "flake"])[1]["id"], "raw-f3")
 
+    @needs_waitid
     def test_force_skips_reuse(self):
         self.sub("f1")
         self.run_raw("f1")

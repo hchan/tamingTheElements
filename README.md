@@ -45,7 +45,9 @@ Open ideas are files in `ideas/brainstorm/`, grouped by theme in `ideas/epics/`;
 
 Requires Node 22 (see `.nvmrc`) and corepack, which provides the pnpm version pinned in `package.json`. Also needs git:
 clone with full history and tags (no `--depth`), because some tests read the legacy tag. The history is large: allow
-about 3 GB of disk for the clone, the packages and a build.
+about 3 GB of disk for the clone, the packages and a build. Some unit tests also run `python3`. macOS's own (3.9)
+is enough, but the few GPU job tests that need `os.waitid` are then skipped with a message; a newer one, such as
+Homebrew's, runs them.
 
 ```sh
 nvm use                # reads .nvmrc (run `nvm install` first if that Node is missing)
