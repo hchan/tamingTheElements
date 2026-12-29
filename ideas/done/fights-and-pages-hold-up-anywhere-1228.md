@@ -17,6 +17,10 @@ own done idea with what it found. The branch also gives GitHub's lint step 8 GB 
 
 - `.github/workflows/ci.yml`
 - `tests/repo/ci-check-timeout.test.ts`
+- `.gitattributes`
+- `src/game/app/tour-bonus.ts`
+- `src/game/app/tour.ts`
+- `src/game/fx/terrain-view-frame.ts`
 - `src/game/app/bonus-stage-pause.ts`
 - `src/game/app/online-quick-kit.ts`
 - `src/game/app/online-quick.ts`
