@@ -44,25 +44,32 @@ Open ideas are files in `ideas/brainstorm/`, grouped by theme in `ideas/epics/`;
 ## Quickstart
 
 Requires Node 22 (see `.nvmrc`) and corepack, which provides the pnpm version pinned in `package.json`. Also needs git:
-clone with full history and tags (no `--depth`), because some tests read the legacy tag.
+clone with full history and tags (no `--depth`), because some tests read the legacy tag. The history is large: allow
+about 3 GB of disk for the clone, the packages and a build. Some unit tests also run `python3`. macOS's own (3.9)
+is enough, but the few GPU job tests that need `os.waitid` are then skipped with a message; a newer one, such as
+Homebrew's, runs them.
 
 ```sh
-nvm use              # reads .nvmrc
+nvm use                # reads .nvmrc (run `nvm install` first if that Node is missing)
 corepack enable
-corepack pnpm install
-corepack pnpm dev      # dev server (Vite)
+corepack pnpm install  # an "Ignored build scripts" warning is expected; nothing needs approving
+corepack pnpm dev      # dev server (Vite); prints its address and runs until Ctrl-C
 corepack pnpm build    # typecheck, then production build into dist/
-corepack pnpm preview  # serve the production build
+corepack pnpm preview  # serve the production build until Ctrl-C
 ```
 
 To test:
 
 ```sh
-corepack pnpm gate:commit                                       # lint, types, unit tests, build; no browser
-corepack pnpm exec playwright install chromium firefox webkit   # once
+corepack pnpm gate:commit                                       # types, unit tests, build, lint of your changes; no browser
+corepack pnpm exec playwright install chromium firefox webkit   # once (on Linux add --with-deps)
 corepack pnpm e2e                                               # Playwright, long; e2e -- <spec> runs one file
 corepack pnpm test:browser                                      # same sim hashes in three browser engines
 ```
+
+`gate:commit` lints only the files that differ from `main`, so on an untouched clone it lints nothing
+(`corepack pnpm gate:commit --full` lints everything). On a busy machine it can stop with exit 75 and
+`command NOT run`: `TTE_CPU_LOAD_WAIT=1` waits a few minutes first, `TTE_CPU_SLOTS=0` runs it regardless.
 
 ### Optional: only on the owner's machine
 
