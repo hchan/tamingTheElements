@@ -2,9 +2,11 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { directTsxPath } from '../support/direct-tsx-testkit';
 import { parseReverted, recordRevertedMerge, revertedRefusal } from '../../tools/ci/mq-reverted-shas';
 
 const script = resolve('tools/ci/mq-add.sh');
+const fastPath = directTsxPath();
 
 function tempRepo(prefix: string): { repo: string; git: (...a: string[]) => string } {
   mkdirSync('.scratch', { recursive: true });
@@ -19,7 +21,7 @@ function tempRepo(prefix: string): { repo: string; git: (...a: string[]) => stri
 }
 
 function mqAdd(repo: string, branch: string, file: string, env: Record<string, string> = {}) {
-  return spawnSync('/bin/sh', [script, branch], { cwd: repo, env: { ...process.env, TTE_MQ_DIR: repo, MQ_QUEUE_FILE: '', MQ_REVERTED_SHAS_FILE: file, ...env }, encoding: 'utf8', timeout: 120_000 });
+  return spawnSync('/bin/sh', [script, branch], { cwd: repo, env: { ...process.env, PATH: fastPath, TTE_MQ_DIR: repo, MQ_QUEUE_FILE: '', MQ_REVERTED_SHAS_FILE: file, ...env }, encoding: 'utf8', timeout: 120_000 });
 }
 
 /** Merge branch `a` with --no-ff, as the queue does; returns the merge sha. */
@@ -84,7 +86,7 @@ describe('mq-reverted-shas: rc=21 re-queue refusal', () => {
     expect(existsSync(join(repo, 'mq.queue'))).toBe(false);
     git('checkout', '-q', 'a');
     git('commit', '-q', '--allow-empty', '-m', 'Fix the red (a-1)');
-    expect(mqAdd(repo, 'a', file).status).toBe(0);
+    expect(mqAdd(repo, 'a', file, { PATH: process.env['PATH'] ?? '' }).status).toBe(0); // the real corepack launch, end to end
   });
 });
 

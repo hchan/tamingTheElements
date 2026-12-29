@@ -2,8 +2,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { directTsxPath } from '../support/direct-tsx-testkit';
 
 const script = resolve('tools/ci/mq-add.sh');
+const fastPath = directTsxPath();
 
 function setup(): { repo: string; queue: string } {
   mkdirSync('.scratch', { recursive: true });
@@ -20,14 +22,19 @@ function setup(): { repo: string; queue: string } {
 }
 
 function run(repo: string, queue: string, ...args: string[]): string {
-  execFileSync('sh', [script, ...args], { timeout: 120_000, cwd: repo, env: { ...process.env, MQ_QUEUE_FILE: queue } });
+  return runOn(fastPath, repo, queue, ...args);
+}
+
+// TTE_MQ_DIR keeps the guard off this machine's queue history (it ran two git commands per recorded revert) and its files.
+function runOn(path: string | undefined, repo: string, queue: string, ...args: string[]): string {
+  execFileSync('sh', [script, ...args], { timeout: 120_000, cwd: repo, env: { ...process.env, PATH: path, TTE_MQ_DIR: repo, MQ_QUEUE_FILE: queue } });
   return readFileSync(queue, 'utf8');
 }
 
 describe('tools/ci/mq-add.sh', () => {
-  it('keeps an explicit subject', () => {
+  it('keeps an explicit subject (through the real corepack launch)', () => {
     const { repo, queue } = setup();
-    expect(run(repo, queue, 'feat', 'Merge custom (x)')).toBe('feat\tMerge custom (x)\n');
+    expect(runOn(process.env['PATH'], repo, queue, 'feat', 'Merge custom (x)')).toBe('feat\tMerge custom (x)\n');
   });
 
   it('derives the subject from the branch tip when omitted', () => {

@@ -18,7 +18,9 @@ vi.mock('../boot/phaser-config', () => ({
 }));
 
 import { launchBoard, openBoard } from './board-open';
-import { newBoardRun, saveBoardRun } from './board-run';
+import { watchLoadingViews } from './loading-back';
+import { BOARD_KEY, newBoardRun, saveBoardRun } from './board-run';
+import { onNotice, resetNotices } from '../platform/storage/notices';
 
 const settle = async (): Promise<void> => {
   for (let i = 0; i < 50; i++) await Promise.resolve();
@@ -27,6 +29,7 @@ let battle: HTMLElement;
 
 beforeEach(() => {
   localStorage.clear();
+  resetNotices();
   h.webgl = true;
   h.created.length = 0;
   h.fail = undefined;
@@ -89,6 +92,21 @@ describe('launchBoard', () => {
     expect(onGame).not.toHaveBeenCalled();
   });
 
+  it('says it is loading, with the focus and a way back, until the board is on the page', async () => {
+    battle.id = 'battle';
+    const off = watchLoadingViews();
+    launchBoard(battle, 5, { forceNoWebgl: false, current: () => true, onGame: vi.fn() });
+    const heading = battle.querySelector('h1');
+    expect(heading?.textContent).toBe('Loading...');
+    expect(document.activeElement).toBe(heading);
+    await Promise.resolve(); // the Back link is added by a MutationObserver
+    expect(battle.querySelector('a[data-loading-back]')).not.toBeNull();
+    await settle();
+    expect(battle.querySelector('h1')).toBeNull();
+    expect(battle.querySelector('a[data-loading-back]')).toBeNull();
+    off();
+  });
+
   it('hands the game over while the screen is current', async () => {
     const onGame = vi.fn();
     launchBoard(battle, 5, { forceNoWebgl: false, current: () => true, onGame });
@@ -97,12 +115,18 @@ describe('launchBoard', () => {
     expect(h.handle.destroy).not.toHaveBeenCalled();
   });
 
-  it('destroys a game that finished loading after the screen was left', async () => {
+  it('starts no game, and reads no saved game, for a screen left while the board loaded', async () => {
     const onGame = vi.fn();
+    localStorage.setItem(BOARD_KEY, '{not a board');
     launchBoard(battle, 5, { forceNoWebgl: false, current: () => false, onGame });
+    const before = [...battle.children];
     await settle();
+    expect(h.created).toHaveLength(0);
     expect(onGame).not.toHaveBeenCalled();
-    expect(h.handle.destroy).toHaveBeenCalledWith(true);
+    expect([...battle.children]).toEqual(before);
+    const notices: string[] = [];
+    onNotice((m) => notices.push(m))();
+    expect(notices).toEqual([]);
   });
 
   it('shows the error screen with the message when the start fails', async () => {

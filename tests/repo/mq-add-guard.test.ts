@@ -2,9 +2,11 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { directTsxPath } from '../support/direct-tsx-testkit';
 import { ageMinutes, briefPaths, multiCommitWarning, oldestAdded, outsideBrief, rowText, slugTag, staleAncestors, strayCommits, ideaLinkTests, listIdeaTests, TREE_GUARD_TESTS, treeGuardTests } from '../../tools/ci/mq-add-guard';
 
 const script = resolve('tools/ci/mq-add.sh');
+const fastPath = directTsxPath();
 
 function tempRepo(prefix: string): { repo: string; git: (...a: string[]) => string } {
   mkdirSync('.scratch', { recursive: true });
@@ -21,7 +23,7 @@ function tempRepo(prefix: string): { repo: string; git: (...a: string[]) => stri
 function run(repo: string, args: string[], env: Record<string, string | undefined> = {}) {
   return spawnSync('/bin/sh', [script, ...args], {
     cwd: repo,
-    env: { ...process.env, TTE_MQ_DIR: repo, MQ_QUEUE_FILE: '', ...env },
+    env: { ...process.env, PATH: fastPath, TTE_MQ_DIR: repo, MQ_QUEUE_FILE: '', ...env },
     encoding: 'utf8',
     timeout: 120_000,
   });
@@ -108,7 +110,7 @@ describe('mq-add.sh guard wiring', () => {
     git('commit', '-q', '--allow-empty', '-m', 'wip-marker');
     git('commit', '-q', '--allow-empty', '-m', 'Add it (wp-3)');
     writeFileSync(join(repo, 'mq.queue'), 'older\tMerge older\n');
-    const r = run(repo, ['feat']);
+    const r = run(repo, ['feat'], { PATH: process.env['PATH'] }); // the real corepack launch, end to end
     expect(r.status).toBe(0);
     expect(r.stdout.split('\n')[0]).toBe('mq-add: queued feat (row 2 of 2, oldest 0m, subject: Merge Add it (wp-3))');
     expect(readFileSync(join(repo, 'mq.queue'), 'utf8')).toBe('older\tMerge older\nfeat\tMerge Add it (wp-3)\n');
