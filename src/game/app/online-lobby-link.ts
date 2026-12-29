@@ -3,7 +3,7 @@ import { el } from '@ui/dom';
 import { PROTOCOL_VERSION, type OnlineClient, type OnlineEvent, type OnlineFailure } from '../net/ws/online-client';
 import { pingHintFromRtt } from './lobby-ping';
 import { mountLobby, type LobbyDeps, type LobbyLink, type MountedLobby } from './online-lobby';
-import { failureView } from './online-quick-model';
+import { CONNECTING_TEXT, failureView } from './online-quick-model';
 
 /** Wire order of the element byte (src/core/data/elements.ts ELEMENTS; core is only imported through the index). */
 const WIRE_ELEMENTS: readonly string[] = ['fire', 'air', 'earth', 'water', 'void'];
@@ -59,6 +59,12 @@ export interface QuickLobby {
  */
 export function startQuickLobby(o: QuickLobbyOptions): QuickLobby {
   const holder = document.createElement('div');
+  // The ask button is gone by now and the handshake can take seconds: say so until the list is there.
+  const pending = el('div', 'onlineLobby'); // the list's own card, so the line is readable over the art
+  const line = el('p', 'onlineLobbyNote', CONNECTING_TEXT);
+  line.setAttribute('role', 'status');
+  pending.append(line);
+  holder.append(pending);
   const c = o.client();
   let mounted: MountedLobby | undefined;
   let over = false;
@@ -93,6 +99,7 @@ export function startQuickLobby(o: QuickLobbyOptions): QuickLobby {
     if (over || failed) return;
     if (!r.ok) { fail(r.failure); return; }
     o.onConnected?.(c);
+    pending.remove();
     mounted = mountLobby(holder, {
       link: clientLobbyLink(c), cfg: { protocol: PROTOCOL_VERSION, sim: SIM_VERSION, flags: 1 }, now: o.now, after: o.after,
       name: o.name, element: o.element, pingHint: () => pingHintFromRtt(c.rttMs()), onState: o.onState,
