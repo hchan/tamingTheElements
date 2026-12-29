@@ -1,7 +1,7 @@
 import { SIM_VERSION } from '@core/menu-index';
 import type { Agent, ReplayFile } from '../../core';
 import { ghostAgent, type GhostSide } from './replay-ghost';
-import { versionMark } from './replay-share';
+import { matchup, versionMark } from './replay-share';
 import { TrainingDummy } from './training-dummy';
 
 /** A saved replay as the picker sees it (a structural subset of the replay store's entry). */
@@ -15,6 +15,8 @@ export interface GhostPickEntry {
 export interface GhostChoice {
   readonly id: number;
   readonly savedAt: number;
+  /** "Fiara vs Pax" (player 1 first), so saves of one day read apart; absent for a damaged header. */
+  readonly who?: string;
   /** Only its inputs are replayed, so another version's ghost does not fight as it did. */
   readonly mark?: string;
 }
@@ -22,8 +24,10 @@ export interface GhostChoice {
 /** The rows to show, in the order given (the store lists newest first). Empty when nothing is saved. */
 export function listGhostChoices(entries: readonly GhostPickEntry[], current: number = SIM_VERSION): GhostChoice[] {
   return entries.map((e) => {
-    const mark = versionMark((e.replay as Partial<ReplayFile>).header?.simVersion, current);
-    return { id: e.id, savedAt: e.savedAt, ...(mark ? { mark } : {}) };
+    const { header } = e.replay as Partial<ReplayFile>;
+    const mark = versionMark(header?.simVersion, current);
+    const who = matchup(header);
+    return { id: e.id, savedAt: e.savedAt, ...(who ? { who } : {}), ...(mark ? { mark } : {}) };
   });
 }
 

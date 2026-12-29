@@ -48,13 +48,14 @@ function localDay(ms: number): string {
   return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('\u2011');
 }
 
-/** Label of the picked replay: its place in the newest-first list and the local date it was saved on; empty when none is listed. */
+/** Label of the picked replay: its place in the newest-first list, who fought and the local date it was saved on; empty when none is listed. */
 export function ghostReplayLabel(replays: readonly ReplayChoice[], id: number | undefined): string {
   const i = id === undefined ? 0 : replays.findIndex((r) => r.id === id);
   const hit = replays[i < 0 ? 0 : i];
   if (!hit) return '';
   const date = localDay(hit.savedAt);
-  return `${i <= 0 ? 'Newest' : `Replay ${String(i + 1)} of ${String(replays.length)}`} (${date}${hit.mark ? `, ${hit.mark}` : ''})`;
+  const place = i <= 0 ? 'Newest' : `Replay ${String(i + 1)} of ${String(replays.length)}`;
+  return `${place}${hit.who ? `, ${hit.who}` : ''} (${date}${hit.mark ? `, ${hit.mark}` : ''})`;
 }
 
 /** The one Ghost row's value: Off, or the picked replay (default newest) and the side it replays. */

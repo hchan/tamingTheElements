@@ -4,6 +4,8 @@ import { teardown } from '../platform/test-hook';
 export type GameHandle = {
   destroy(removeCanvas: boolean): void;
   events: { once(event: string, fn: () => void): unknown };
+  /** Phaser's scale manager, for a screen that changes the box the game is in. */
+  scale?: { getParentBounds(): boolean; refresh(): unknown };
 };
 
 /** Phaser destroys on its next frame; keep the DOM until then so the canvas is removed by Phaser itself. */

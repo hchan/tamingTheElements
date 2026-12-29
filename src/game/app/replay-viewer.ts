@@ -100,6 +100,28 @@ function recentList(entries: readonly { readonly replay: ReplayFile }[], open: (
   return recent;
 }
 
+/**
+ * Phaser reads its box again only every 500 ms of game time, and on a window resize before this screen has moved the box, so
+ * a box changed from here is refitted at once.
+ */
+function refit(game: GameHandle | undefined): void {
+  if (game?.scale?.getParentBounds()) game.scale.refresh();
+}
+
+/**
+ * Keeps `--replay-bar-h` on the screen at the bar's height, which changes with the window and with what the bar holds: the
+ * arena is sized to end where the bar starts (replay-share.css). Returns the stop.
+ */
+function trackBarHeight(root: HTMLElement, bar: HTMLElement, changed: () => void): () => void {
+  if (typeof ResizeObserver === 'undefined') return () => undefined;
+  const observer = new ResizeObserver(() => {
+    root.style.setProperty('--replay-bar-h', `${String(bar.offsetHeight)}px`);
+    changed();
+  });
+  observer.observe(bar, { box: 'border-box' });
+  return () => { observer.disconnect(); };
+}
+
 type Open = (candidate: ReplayFile) => Promise<void>;
 type StatusLine = { textContent: string | null };
 
@@ -110,6 +132,8 @@ interface BarParts {
   readonly progress: HTMLElement;
   /** Opens the current replay again from frame 0, also once it has finished. */
   readonly restart: HTMLButtonElement;
+  /** Shows and hides the input columns, which changes the arena's width. */
+  readonly toggle: HTMLButtonElement;
 }
 
 export const REPLAY_STATUS_ID = 'replayStatus';
@@ -168,7 +192,7 @@ function buildBar(
     progress,
     back,
   );
-  return { bar, input, status, progress, restart };
+  return { bar, input, status, progress, restart, toggle };
 }
 
 interface ShareParts {
@@ -403,6 +427,7 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
   let node: HTMLElement | undefined;
   const life = { disposed: false, generation: 0 };
   const session: ViewerCtx['session'] = { game: undefined, host: undefined };
+  let stopTracking: (() => void) | undefined;
 
   return {
     mount: (container) => {
@@ -413,11 +438,14 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
       const inputs: ViewerCtx['inputs'] = { current: undefined };
       const view = { showInputs: true };
       const current: ViewerCtx['current'] = { replay: undefined };
-      const { bar, input, status, progress, restart } = buildBar(controls, inputs, view, current);
+      const { bar, input, status, progress, restart, toggle } = buildBar(controls, inputs, view, current);
       root.append(bar);
       container.append(root);
       const shareParts = buildShare();
       bar.after(shareParts.share);
+      const fitGame = (): void => { refit(session.game); };
+      stopTracking = trackBarHeight(root, bar, fitGame);
+      toggle.addEventListener('click', fitGame);
       const ctx: ViewerCtx = { deps, root, bar, status, progress, controls, inputs, view, current, life, session };
       const open: Open = (candidate) => openReplay(ctx, candidate);
 
@@ -437,6 +465,7 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
     },
     unmount: () => {
       life.disposed = true;
+      stopTracking?.();
       // Phaser removes the canvas itself on destroy, so the DOM stays until then.
       destroyGame(session.game, node);
       session.game = undefined;
