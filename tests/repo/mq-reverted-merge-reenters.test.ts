@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { directTsxPath } from '../support/direct-tsx-testkit';
 import { parseReverted, recordRevertedMerge, revertedRefusal } from '../../tools/ci/mq-reverted-shas';
 
@@ -70,6 +70,31 @@ describe('mq-reverted-shas: a reverted merge cannot re-enter through another bra
     git('checkout', '-q', 'main'); // A is still on main here (never reset): a listed sha on main is not a hit
     expect(revertedRefusal(repo, 'd', readFileSync(file, 'utf8'))).toBeUndefined();
     expect(tipA).toHaveLength(40);
+  });
+});
+
+describe('mq-reverted-shas: many recorded reverts', () => {
+  it('starts git the same few times for 60 entries, and only refuses for a sha the branch carries off main', () => {
+    const { repo, git } = tempRepo('mq-reverted-many-');
+    git('checkout', '-q', '-b', 'b');
+    git('commit', '-q', '--allow-empty', '-m', 'Carried (x-1)');
+    const carried = git('rev-parse', 'HEAD');
+    git('commit', '-q', '--allow-empty', '-m', 'Add B (b-1)');
+    git('checkout', '-q', 'main');
+    const onMain = git('rev-parse', 'main');
+    const gone = Array.from({ length: 58 }, (_, i) => `${(i + 1).toString(16).padStart(40, 'e')}  # branch=gone-${String(i)} rc=21`);
+    const text = [...gone, `${onMain}  # branch=m rc=21`, `${carried.slice(0, 9)}  # branch=x rc=21`].join('\n');
+    const trace = join(repo, 'git-trace.log');
+    vi.stubEnv('GIT_TRACE', trace);
+    let msg: string | undefined;
+    try {
+      msg = revertedRefusal(repo, 'b', text);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(msg).toBe(`mq-add: REFUSED b: contains merge-queue-reverted commit(s) not on main (rc=21):\n  ${carried.slice(0, 9)} (branch x)\nRebuild by cherry-picking \`git log --no-merges main..b\` onto fresh main (MQ_ADD_ALLOW_REVERTED=1 overrides).`);
+    expect(readFileSync(trace, 'utf8').split('\n').filter((l) => l.includes('trace: built-in: git ')).length).toBeLessThanOrEqual(2);
+    expect(revertedRefusal(repo, 'b', gone.join('\n'))).toBeUndefined(); // shas no longer in the repo
   });
 });
 
