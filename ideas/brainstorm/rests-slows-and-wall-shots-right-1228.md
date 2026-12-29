@@ -40,6 +40,7 @@ sim: yes
 `src/core/sim/systems/arcade/sudden-death-time-over.test.ts`
 `src/game/scenes/random-fight.dom.test.ts`
 `docs/FUN-DESIGN.md`
+`docs/DETERMINISM.md`
 
 ## Outcome
 
