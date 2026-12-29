@@ -1,5 +1,6 @@
 import type { MatchSetup, Transport } from '@core/index';
 import { el } from '@ui/dom';
+import type { ArenaAudio } from '../audio/arena-audio';
 import { STOPPED_EVENT } from '../boot/game-guard';
 import type { GameHandle } from './game-handle';
 import type { ArenaLaunch } from '../scenes/launch';
@@ -70,9 +71,11 @@ export async function launchOnlineArena(o: OnlineArenaOptions): Promise<OnlineAr
   o.node.classList.add(ONLINE_LIVE_CLASS);
   const mine = side === 0 ? setup.p1 : setup.p2;
   const buttons = touchButtons(mine.length >= 3 ? 3 : mine.length === 2 ? 2 : 1, mine.map((m) => isMeleeRace(m.character)));
+  let sound: ArenaAudio | undefined;
   const launch: ArenaLaunch = {
     setup,
     arcadeView: (arena, v, alpha) => {
+      sound = arena.audio;
       watchTouch(buttons, v);
       mountAimIndicator(arena, v, alpha);
       mountArenaPan(arena, v, alpha, () => getPrefs().reduceMotion, alpha);
@@ -89,7 +92,14 @@ export async function launchOnlineArena(o: OnlineArenaOptions): Promise<OnlineAr
       ...(stallTicks === undefined ? {} : { timeoutTicks: stallTicks }),
       input: netsim === undefined || netsimMod === undefined ? o.input : new netsimMod.NetsimTransport(o.input, netsim),
       ...(agent === undefined ? {} : { agent }),
-      onStatus: o.onStatus,
+      onStatus: (status, session) => {
+        // A lost or out-of-step fight never reaches the Arena's match end, which stops the music, and the arena stays up.
+        if ((status === 'forfeit' || status === 'desync') && sound) {
+          sound.audio.cutUntil = Number.POSITIVE_INFINITY;
+          sound.audio.updateDuck();
+        }
+        o.onStatus(status, session);
+      },
     },
   };
   let game: GameHandle;
