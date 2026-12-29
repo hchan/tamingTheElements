@@ -20,6 +20,7 @@ async function twoPlayers(page: Page, size: { width: number; height: number }, t
   await page.evaluate(`(() => { for (const [id, v] of Object.entries(${JSON.stringify(all)})) { const s = document.getElementById(id); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); } })()`);
   await page.getByRole('button', { name: 'Fight!' }).click();
   await waitForArena(page);
+  await page.evaluate(`window.__said = []; for (const id of ['liveRegion', 'liveRegionAssertive']) { const n = document.getElementById(id); if (n) new MutationObserver(() => { if (n.textContent) window.__said.push(id + ': ' + n.textContent); }).observe(n, { childList: true, characterData: true, subtree: true }); }`);
 }
 
 /** Steps with nobody pressing until a new round card or the results show; returns what they say. */
@@ -27,13 +28,14 @@ async function toNext(page: Page, seen: string): Promise<{ key: string; done: bo
   return page.evaluate<{ key: string; done: boolean; text: string }>(`(async () => {
     const a = window.__TTE__.arena;
     for (let i = 0; i < 900; i++) {
+      if (!window.__TTE__.arena && !document.querySelector('#arcadeResults h1')) { await new Promise((r) => setTimeout(r, 100)); continue; }
       if (document.querySelector('#arcadeResults h1')) return { key: 'results', done: true, text: document.getElementById('arcadeResults').innerText };
       const r = await a.rounds();
       const key = r.result.visible ? r.result.kicker + ' ' + r.result.title : '';
       if (key && key !== ${JSON.stringify(seen)}) return { key, done: false, text: JSON.stringify(r) };
       a.step(10);
     }
-    return { key: 'stuck', done: true, text: JSON.stringify(await a.rounds()) };
+    return { key: 'stuck', done: true, text: 'stuck' };
   })()`);
 }
 
@@ -74,7 +76,8 @@ for (const size of SIZES) {
     await expect(page.locator('#arcadeResults h1')).toBeVisible();
     await page.waitForFunction('window.__TTE__.settled()');
     await shot(page, `timeover-results-${w}`);
-    console.log(`TMP ${w} announced ${await page.evaluate<string>(LIVE)}`);
+    console.log(`TMP ${w} said ${await page.evaluate<string>(`window.__said.filter((t) => /round|match|draw|Sudden|Time|Download/i.test(t)).join(' || ')`)}`);
+    console.log(`TMP ${w} focus ${await page.evaluate<string>(`document.activeElement ? document.activeElement.id + ' ' + document.activeElement.textContent : ''`)}`);
     expect(errors).toEqual([]);
 
     await page.evaluate(`window.__orig = URL.createObjectURL; URL.createObjectURL = () => { throw new Error('refused'); };`);
@@ -82,7 +85,7 @@ for (const size of SIZES) {
     const status = page.locator('.matchEndDownloadStatus');
     await expect(status).toHaveText('Download failed. Try again.');
     await shot(page, `download-failed-${w}`);
-    console.log(`TMP ${w} status ${JSON.stringify(await status.boundingBox())} scroll ${String(await page.evaluate<number>('document.documentElement.scrollHeight'))}`);
+    console.log(`TMP ${w} status ${JSON.stringify(await status.boundingBox())} buttons ${JSON.stringify(await page.locator('#downloadReplay').boundingBox())} scroll ${String(await page.evaluate<number>('document.documentElement.scrollHeight'))}`);
     await page.evaluate(`URL.createObjectURL = window.__orig`);
     const file = page.waitForEvent('download');
     await page.locator('#downloadReplay').click();
@@ -93,7 +96,7 @@ for (const size of SIZES) {
   test(`tmp draw at ${w}`, async ({ page }) => {
     test.setTimeout(100_000);
     const errors = collectErrors(page);
-    await twoPlayers(page, size, '1', { arcadePlayer: 'fiara', arcadeEnemy: 'fiara' });
+    await twoPlayers(page, size, '1', { arcadeStage: 'water', arcadePlayer: 'fiara', arcadeEnemy: 'fiara' });
     let seen = '';
     for (let n = 0; n < 5; n++) {
       const next = await toNext(page, seen);
@@ -101,11 +104,16 @@ for (const size of SIZES) {
       seen = next.key;
       if (next.done) break;
       await shot(page, `draw-card${String(n)}-${w}`);
+      if (n === 1) {
+        console.log(`TMP ${w} banner ${await page.evaluate<string>(`(async () => { const a = window.__TTE__.arena; let r = await a.rounds(); for (let i = 0; i < 90 && !/SUDDEN/.test(r.main); i++) { a.step(5); r = await a.rounds(); } a.step(10); r = await a.rounds(); return r.main + ' / ' + r.sub + ' / ' + r.won.join('-'); })()`)}`);
+        await shot(page, `draw-sudden-${w}`);
+      }
     }
     await expect(page.locator('#arcadeResults h1')).toBeVisible();
     await page.waitForFunction('window.__TTE__.settled()');
     await shot(page, `draw-results-${w}`);
-    console.log(`TMP ${w} announced ${await page.evaluate<string>(LIVE)}`);
+    console.log(`TMP ${w} said ${await page.evaluate<string>(`window.__said.filter((t) => /round|match|draw|Sudden|Time|Download/i.test(t)).join(' || ')`)}`);
+    console.log(`TMP ${w} focus ${await page.evaluate<string>(`document.activeElement ? document.activeElement.id + ' ' + document.activeElement.textContent : ''`)}`);
     expect(errors).toEqual([]);
   });
 }
