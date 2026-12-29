@@ -281,6 +281,7 @@ export class Arena extends Phaser.Scene {
       this.agents = [this.launch.net?.agent ?? input.keyboard, input.second ?? this.launch.enemy ?? (this.session ? undefined : new RandomBot('p2'))];
       this.actionBar = input.actionBar;
       this.actionBar2 = input.actionBar2;
+      input.checkPads(); // only now does the toggle reach the pause dialog
     }
     if (this.session) {
       const session = this.session;

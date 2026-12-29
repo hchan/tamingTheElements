@@ -15,9 +15,11 @@ interface HurtRequest {
 
 /**
  * The `hitConfirmed` bookkeeping: extends the render-side hit-stop, records the hurricane / grab / strike marks on the
- * melee state and returns the hurt pose to start on the target. Mutates `clk.holdMs` and `abil` only.
+ * melee state and returns the hurt pose to start on the target. Sides are read from where the heroes were last drawn; a
+ * blow can land on the tick its attacker tags in, before any frame drew it, so then `readSimX` (which fills `s.simX`)
+ * places both by the sim instead. Mutates `clk.holdMs`, `abil` and, through `readSimX`, `s.simX` only.
  */
-export function confirmHit(e: SimEvent, s: PoseSlots, clk: PoseClock, abil: PoseMelee): HurtRequest {
+export function confirmHit(e: SimEvent, s: PoseSlots, clk: PoseClock, abil: PoseMelee, readSimX?: () => void): HurtRequest {
   const t = (e['target'] ?? -1) & (SLOTS - 1);
   const a = (e['attacker'] ?? e.sourceId) & (SLOTS - 1);
   const kind = smoothKindForDef(e['ability'] ?? -1);
@@ -26,13 +28,18 @@ export function confirmHit(e: SimEvent, s: PoseSlots, clk: PoseClock, abil: Pose
   if (kind === 'spin') abil.hurriAt[a] = clk.fxMs;
   const base = repeat ? 0 : poseHoldMs(e['strength'] ?? 0, clk.reduced);
   clk.holdMs = Math.max(clk.holdMs, base + (kind === 'lunge' && !clk.reduced ? LUNGE_HOLD_MS : 0));
+  let x = s.lx;
+  if (readSimX !== undefined && (s.have[a] !== 1 || s.have[t] !== 1)) {
+    readSimX();
+    x = s.simX;
+  }
   if (kind === 'grab' && !clk.reduced) {
     abil.squeezeAt[t] = clk.fxMs;
-    abil.squeezeDir[t] = (s.lx[a] ?? 0) >= (s.lx[t] ?? 0) ? 1 : -1;
+    abil.squeezeDir[t] = (x[a] ?? 0) >= (x[t] ?? 0) ? 1 : -1;
   }
   if (!clk.reduced && a !== t) {
     abil.strikeAt[a] = clk.fxMs;
-    abil.strikeDir[a] = (s.lx[t] ?? 0) >= (s.lx[a] ?? 0) ? 1 : -1;
+    abil.strikeDir[a] = (x[t] ?? 0) >= (x[a] ?? 0) ? 1 : -1;
   }
-  return { slot: t, dir: (s.lx[t] ?? 0) >= (s.lx[a] ?? 0) ? 1 : -1, power: (e['strength'] ?? 0) / 3 };
+  return { slot: t, dir: (x[t] ?? 0) >= (x[a] ?? 0) ? 1 : -1, power: (e['strength'] ?? 0) / 3 };
 }

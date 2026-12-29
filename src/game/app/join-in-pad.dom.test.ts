@@ -83,6 +83,9 @@ function fight(local2: boolean): ReturnType<typeof mountArenaInput> & { toggles:
     clicks: [], cleanups: offs,
   });
   cleanups.push(() => { for (const off of offs.splice(0)) off(); });
+  // The first frame's reading, before anything is pressed: what is down then counts as nothing until let go.
+  input.keyboard.pollPad();
+  input.second?.pollPad();
   return { ...input, toggles: () => toggles };
 }
 

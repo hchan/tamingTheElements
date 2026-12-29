@@ -12,6 +12,7 @@ import { join, resolve } from 'node:path';
 import { coordDir } from './coord-state';
 import { CHEAP_CHECK_LOAD_CAP } from './merge-queue-pure';
 import { recordUnverified } from './repo-unverified';
+import { queueTestEnv } from './mq-test-env';
 import { MODULE_GUARD_TESTS, PIN_TESTS, moduleGuardNeeded } from './gate-fast';
 import { mentionedRepoTestsOnDisk, specReaderTestsOnDisk, treeReaderTestsOnDisk } from './merge-queue-repo-tests';
 
@@ -131,7 +132,7 @@ export function repoTestsGuard(
   parentDir: string,
   runOnParent: (step: string[]) => unknown,
   runOnMerged?: (step: string[]) => unknown,
-  runInRoot: (step: string[]) => { status: number | null; error?: Error; signal?: string | null } = (step) => spawnSync('corepack', step, { cwd: root, timeout: repoRunCapMs(files), encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, TTE_CPU_SLOT_QUEUE: '1', TTE_CPU_SLOT_PRIORITY: 'high' } }),
+  runInRoot: (step: string[]) => { status: number | null; error?: Error; signal?: string | null } = (step) => spawnSync('corepack', step, { cwd: root, timeout: repoRunCapMs(files), encoding: 'utf8', maxBuffer: 1 << 28, env: { ...queueTestEnv(), TTE_CPU_SLOT_QUEUE: '1', TTE_CPU_SLOT_PRIORITY: 'high' } }),
   files?: readonly string[],
   mergeName: () => string = () => headName(root),
   probes: { load1?: () => number; mergeSha?: () => string } = {},

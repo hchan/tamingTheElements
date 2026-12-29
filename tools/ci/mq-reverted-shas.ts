@@ -26,11 +26,7 @@ export function parseReverted(text: string): RevertedEntry[] {
 }
 
 function git(repo: string, ...a: string[]): string {
-  return execFileSync('git', a, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 }).trim();
-}
-
-function isAncestor(repo: string, sha: string, ref: string): boolean {
-  try { execFileSync('git', ['merge-base', '--is-ancestor', sha, ref], { cwd: repo, stdio: 'ignore', timeout: 60_000 }); return true; } catch { return false; }
+  return execFileSync('git', a, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000, maxBuffer: 64 * 1024 * 1024 }).trim();
 }
 
 /** Call BEFORE main is reset: records the branch tip (second parent of the merge commit). Returns the sha, or undefined for a non-merge commit. */
@@ -49,7 +45,12 @@ export function revertedRefusal(repo: string, branch: string, text: string): str
   const tip = git(repo, 'rev-parse', branch);
   const own = entries.find((e) => e.branch === branch && tip.startsWith(e.sha));
   if (own) return `mq-add: REFUSED ${branch}: its tip ${tip.slice(0, 9)} was reverted by the queue (rc=21, cross-test red) and has no new commits since; fix the red, commit, then re-queue (MQ_ADD_ALLOW_REVERTED=1 overrides).`;
-  const hits = entries.filter((e) => e.branch !== branch && !isAncestor(repo, e.sha, 'main') && isAncestor(repo, e.sha, branch));
+  const others = entries.filter((e) => e.branch !== branch);
+  if (others.length === 0) return undefined;
+  // One listing for all entries: the branch's commits that are not on main. A sha no longer in the repo is in no list.
+  const offMain = git(repo, 'rev-list', `main..${branch}`, '--').split('\n');
+  const carried = new Set(offMain);
+  const hits = others.filter((e) => (e.sha.length === 40 ? carried.has(e.sha) : offMain.some((c) => c.startsWith(e.sha))));
   if (hits.length === 0) return undefined;
   return `mq-add: REFUSED ${branch}: contains merge-queue-reverted commit(s) not on main (rc=21):\n${hits.map((e) => `  ${e.sha.slice(0, 9)} (branch ${e.branch})`).join('\n')}\nRebuild by cherry-picking \`git log --no-merges main..${branch}\` onto fresh main (MQ_ADD_ALLOW_REVERTED=1 overrides).`;
 }

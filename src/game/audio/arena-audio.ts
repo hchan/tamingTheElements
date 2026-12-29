@@ -1,11 +1,12 @@
 import manifest from '../assets/manifest.generated.json';
-import { orPageStorage } from '../platform/storage/local-save-store';
 import { readVolumes } from '../platform/volume-setting';
 import { AudioManager, type AudioContextLike } from './audio-manager';
-import { SFX_MUTE_KEY } from './mute-key';
+import { readMuted, writeMuted } from '../platform/mute-choice';
+import { SFX_MUTE_KEY } from '../platform/mute-key';
 import { sharedTail, type TailPlayer } from './sfx';
 
 export const MUTE_STORAGE_KEY = SFX_MUTE_KEY;
+export { readMuted };
 
 export interface GestureTarget {
   addEventListener(type: string, listener: () => void, options?: { capture?: boolean }): void;
@@ -46,14 +47,6 @@ export function unlockOnFirstGesture(audio: Pick<AudioManager, 'unlock' | 'isUnl
   return dispose;
 }
 
-export function readMuted(storage: Pick<MiniStorage, 'getItem'> | undefined): boolean {
-  try {
-    return orPageStorage(storage).getItem(MUTE_STORAGE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
 export interface ArenaAudio {
   readonly audio: AudioManager;
   dispose(): void;
@@ -89,13 +82,7 @@ export function createArenaAudio(deps: ArenaAudioDeps): ArenaAudio | undefined {
     buffers,
     tail: tail.play,
     muted: readMuted(storage),
-    onMuteChange: (m) => {
-      try {
-        orPageStorage(storage).setItem(MUTE_STORAGE_KEY, m ? '1' : '0');
-      } catch {
-        // mute still applies for this session
-      }
-    },
+    onMuteChange: (m) => { writeMuted(m, storage); },
   });
   const vol = readVolumes(storage);
   audio.setBusVolume('music', vol.music);

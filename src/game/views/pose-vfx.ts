@@ -183,8 +183,8 @@ export class PoseVfx {
       .setPosition(src.x, src.y).setTint(ELEMENT_COLORS[FX_ELEMENTS[element] ?? 'void']).setDepth(src.depth - 0.1).setAlpha(AFTER_ALPHA).setVisible(true);
   }
 
-  /** Advances every effect by `dt` ms of wall time. */
-  frame(dt: number, reduced: boolean): void {
+  /** Advances every effect by `dt` ms of wall time; `drawn` holds 1 for each slot the last frame showed on stage. */
+  frame(dt: number, reduced: boolean, drawn?: Uint8Array): void {
     for (let i = 0; i < AFTER; i++) {
       if (this.aOn[i] !== 1) continue;
       const age = (this.aAge[i] ?? 0) + dt;
@@ -202,7 +202,7 @@ export class PoseVfx {
       }
     }
     for (let i = 0; i < SLOTS; i++) {
-      if ((this.gMode[i] ?? 0) !== GlowMode.none) this.glow(i, dt, reduced);
+      if ((this.gMode[i] ?? 0) !== GlowMode.none) this.glow(i, dt, reduced, drawn === undefined || drawn[i] === 1);
     }
     for (let i = 0; i < PARTS; i++) {
       if (this.on[i] !== 1) continue;
@@ -224,11 +224,17 @@ export class PoseVfx {
     }
   }
 
-  private glow(i: number, dt: number, reduced: boolean): void {
+  private glow(i: number, dt: number, reduced: boolean, onStage: boolean): void {
     const mode = this.gMode[i] ?? 0;
     const ms = reduced ? REDUCED_MS : (this.gMs[i] ?? 1);
     const age = (this.gAge[i] ?? 0) + dt;
     this.gAge[i] = age;
+    // A hero the last frame did not show (it has only just tagged in) has no box yet, or an old one: age the glow, paint nothing.
+    if (!onStage) {
+      if (age >= ms) this.gMode[i] = GlowMode.none;
+      this.gImg[i]?.setVisible(false);
+      return;
+    }
     const element = this.el[i] ?? 0;
     const x = this.cx[i] ?? 0;
     const y = this.cy[i] ?? 0;

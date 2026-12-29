@@ -5,7 +5,8 @@
  * A stray commit is one in `main..branch` (merges excluded) that is neither a `wip-marker` nor tagged with the same
  * `(<slug>)` as the branch tip, and that was already on the branch at creation (reflog; later commits are its own work): a worktree cut from a stale base carries other work. `MQ_ADD_ALLOW_STRAY=1` skips the check.
  *   tsx mq-add-guard.ts checks <branch> <repoDir>  warns on several own commits; refuses (78) files outside the idea's
- *                                                  `## Files` brief, eslint errors and red touched tests. `MQ_ADD_SKIP_CHECKS=1` skips.
+ *                                                  `## Files` brief (the idea named by the row subject's `(slug)`, else the tip's),
+ *                                                  eslint errors and red touched tests. `MQ_ADD_SKIP_CHECKS=1` skips.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -21,6 +22,7 @@ import { rolledBackRefusal } from './rolled-back-merges';
 import { timeoutGuardViolations } from './timeout-guard-scan';
 import { treeGuardTests } from './mq-add-tree-guards';
 import { recoveryHint } from './mq-add-guard-hint';
+import { queueTestEnv } from './mq-test-env';
 
 /** Exit code of the own-checks refusal (the stray-commit guard exits MQ_ADD_STRAY_COMMITS = 79; 75-77 are cpu-slot codes). */
 export const CHECKS_REFUSED = MQ_ADD_CHECKS_REFUSED;
@@ -220,7 +222,8 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
       const warn = multiCommitWarning(branch, commits, slugTag(process.argv[5] ?? ''), (sha) => git(repo, 'show', '--no-renames', '--name-only', '--format=', sha, '--').split('\n').filter(Boolean));
       if (warn) console.error(warn);
       const changed = git(repo, 'diff', '--name-only', '--diff-filter=d', `main...${branch}`, '--').split('\n').filter(Boolean);
-      const slug = commits[0] ? slugTag(commits[0].subject) : undefined;
+      // The brief is the idea the row subject names (a branch may join several ideas, its newest commit naming only one), else the newest commit's.
+      const slug = slugTag(process.argv[5] ?? '') ?? (commits[0] ? slugTag(commits[0].subject) : undefined);
       const rowSubject = process.argv[5] || (commits[0] ? `Merge ${commits[0].subject}` : '');
       const brainstormRefusal = brainstormSubjectRefusal(branch, rowSubject, changed, (s) => spawnSync('git', ['cat-file', '-e', `${branch}:ideas/brainstorm/${s}.md`], { cwd: repo, timeout: 30_000 }).status === 0);
       if (brainstormRefusal) { console.error(brainstormRefusal); process.exit(CHECKS_REFUSED); }
@@ -241,7 +244,7 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
       if (git(repo, 'rev-parse', '--show-toplevel').trim() === resolve(process.cwd()) && git(repo, 'rev-parse', '--abbrev-ref', 'HEAD').trim() === branch) {
         const ts = changed.filter((f) => /\.(ts|tsx)$/.test(f) && existsSync(join(repo, f)));
         const tests = ts.filter((f) => /\.test\.ts$/.test(f));
-        const run = (cmd: string[]): number => spawnSync('corepack', ['pnpm', '-s', 'exec', ...cmd], { cwd: repo, stdio: 'inherit', timeout: 600_000 }).status ?? 1;
+        const run = (cmd: string[]): number => spawnSync('corepack', ['pnpm', '-s', 'exec', ...cmd], { cwd: repo, stdio: 'inherit', timeout: 600_000, env: queueTestEnv() }).status ?? 1;
         if (ts.length > 0 && run(['eslint', ...ts]) !== 0) { console.error(`mq-add: REFUSED ${branch}: eslint failed on changed files`); process.exit(CHECKS_REFUSED); }
         if (tests.length > 0 && run(['vitest', 'run', ...tests]) !== 0) { console.error(`mq-add: REFUSED ${branch}: touched tests failed`); process.exit(CHECKS_REFUSED); }
         for (const g of treeGuardTests(changed, (f) => existsSync(join(repo, f)))) {
