@@ -207,6 +207,7 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
     const upSince = Date.now();
     const lastStderr: string[] = [];
     log(`preview started pid=${String(c.pid)}`);
+    const stderrEnded = new Promise<void>((res) => c.stderr.once('close', () => res()));
     c.stderr.on('data', (d: Buffer) => {
       process.stderr.write(d);
       lastStderr.push(...d.toString().split('\n').filter((l) => l.trim() !== ''));
@@ -214,7 +215,16 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
     });
     c.on('exit', (code, signal) => {
       if (stopping || c !== child) return;
-      void onExit(code, signal, Date.now() - upSince, lastStderr);
+      const uptimeMs = Date.now() - upSince;
+      // `exit` can come before the last of stderr, which says why it died; `close` alone could wait for ever.
+      let bound: NodeJS.Timeout | undefined;
+      const timedOut = new Promise<void>((res) => {
+        bound = setTimeout(res, timing.stderrDrainMs);
+      });
+      void Promise.race([stderrEnded, timedOut]).then(() => {
+        clearTimeout(bound);
+        if (!stopping) void onExit(code, signal, uptimeMs, lastStderr);
+      });
     });
   };
 

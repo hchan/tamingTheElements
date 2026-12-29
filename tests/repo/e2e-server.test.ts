@@ -259,6 +259,23 @@ describe('e2e-server supervisor (fake vite)', () => {
     expect(readFileSync(lsofArgs, 'utf8')).toContain(`-iTCP:${readFileSync(join(work, 'badport'), 'utf8')} `);
   });
 
+  // Node may emit a preview's `exit` before all of its stderr has arrived: the move depends on that text.
+  it('H4: a "port in use" line that arrives after the preview exit still moves the preview', async () => {
+    // A wide drain bound: the late line must not have to beat the default one on a loaded machine.
+    const timing = JSON.stringify({ ...(JSON.parse(FAST) as Record<string, number>), stderrDrainMs: 5_000 });
+    const s = await launch({ FAKE_MODE: 'late-stderr', TTE_E2E_SERVER_TIMING: timing });
+    await waitLive(s, () => answers(s.port), 'port answers after the late line');
+    const firstExit = logText(s).split('\n').find((l) => l.includes('preview EXITED'));
+    expect(firstExit, logText(s)).toContain('stderr says: port in use');
+    expect(logText(s)).toContain('moved the preview to internal port');
+  });
+
+  it('H5: a child that keeps the preview stderr open does not hold back the port move', async () => {
+    const s = await launch({ FAKE_MODE: 'held-stderr' });
+    await waitFor(s, () => answers(s.port), 'port answers while the stderr pipe is still open', 10_000);
+    expect(logText(s)).toContain('moved the preview to internal port');
+  });
+
   // Starts before the SIGTERM are not B's business: on a loaded machine the first preview may find its port taken and start again
   // (the second case forces that). B is about what follows the SIGTERM: a clean stop and no further start.
   for (const [name, env] of [

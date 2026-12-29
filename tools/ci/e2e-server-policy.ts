@@ -28,6 +28,8 @@ export interface Timing {
   maxRestarts: number;
   /** stop(): SIGTERM, then SIGKILL after this long. */
   stopGraceMs: number;
+  /** After the preview exits, the longest wait for the rest of its stderr (a child of it may hold the pipe open). */
+  stderrDrainMs: number;
 }
 
 export const DEFAULT_TIMING: Timing = {
@@ -45,6 +47,7 @@ export const DEFAULT_TIMING: Timing = {
   fastFailLimit: 20,
   maxRestarts: 50,
   stopGraceMs: 2_000,
+  stderrDrainMs: 500,
 };
 
 /** Defaults, overridden by the tests-only TTE_E2E_SERVER_TIMING JSON (validated: known keys, finite non-negative numbers). */

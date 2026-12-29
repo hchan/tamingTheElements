@@ -16,6 +16,8 @@ Fixed, a real defect on the same path: with the hold front on, the supervisor aw
 
 A timed-out wait in the test now prints the supervisor log at once, so a run that is cut off keeps it.
 
-Still open, seen by reading only: the supervisor classifies the failure on the preview's `exit`, which Node may emit before its stderr is read; the port would then not move.
+Also fixed: the supervisor classified the failure on the preview's `exit`, before its stderr had to be complete, so a late "port in use" line was missed and the same port retried. It now waits for stderr to end, at most 500 ms (`stderrDrainMs`), so a child holding the pipe cannot stall it.
 
-Test: `tests/repo/e2e-server.test.ts` H3 (a fake `lsof` that hangs; fails on the old code) and "a timed-out wait prints the supervisor log at once".
+Measured with a forced late line (artificial; not seen with real vite or in the stress runs): under the test's timing the old code gave up after 4 misses, 0.3 s after the first start, so this cannot make H2's 60 s. Estimate from the default delays, not run: 9 misses in a row would exceed 60 s on one port, and it would give up at 20, after about 211 s.
+
+Test: `tests/repo/e2e-server.test.ts` H3 (a fake `lsof` that hangs), H4 (late line), H5 (pipe held open; fails if the wait is unbounded) and "a timed-out wait prints the supervisor log at once".
