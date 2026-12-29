@@ -3,7 +3,7 @@ import { cameraSpan, chipCovered, onGem, publishAvoid } from './terrain-view-uti
 import { EntityFlag, RoundPhase, type RenderCharacter, type RenderView, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 import {
-  addSpark, chipProbe, createSparkPool, destroyParts, drawBackdrops, drawSparks, hasVoidFighter, layoutChanged, createBadge, makeTerrainParts, mountLayers, scanEvents, type EventClocks,
+  addSpark, chipProbe, createSparkPool, destroyParts, drawBackdrops, drawSparks, hasVoidFighter, layoutChanged, createBadge, makeTerrainParts, mountLayers, scanEvents, sizeTerrainTexts, type EventClocks,
 } from './terrain-view-frame';
 import { hex } from './color-css';
 import { LABEL_COLOR, icon } from './terrain-chip-icons';
@@ -247,8 +247,7 @@ export function mountTerrainView(
   /** How many fighters stand over each chip now (the chip fades out of their way). */
   const chipNear = new Uint8Array(MAX_PATCHES);
   const viewRect = { x: 0, y: 0, w: ARENA_W, h: ARENA_H };
-  const bodyTrack = createBodyTracker(arena);
-  const bodyBox = bodyTrack.box;
+  const bodyTrack = createBodyTracker(arena); const bodyBox = bodyTrack.box;
   /** The one patch whose chip shows (the others' chips stay laid out but hidden; see chipOwner). */
   let chipOwnerIdx = -1;
   const chipAlpha = new Float64Array(MAX_PATCHES);
@@ -283,6 +282,7 @@ export function mountTerrainView(
     /** The element scenery's stage: 0 (none) in the Void's arena. */
     const scenery = voidFight ? 0 : stage;
     const count = Math.min(MAX_PATCHES, ar.patchCount);
+    if (sizeTerrainTexts(p, hud)) Object.assign(drawn, { count: -1, badge: ' ' }); // new word sizes: chips and plate repaint
     // The static art, only when the layout changed.
     if (layoutChanged(drawn, stage, count, ar.patches)) {
       drawFloorArt(p, stage, count, ar.patches, highContrast);

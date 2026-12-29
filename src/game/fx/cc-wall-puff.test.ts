@@ -5,7 +5,7 @@ import {
 } from '@core/index';
 import { describe, expect, it } from 'vitest';
 import { makePaint } from './cc-view-painters-testkit';
-import { onTeam, visitHero } from './cc-view-painters';
+import { GRIT_COLOR, onTeam, PUFF_COLOR, visitHero } from './cc-view-painters';
 
 const PF = arcadePlayfield();
 const W = 80;
@@ -72,7 +72,8 @@ function fight(foe: [number, number], at: [number, number], reducedMotion = fals
     }
     return undefined;
   };
-  const puffs = (): { x: number; y: number; sx: number }[] => arena.imgs.filter((i) => i.frame === 'puff' && i.visible).map(({ x, y, sx }) => ({ x, y, sx }));
+  const puffs = (): { frame: string; x: number; y: number; sx: number; alpha: number }[] =>
+    arena.imgs.filter((i) => i.visible && (i.tint === PUFF_COLOR || i.tint === GRIT_COLOR)).map(({ frame, x, y, sx, alpha }) => ({ frame, x, y, sx, alpha }));
   const between = (p: number): void => { part = p; };
   return { w, paint, draw, between, fly, bounce, puffs, kb: (): [number, number] => [a[hero(1, ArcadeE.kbVx)] ?? 0, a[hero(1, ArcadeE.kbVy)] ?? 0] };
 }
@@ -157,8 +158,7 @@ describe('wall-bounce puff', () => {
     expect(p.y).toBeCloseTo(wall === 'top' ? p.top : p.bottom, 0);
     expect(p.x).toBeCloseTo((p.left + p.right) / 2, 0);
     expect(p.dir).toBe(0);
-    const [a, b] = f.puffs();
-    expect(a?.x).not.toBe(b?.x);
+    expect(new Set(f.puffs().map((i) => i.x)).size).toBeGreaterThan(3);
   });
 
   it('a diagonal throw into a corner puffs in that corner', () => {
@@ -183,15 +183,40 @@ describe('wall-bounce puff', () => {
     expect(f.paint.sPuff).toBe(0);
   });
 
+  // A hero on a side wall stands on the screen edge: a puff centred on that edge was half off screen, and the soft `puff`
+  // gradient could not be seen over a stone hero in a real picture.
+  it.each([
+    ['left', PF.x + 40, -HEAVY, false],
+    ['right', MAX_X - 20, HEAVY, false],
+    ['right, Reduce motion', MAX_X - 20, HEAVY, true],
+  ])('the %s wall dust is a solid cloud on the play side of the wall, touching it and spread along it', (wall, x, vx, reduced) => {
+    const f = fight([PF.x + 700, MID_Y], [x, MID_Y], reduced);
+    f.fly(vx, 0);
+    expect(f.bounce()).toBeDefined();
+    const all = f.puffs();
+    const cloud = all.filter((p) => p.frame === 'mote');
+    expect(cloud.length).toBeGreaterThanOrEqual(6);
+    expect(all.filter((p) => p.frame === 'chip').length).toBeGreaterThanOrEqual(3);
+    // A mote's drawn disc is 13 px of its 32 px cell.
+    const gaps = cloud.map((p) => (wall === 'left' ? p.x - p.sx * 13 - PF.x : PF.x + PF.w - p.x - p.sx * 13));
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(-0.01);
+    expect(Math.min(...gaps)).toBeLessThanOrEqual(1);
+    const ys = cloud.map((p) => p.y);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThanOrEqual(80);
+    expect(Math.max(...cloud.map((p) => p.sx * 26))).toBeGreaterThanOrEqual(44);
+    for (const p of cloud) expect(p.alpha).toBeGreaterThanOrEqual(0.75);
+  });
+
   it('Reduce motion keeps the puff where it started', () => {
     const f = fight([MAX_X - 400, MID_Y], [MAX_X - 20, MID_Y], true);
     f.fly(HEAVY, 0);
     onRight(f.bounce());
-    const first = f.puffs();
-    expect(first).toHaveLength(2);
+    const places = (): number[][] => f.puffs().map((p) => [p.x, p.y, p.sx]);
+    const first = places();
+    expect(first).toHaveLength(10);
     step(f.w, [0, 0]);
     step(f.w, [0, 0]);
     f.draw();
-    expect(f.puffs()).toEqual(first);
+    expect(places()).toEqual(first);
   });
 });

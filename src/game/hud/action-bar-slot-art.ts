@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { crisp, phoneBoost } from '../boot/viewport';
+import { crisp, followFontPx, phoneBoost } from '../boot/viewport';
 import { getPrefs } from '../platform/a11y/prefs';
 import { lookup } from '../views/projectile-view';
 import { wearAiIcon } from './ability-icon-art';
@@ -141,8 +141,9 @@ export abstract class ActionBarSlotArt {
 
   /** Dressed bar: the key centred in its corner badge and the label centred in the strip, each shrunk (never past 1) to fit its own box. */
   protected dressedText(i: number, s: ActionSlot): void {
+    const sized = (px: number): number => Math.round(px * phoneBoost(this.scene, SLOT_LABEL_BOOST_MAX));
     const style = (px: number, color: string): Phaser.Types.GameObjects.Text.TextStyle => crisp(this.scene, {
-      fontFamily: HUD_FONT, fontSize: `${String(Math.round(px * phoneBoost(this.scene, SLOT_LABEL_BOOST_MAX)))}px`, fontStyle: 'bold', color, stroke: '#0a0806', strokeThickness: 2,
+      fontFamily: HUD_FONT, fontSize: `${String(sized(px))}px`, fontStyle: 'bold', color, stroke: '#0a0806', strokeThickness: 2,
     });
     let key = this.texts[i];
     if (!key) {
@@ -154,6 +155,8 @@ export abstract class ActionBarSlotArt {
       note = this.scene.add.text(0, 0, '', style(14, '#e0d8c6')).setOrigin(0.5, 0.5).setDepth(101);
       this.notes[i] = note;
     }
+    followFontPx(key, sized(13));
+    followFontPx(note, sized(14));
     const p = slotParts(s.x, s.y, s.size, s.label.length);
     const fit = (t: Phaser.GameObjects.Text, w: number, h: number): number => Math.min(1, (w - 2) / Math.max(1, t.width), (h - 1) / Math.max(1, t.height));
     if (key.text !== s.label) key.setText(s.label);
@@ -174,9 +177,10 @@ export abstract class ActionBarSlotArt {
       this.dressedText(i, s);
       return;
     }
+    const sizePx = Math.round((this.mirror ? 14 : 16) * phoneBoost(this.scene, SLOT_LABEL_BOOST_MAX));
     let t = this.texts[i];
     if (!t) {
-      const size = `${String(Math.round((this.mirror ? 14 : 16) * phoneBoost(this.scene, SLOT_LABEL_BOOST_MAX)))}px`;
+      const size = `${String(sizePx)}px`;
       t = this.scene.add.text(
         0, 0, '',
         crisp(this.scene, this.styled
@@ -186,6 +190,7 @@ export abstract class ActionBarSlotArt {
       t.setDepth(101);
       this.texts[i] = t;
     }
+    followFontPx(t, sizePx);
     const line = s.note === '' ? s.label : `${s.label}\n${s.note}`;
     if (t.text !== line) t.setText(line);
     // A note wider than its slot ("Trap 0/2", "Ember 12s") is squeezed to fit, so it never runs into the next slot's key or note.

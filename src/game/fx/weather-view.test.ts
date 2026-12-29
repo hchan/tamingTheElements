@@ -46,11 +46,13 @@ interface Fake {
   calls: string[];
   alpha: number;
   pos: [number, number];
+  /** Font size of a text: the style's, then the last setFontSize. */
+  px: number;
 }
 
 /** A game object whose every setter chains; graphics record their draw calls (cleared by `clear`). */
 function fakeObject(kind: string, made: Fake[]): Fake {
-  const o: Fake = { kind, visible: true, text: '', width: 0, height: 34, scale: 1, destroyed: false, calls: [], alpha: 1, pos: [0, 0] };
+  const o: Fake = { kind, visible: true, text: '', width: 0, height: 34, scale: 1, destroyed: false, calls: [], alpha: 1, pos: [0, 0], px: 0 };
   const record: Record<string, (...a: never[]) => void> = {
     setVisible: (v: boolean) => { o.visible = v; },
     setText: (t: string) => { o.text = t; o.width = t.length * 17; },
@@ -58,6 +60,7 @@ function fakeObject(kind: string, made: Fake[]): Fake {
     clear: () => { o.calls = []; },
     setAlpha: (a: number) => { o.alpha = a; },
     setPosition: (x: number, y: number) => { o.pos = [x, y]; },
+    setFontSize: (px: number) => { o.px = px; },
   };
   const proxy: Fake = new Proxy(o, {
     get(target, key: string) {
@@ -82,12 +85,12 @@ function fakeScene(): { scene: Phaser.Scene; events: Emitter; made: Fake[] } {
   const scene = {
     events,
     registry: { get: (k: string) => reg.get(k), set: (k: string, v: unknown) => void reg.set(k, v) },
-    scale: { width: 1280, displaySize: { width: 1280 } },
+    scale: { width: 1280, height: 720, displaySize: { width: 1280 } },
     cameras: { main: { worldView: { x: 0, width: 1280 } } },
     sys: { isActive: () => true },
     textures: { exists: () => true },
     // Particle emitters are not counted with the Graphics and Texts (see weather-particles.test.ts for their rules).
-    add: { graphics: () => fakeObject('graphics', made), text: () => fakeObject('text', made), particles: () => fakeObject('particles', []) },
+    add: { graphics: () => fakeObject('graphics', made), text: (_x: number, _y: number, _t: string, style?: { fontSize?: string }) => { const t = fakeObject('text', made); t.px = parseFloat(style?.fontSize ?? '0'); return t; }, particles: () => fakeObject('particles', []) },
   } as unknown as Phaser.Scene;
   return { scene, events, made };
 }
@@ -440,5 +443,28 @@ describe('super banner overlap', () => {
     m.frame();
     expect(alphas()).toContain(1);
     expect(alphas().filter((a) => a === 0)).toEqual([]);
+  });
+});
+
+describe('weather words and the window size (hud-text-after-resize-1229)', () => {
+  it('re-sizes the label and the chip and repaints their plates, 1280 to 640 and back', () => {
+    const m = mount();
+    m.arcade.weatherCharge[0] = 600;
+    m.frame();
+    m.cast(100, Weather.rain);
+    m.frame();
+    const [badge, label, , , , bar, chip] = m.hud.made;
+    const scale = m.hud.scene.scale.displaySize as { width: number };
+    const look = (): { label?: number; chip?: number; badgePainted: boolean; chipPainted: boolean } => {
+      for (const g of [badge, bar]) if (g) g.calls = [];
+      m.frame();
+      return { label: label?.px, chip: chip?.px, badgePainted: badge?.calls.includes('fillRect') === true, chipPainted: bar?.calls.includes('fillRect') === true };
+    };
+    expect(look()).toEqual({ label: 28, chip: 18, badgePainted: false, chipPainted: false });
+    scale.width = 640;
+    expect(look()).toEqual({ label: 39, chip: 21, badgePainted: true, chipPainted: true });
+    expect(look()).toEqual({ label: 39, chip: 21, badgePainted: false, chipPainted: false });
+    scale.width = 1280;
+    expect(look()).toEqual({ label: 28, chip: 18, badgePainted: true, chipPainted: true });
   });
 });
