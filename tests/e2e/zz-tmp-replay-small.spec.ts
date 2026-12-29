@@ -79,11 +79,17 @@ test('temporary look at the replay viewer', async ({ page }) => {
 
   for (const [w, h] of [[1280, 720], [640, 360], [1280, 500], [900, 450], [1280, 400]] as const) {
     await page.setViewportSize({ width: w, height: h });
-    await page.waitForFunction(`(() => { const c = document.querySelector('#game canvas').getBoundingClientRect(); return c.bottom <= document.querySelector('.replayBar').getBoundingClientRect().top + 2; })()`, undefined, { timeout: 5_000 }).catch(() => undefined);
+    await page.waitForFunction(`(() => { const c = document.querySelector('#game canvas').getBoundingClientRect(); const g = document.querySelector('#game').getBoundingClientRect();
+      return (Math.abs(c.width - g.width) < 3 || Math.abs(c.height - g.height) < 3) && c.width <= g.width + 2 && c.height <= g.height + 2; })()`, undefined, { timeout: 8_000 }).catch(() => say('canvas never fitted', [w, h]));
     say(`layout ${w}x${h}`, await layout(page));
     await page.screenshot({ path: `${dir}/top-${w}x${h}.png` });
     await page.evaluate(`scrollTo(0, 1e6)`);
     await page.screenshot({ path: `${dir}/end-${w}x${h}.png` });
+    say(`end overlaps ${w}x${h}`, await page.evaluate(`(() => {
+      const r = (e) => e.getBoundingClientRect();
+      const over = [r(document.querySelector('.replayBar')), ...[...document.querySelectorAll('#inputDisplay:not([hidden]) .inputCol')].map(r)];
+      return [...document.querySelectorAll('.replayShare > *')].filter((e) => { const b = r(e); return over.some((o) => b.left < o.right - 1 && b.right > o.left + 1 && b.top < o.bottom - 1 && b.bottom > o.top + 1); }).map((e) => e.id);
+    })()`));
     await page.evaluate(`scrollTo(0, 0)`);
     say(`reach ${w}x${h}`, await reach(page));
     say(`tab ${w}x${h}`, await tabWalk(page));
@@ -111,11 +117,20 @@ test('temporary look at the replay viewer', async ({ page }) => {
   say('then play', await state(page));
 
   await page.locator('#replayFile').setInputFiles(file('random-vs-random'));
+  await page.locator('#replayProgress').filter({ hasText: '/ 1500' }).waitFor();
   await page.locator('#replayStatus').filter({ hasText: 'Playing 1x' }).waitFor();
+  // Columns full of history, on the shortest window: the picture shows whether they fit above the bar.
+  await page.locator('#replayInputs').click();
+  await page.setViewportSize({ width: 640, height: 360 });
+  await page.waitForFunction(`document.querySelectorAll('#inputList1 li').length >= 6 || document.querySelectorAll('#inputList2 li').length >= 6`, undefined, { timeout: 40_000 }).catch(() => say('short history', true));
+  await page.locator('#replayPause').click();
+  await page.screenshot({ path: `${dir}/history-640x360.png` });
+  await page.locator('#replayPlay').click();
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.locator('#replay2x').click();
   await page.locator('#replayStatus').filter({ hasText: 'Playing 2x' }).waitFor();
   await page.locator('#replayRestart').click();
-  await page.locator('#replayStatus').filter({ hasText: 'Playing' }).waitFor();
+  await page.locator('#replayProgress').filter({ hasText: /frame \d{1,2} \// }).waitFor();
   say('2x then restart', await state(page));
   await page.locator('#replay2x').click();
   await page.locator('#replayStatus').filter({ hasText: 'finished' }).waitFor({ timeout: 90_000 });

@@ -311,12 +311,12 @@ a.menuLink {
   margin: 0;
   padding-block: 0.1em;
 }
-/* At 200% zoom (640x360) the bar was 273px tall and covered Copy replay text / link: a small heading, and the bar scrolls rather than
-   climbing over the buttons at the top of the page. */
+/* A short window (200% zoom is 640x360): a small heading, and the bar scrolls rather than taking more than two fifths of the
+   height, which the arena (sized to end where the bar starts, replay-share.css) needs. */
 @media (max-height: 500px) {
   #replayViewer .replayBar {
     box-sizing: border-box;
-    max-height: calc(100dvh - 128px);
+    max-height: 40dvh;
     overflow-y: auto;
   }
   /* The title gives its place to the controls (two rows, not three); screen readers still have it. */

@@ -265,11 +265,12 @@ describe('replay viewer screen', () => {
     first?.attach(controls);
     const hint = 'Replay finished. Press Restart or Play to watch it again.';
     first?.onStatus(status({ state: 'ok', tick: 100 }));
-    for (const id of ['replayStep', 'replayPause', 'replayHalf', 'replay1x', 'replay2x']) {
+    for (const [id, at] of [['replayStep', ''], ['replayPause', ''], ['replayHalf', ' at 0.5x'], ['replay2x', ' at 2x'], ['replay1x', ' at 1x']] as const) {
       $(REPLAY_STATUS_ID).textContent = 'Replay finished';
       $(id).click();
-      expect($(REPLAY_STATUS_ID).textContent, id).toBe(hint);
+      expect($(REPLAY_STATUS_ID).textContent, id).toBe(`Replay finished. Press Restart or Play to watch it again${at}.`);
     }
+    $(REPLAY_STATUS_ID).textContent = hint;
     expect(calls).toEqual([]);
     // The playback goes on reporting: the answer stays, and the bar does not say "finished" twice.
     first?.onStatus(status({ state: 'ok', tick: 100 }));
@@ -291,6 +292,35 @@ describe('replay viewer screen', () => {
     $('replayPlay').click();
     expect(calls).toEqual(['step', 'paused']);
     expect(h.created).toHaveLength(2);
+  });
+
+  it('keeps the chosen speed through Restart, Play after the end and the next fight', async () => {
+    mount();
+    await chooseFile(JSON.stringify(replayOf()));
+    const speeds: number[] = [];
+    const attach = (n: number): void => {
+      h.created[n]?.launch.playback?.attach({ setSpeed: (s) => speeds.push(s), setPaused: () => undefined, step: () => undefined });
+    };
+    attach(0);
+    expect(speeds).toEqual([]);
+    $('replay2x').click();
+    $('replayRestart').click();
+    await flush();
+    attach(1);
+    expect(speeds).toEqual([2, 2]);
+
+    // Picked once the replay is over: taken for the next playback, and the line says so.
+    h.created[1]?.launch.playback?.onStatus(status({ state: 'ok', tick: 100, speed: 2 }));
+    $('replayHalf').click();
+    expect($(REPLAY_STATUS_ID).textContent).toBe('Replay finished. Press Restart or Play to watch it again at 0.5x.');
+    $('replayPlay').click();
+    await flush();
+    attach(2);
+    expect(speeds).toEqual([2, 2, 0.5]);
+
+    await chooseFile(JSON.stringify(replayOf(SIM_VERSION, 200)));
+    attach(3);
+    expect(speeds).toEqual([2, 2, 0.5, 0.5]);
   });
 
   it('after a replay stops matching the fight, Step says that and not that it finished', async () => {
