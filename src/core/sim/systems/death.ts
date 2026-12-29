@@ -1,8 +1,10 @@
+import { RunEnd } from '../../data/arcade';
 import type { Command } from '../commands';
 import { SimEventKind, type EventSink } from '../events';
 import { EntityFlag, EntityKind, MAX_ENTITIES } from '../state';
 import type { SimWorld } from '../world';
 import { isArcade } from '../clock';
+import { endRun } from './arcade/run-move';
 import { nextAliveTeammate, performSwap } from './swap';
 
 /**
@@ -35,6 +37,8 @@ export function deathSystem(
     s.h[id] = 0;
     const team = s.team[id] ?? 0;
     sink.emit(id, SimEventKind.died, { team });
+    // A run ends with its hero. With no partner nothing else would: `runTick` only steps the hero in play.
+    endRun(s, sink, id, RunEnd.interrupted);
     if (!wasActive) continue;
     const next = nextAliveTeammate(world, team, id);
     if (next >= 0) performSwap(world, sink, team, id, next);

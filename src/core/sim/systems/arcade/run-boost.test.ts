@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RunEnd } from '../../../data/arcade';
+import { RUN_BREAK_HOLD_TICKS, RunEnd } from '../../../data/arcade';
 import { characterId } from '../../../data/ids';
 import { DEFAULT_SIM_FLAGS, flagBit } from '../../../flags';
 import { isFrozen, now } from '../../clock';
@@ -42,7 +42,7 @@ function untilEnded(world: SimWorld, cmd: Command = 0): { ended: SimEvent; tick:
 /** A scripted fight that taps Run while free, in hit-stop and stunned; returns a digest of every tick's state hash. */
 function scriptedFight(): { digest: number; free: number; frozen: number; stunned: number; starts: number } {
   const world = skipIntro(createMatch({
-    simVersion: 24, seed: 9, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true }, chapter: 1, difficulty: 1,
+    simVersion: 24, seed: 9, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, experimentalRunBoost: false, experimentalRunStunBreak: false }, chapter: 1, difficulty: 1,
     p1: [{ character: characterId('fiara'), xp: 1 }],
     p2: [{ character: characterId('pax'), xp: 1 }],
   }));
@@ -91,9 +91,9 @@ describe('boosted run and stun break, switched off', () => {
 });
 
 describe('boosted run (flag experimentalRunBoost)', () => {
-  it('both flags are off by default and take world flag bits 1 and 2', () => {
-    expect(DEFAULT_SIM_FLAGS.experimentalRunBoost).toBe(false);
-    expect(DEFAULT_SIM_FLAGS.experimentalRunStunBreak).toBe(false);
+  it('both flags are on by default and take world flag bits 1 and 2', () => {
+    expect(DEFAULT_SIM_FLAGS.experimentalRunBoost).toBe(true);
+    expect(DEFAULT_SIM_FLAGS.experimentalRunStunBreak).toBe(true);
     expect([flagBit('experimentalRunBoost'), flagBit('experimentalRunStunBreak')]).toEqual([1 << 1, 1 << 2]);
   });
 
@@ -113,7 +113,7 @@ describe('boosted run (flag experimentalRunBoost)', () => {
   it('is ready 250 ticks after a broken or interrupted run too', () => {
     const broken = duel('fiara');
     step(broken, [Cmd.run, 0]);
-    step(broken, [0, 0]);
+    for (let i = 0; i < RUN_BREAK_HOLD_TICKS; i++) step(broken, [0, 0]);
     const b = untilEnded(broken, Cmd.run);
     expect(b.ended).toMatchObject({ reason: RunEnd.broken });
     expect(at(broken, ArcadeE.runReadyAt)).toBe(b.tick + 250);

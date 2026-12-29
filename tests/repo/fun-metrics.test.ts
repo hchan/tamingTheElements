@@ -167,8 +167,8 @@ describe('run-match rule options', () => {
 
   it('names super damage', () => {
     const r = runMatch({ ...base, raceA: 'fiara', raceB: 'morblass', ruleset: 'arcade' });
-    expect(r.fun?.supers).toBe(7); // SIM_VERSION 189 (the computer opponent hits instead of dancing; Morblass super 750, Ouroth life 7298); was 5; was 9 before the stand-still rules went live (SIM_VERSION 185); 12 before the Guard feint went live (SIM_VERSION 182), 9 before Orbs went live (SIM_VERSION 181), 7 before the Homing gem fix (SIM_VERSION 171)
-    expect(r.damageByAbility[SUPER_SOURCE]).toBeCloseTo(1066.83, 2); // SIM_VERSION 189 (the computer opponent hits instead of dancing; Morblass super 750, Ouroth life 7298); was 850.3 at SIM_VERSION 186 (day-phase damage live); was 833.8; was 1321.98 before SIM_VERSION 185; 1765.5 before the Guard feint went live (SIM_VERSION 182); 1350.8 before Orbs went live (SIM_VERSION 181); 980.87 before SIM_VERSION 171
+    expect(r.fun?.supers).toBe(7); // Run on by default (run-boost-and-stun-break-1227; 7 with it off since SIM_VERSION 189, 5 before); was 9 before the stand-still rules went live (SIM_VERSION 185); 12 before the Guard feint went live (SIM_VERSION 182), 9 before Orbs went live (SIM_VERSION 181), 7 before the Homing gem fix (SIM_VERSION 171)
+    expect(r.damageByAbility[SUPER_SOURCE]).toBeCloseTo(1201.324, 2); // Run on by default (run-boost-and-stun-break-1227; 1066.83 with it off since SIM_VERSION 189, 850.3 before); SIM_VERSION 186 (day-phase damage live); was 833.8; was 1321.98 before SIM_VERSION 185; 1765.5 before the Guard feint went live (SIM_VERSION 182); 1350.8 before Orbs went live (SIM_VERSION 181); 980.87 before SIM_VERSION 171
   });
 
   it('the scripted agent (Arcade layer included) rewinds with save/load through JSON', () => {

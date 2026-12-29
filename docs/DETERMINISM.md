@@ -244,7 +244,7 @@ combo through the entrance attack, a KO entrance, a round that ends only when bo
 
 ## Feature flags in replay headers
 
-Sim flags (`SimFlags`, `src/core/flags.ts`, all default off) change the simulation, so they are recorded in the replay header
+Sim flags (`SimFlags`, `src/core/flags.ts`; all default off except the two finished Run switches, `experimentalRunBoost` and `experimentalRunStunBreak`) change the simulation, so they are recorded in the replay header
 as `encodeFlags` output (sorted names of enabled flags, joined by `,`) and `decodeFlags` throws on an unknown name so a replay
 never silently drops a flag. In the world state, `flagBits` (`src/core/flags.ts`) sets bit `i` for `FLAG_NAMES[i]` (sorted
 names, at most 16); internal world bits (`CAPTURE_GRANTED_BIT`, `WORLD_ENDED_BIT`) sit at bit 16 and up. Adding a flag
