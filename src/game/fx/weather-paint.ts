@@ -103,9 +103,10 @@ const labelPx = (hud: Phaser.Scene): number => Math.round(LABEL_PX * Math.min(1.
 const chipPx = (hud: Phaser.Scene): number => Math.round(Math.min(24, Math.max(CHARGE_PX, 10.5 / ((coreDisplayWidth(hud) || 1280) / 1280))));
 
 /** Re-sizes the boosted words for the window as it is now (resize, full screen). */
-export function sizeWeatherTexts(p: WeatherParts, hud: Phaser.Scene): void {
-  followFontPx(p.label, labelPx(hud));
-  followFontPx(p.chip, chipPx(hud));
+export function sizeWeatherTexts(p: WeatherParts, hud: Phaser.Scene): boolean {
+  const label = followFontPx(p.label, labelPx(hud));
+  const chip = followFontPx(p.chip, chipPx(hud));
+  return label || chip;
 }
 
 /** Makes every object of the view (two Arena Graphics, the Hud Graphics and Texts). */
