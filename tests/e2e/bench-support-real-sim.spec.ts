@@ -5,13 +5,18 @@ import { START, collectErrors } from './parity/helpers';
 import { waitFor, waitForArena } from './support/wait';
 
 // Real-sim proof of the bench support markers: NO `__TTE__.benchSupport` injection. A 2v2 Arcade match is stepped with the
-// partner chords (Cmd.down held, then Cmd.elemental = heal / Cmd.cleanse = cleanse) and the sim's own events reach the chips
-// through the Arena feed. Cmd bits are the stable input format (down 2, cleanse 512, elemental 1024, swap2 256).
+// partner chords (Cmd.down held, then Cmd.elemental = heal / Cmd.cleanse = cleanse) and tags (Cmd.swap1, the only tag in
+// 2v2), and the sim's own events reach the chips through the Arena feed. Cmd bits are the stable input format (down 2,
+// swap1 128, cleanse 512, elemental 1024). A support chord and a tag are never taken on one tick (the cast keeps the hero
+// busy), so the same-tick case is a tag on the tick of a heal pulse: 75 ticks after the cast, and every 75 after that.
 const INTRO = 91;
 const DOWN = 2;
+const SWAP1 = 128;
 const CLEANSE = 512;
 const ELEMENTAL = 1024;
-const SWAP2 = 256;
+const PULSE = 75;
+/** Ticks stepped after a chord before its number is read. */
+const SEEN = 6;
 const SHOT_DIR = process.env['SHOT_DIR'];
 
 async function start(page: Page): Promise<void> {
@@ -27,38 +32,67 @@ async function start(page: Page): Promise<void> {
   await waitFor(page, 'the bench label hook', 'typeof window.__TTE__.benchSupportLabelSlots === "function"');
 }
 
-const slots = (page: Page): Promise<Record<string, string>> => page.evaluate('window.__TTE__.benchSupportLabelSlots()');
 const frames = (page: Page): Promise<unknown> => page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
+/** The numbers on the bench chips as drawn now, keyed `team.slot.row`. */
+const slots = async (page: Page): Promise<Record<string, string>> => {
+  await frames(page);
+  return page.evaluate('window.__TTE__.benchSupportLabelSlots()');
+};
+/** The id of team 0's fighter on stage (Sindarosa starts as 0, Pax as 1). */
+const onStage = (page: Page): Promise<number> => page.evaluate('window.__TTE__.arena.characters().find((c) => c.team === 0).id');
+const step = (page: Page, ticks: number, cmd = 0): Promise<unknown> => page.evaluate(`window.__TTE__.arena.step(${String(ticks)}, [${String(cmd)}, 0])`);
 /** Holds down for two ticks (the chord reads the previous command), then presses `bit` with down. */
-const chord = (page: Page, bit: number, extra = 0): Promise<unknown> =>
-  page.evaluate(`(() => { const a = window.__TTE__.arena; a.step(2, [${String(DOWN)}, 0]); a.step(1, [${String(DOWN | bit | extra)}, 0]); })()`);
+const chord = async (page: Page, bit: number): Promise<void> => {
+  await step(page, 2, DOWN);
+  await step(page, 1, DOWN | bit);
+};
 
-test('sim-driven heal and cleanse show on the benched partner chip, and a same-tick swap keeps the resolved slot', async ({ page }) => {
+/** Some number is up, and only on the one bench chip of team 0. */
+function onTheChip(labels: Record<string, string>, what: string): void {
+  expect(Object.keys(labels).length, `${what} is shown: ${JSON.stringify(labels)}`).toBeGreaterThan(0);
+  expect(Object.keys(labels).every((k) => k.startsWith('0.0.')), `${what} only on team 0 bench slot 0: ${JSON.stringify(labels)}`).toBe(true);
+}
+
+async function shoot(page: Page, name: string): Promise<void> {
+  if (SHOT_DIR) mkdirSync(SHOT_DIR, { recursive: true });
+  const shot = await page.locator('#game canvas').screenshot(SHOT_DIR ? { path: join(SHOT_DIR, `${name}.png`) } : {});
+  expect(shot.length).toBeGreaterThan(2000);
+}
+
+test('sim-driven heal and cleanse show on the benched partner chip, and a tag leaves no number on another hero', async ({ page }) => {
   const errors = collectErrors(page);
   await start(page);
   expect(await slots(page), 'no markers before any support cast').toEqual({});
+  expect(await onStage(page)).toBe(0);
 
   // Heal: wound the benched partner (id 1), then the heal chord.
   await page.evaluate('window.__TTE__.arena.setHp(1, 20)');
   await chord(page, ELEMENTAL);
-  await page.evaluate('window.__TTE__.arena.step(6)');
-  await frames(page);
+  await step(page, SEEN);
   const heal = await slots(page);
-  expect(Object.keys(heal).length, `a heal number is shown: ${JSON.stringify(heal)}`).toBeGreaterThan(0);
-  expect(Object.keys(heal).every((k) => k.startsWith('0.0.')), `heal marker only on team 0 bench slot 0: ${JSON.stringify(heal)}`).toBe(true);
+  onTheChip(heal, 'the heal number');
   expect(Number(Object.values(heal)[0]), 'heal number is the HP healed').toBeGreaterThan(0);
+  await shoot(page, 'bench-support-real-sim-heal');
 
-  // Cleanse + entry boost with a same-tick swap: the partner was benched when it landed, so the chip stays team 0 slot 0.
+  // The first later pulse shows its number; the next one falls on the tick of a tag, which brings the healed partner in.
+  await step(page, PULSE - SEEN);
+  onTheChip(await slots(page), 'the heal pulse number');
+  await step(page, PULSE - 1);
+  await step(page, 1, SWAP1);
+  expect(await onStage(page), 'the partner came in').toBe(1);
+  expect(await slots(page), 'the pulse of the hero now on stage is on no chip').toEqual({});
+
+  // Cleanse from the new fighter: its number goes on the chip that now holds Sindarosa, and leaves when Sindarosa comes back.
   // 500 ticks: the heal spent the round's one orb, and the partner cleanse needs a whole orb again.
-  await page.evaluate('window.__TTE__.arena.step(500)');
-  await chord(page, CLEANSE, SWAP2);
-  await page.evaluate('window.__TTE__.arena.step(6)');
-  await frames(page);
-  const after = await slots(page);
-  expect(Object.keys(after).length, `cleanse/boost labels are shown: ${JSON.stringify(after)}`).toBeGreaterThan(0);
-  expect(Object.keys(after).every((k) => k.startsWith('0.0.')), `markers only on team 0 bench slot 0: ${JSON.stringify(after)}`).toBe(true);
-  if (SHOT_DIR) mkdirSync(SHOT_DIR, { recursive: true });
-  const shot = await page.locator('#game canvas').screenshot(SHOT_DIR ? { path: join(SHOT_DIR, 'bench-support-real-sim.png') } : {});
-  expect(shot.length).toBeGreaterThan(2000);
+  await step(page, 500);
+  await chord(page, CLEANSE);
+  await step(page, SEEN);
+  onTheChip(await slots(page), 'the cleanse or boost label');
+  await shoot(page, 'bench-support-real-sim-cleanse');
+  await step(page, 30); // the cast ends, the label is still up
+  onTheChip(await slots(page), 'the label after the cast');
+  await step(page, 1, SWAP1);
+  expect(await onStage(page), 'Sindarosa came back').toBe(0);
+  expect(await slots(page), 'the label left with its hero').toEqual({});
   expect(errors).toEqual([]);
 });

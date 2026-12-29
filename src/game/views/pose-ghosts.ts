@@ -64,7 +64,7 @@ export class GhostPool {
     g.h = snap[o + 3] ?? 0;
     g.rot = snap[o + 4] ?? 0;
     g.alpha = alpha;
-    g.image.setTexture(key, frame).setOrigin(0.5, 0.5).setVisible(true);
+    g.image.setTexture(key, frame).setOrigin(0.5, 0.5).setFlipX(false).setVisible(true);
   }
 
   /** The KO fall of character `id`: a ghost copy of its last drawn image falls over and fades while the real one is hidden. */

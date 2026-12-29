@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
 import { LOOP_FPS, MIN_BOLT_LONG_SIDE, ProjectileView, SPRITE_BOOST, boltDisplaySize, loopFrameAt, lookup, snagSpriteFor } from './projectile-view';
+import { rig, type FakeImage as PooledImage } from './pose-layer-test-kit';
 
 /** Chainable fake Image that really stores alpha, so the test sees what the pose layer would multiply. */
 interface FakeImage { alpha: number; [method: string]: unknown }
@@ -352,5 +353,21 @@ describe('ProjectileView size of a turned shot', () => {
     expect(east).toEqual([44, 110]);
     for (const dir of [2, 6]) expect(drawn(dir, 10, 110)).toEqual(east);
     for (const dir of [1, 3, 5, 7]) expect(drawn(dir, 85, 85)).toEqual(east);
+  });
+});
+
+describe('ProjectileView pooled depth', () => {
+  it('drops the Abyssal Pull draw depth when the view is reused for another shot', () => {
+    const r = rig();
+    r.missing.add('sprite:abyssalPullLoop');
+    const view = new ProjectileView(r.scene);
+    const image = view.image as unknown as PooledImage;
+    const shot = { id: 1, team: 0 as const, sprite: 'abyssalPull', dir: 0, x: 10, y: 10, px: 10, py: 10, w: 40, h: 24 };
+    view.apply(shot, 1);
+    expect(image.depth).toBe(400);
+    view.hide();
+    view.apply({ ...shot, id: 2, sprite: 'no-such-sprite' }, 1);
+    expect(image.depth).toBe(0);
+    expect((view.glow as unknown as PooledImage).depth).toBeLessThan(0);
   });
 });

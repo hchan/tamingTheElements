@@ -52,6 +52,7 @@ function menuButton(label: string): HTMLButtonElement {
 
 function controlButton(
   controls: { current: PlaybackControls | undefined },
+  idle: () => void,
 ): (id: string, label: string, run: (c: PlaybackControls) => void) => HTMLButtonElement {
   return (id, label, run) => {
     const b = menuButton(label);
@@ -59,6 +60,7 @@ function controlButton(
     b.id = id;
     b.addEventListener('click', () => {
       if (controls.current) run(controls.current);
+      else idle();
     });
     return b;
   };
@@ -108,12 +110,14 @@ interface BarParts {
 }
 
 export const REPLAY_STATUS_ID = 'replayStatus';
+const NO_REPLAY = 'Open a replay first.';
 export const REPLAY_PROMPT = 'Choose a .replay.json file. To record your own fights, turn on Record Versus playtests in Settings, Advanced.';
 
 function buildBar(
   controls: { current: PlaybackControls | undefined },
   inputs: { current: InputDisplay | undefined },
   view: { showInputs: boolean },
+  current: { replay: ReplayFile | undefined },
 ): BarParts {
   const bar = el('div', 'replayBar');
   bar.append(el('h1', 'heading', 'Replay Viewer'));
@@ -129,7 +133,10 @@ function buildBar(
   // Visible progress (frame counter) is not a live region: it updates every frame.
   const progress = el('span');
   progress.id = 'replayProgress';
-  const button = controlButton(controls);
+  // With nothing open a playback button says why it did nothing (a replay still loading is not "nothing open").
+  const button = controlButton(controls, () => {
+    if (!current.replay) status.textContent = NO_REPLAY;
+  });
   // The display is its own lazy chunk (created on the first replay) so the menu entry chunk stays small.
   const toggle = inputsToggle(inputs, view);
   const restart = menuButton('Restart');
@@ -245,7 +252,7 @@ function wireCopyText(
   const copy = (link: boolean): void => {
     const replay = current.replay;
     if (!replay) {
-      status.textContent = 'Open a replay first.';
+      status.textContent = NO_REPLAY;
       return;
     }
     void import('@core/lazy-index')
@@ -392,10 +399,10 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
       const controls: ViewerCtx['controls'] = { current: undefined };
       const inputs: ViewerCtx['inputs'] = { current: undefined };
       const view = { showInputs: true };
-      const { bar, input, status, progress, restart } = buildBar(controls, inputs, view);
+      const current: ViewerCtx['current'] = { replay: undefined };
+      const { bar, input, status, progress, restart } = buildBar(controls, inputs, view, current);
       root.append(bar);
       container.append(root);
-      const current: ViewerCtx['current'] = { replay: undefined };
       const shareParts = buildShare();
       bar.after(shareParts.share);
       const ctx: ViewerCtx = { deps, root, bar, status, progress, controls, inputs, view, current, life, session };
@@ -404,6 +411,7 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
       wireFileInput(input, status, open);
       restart.addEventListener('click', () => {
         if (current.replay) safeOpen(status, open, current.replay);
+        else status.textContent = NO_REPLAY;
       });
       wireLoadText(shareParts, status, open);
       wireCopyText(shareParts, status, current);
