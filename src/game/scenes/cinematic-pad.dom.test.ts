@@ -162,6 +162,15 @@ describe('the story words over a bright picture', () => {
   });
 });
 
+describe('the story with a keyboard', () => {
+  it('the Skip button says that Enter skips, because the page says any key continues', () => {
+    const s = play();
+    expect(s.texts).toContain('Skip (Enter)');
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter' }));
+    expect(s.ended).toEqual([true]);
+  });
+});
+
 describe('the Skip button and the mouse', () => {
   it('a right or middle click does not skip the story; a left click does', () => {
     const s = play();
