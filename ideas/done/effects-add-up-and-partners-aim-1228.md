@@ -153,6 +153,8 @@ One SIM_VERSION 191 batch, Arcade only. Classic goldens change only in the simVe
 - `src/game/fx/defence-draw.ts`
 - `src/game/fx/defence-draw.test.ts`
 - `ideas/done/effects-add-up-and-partners-aim-1228.md`
+- `tools/ci/gate.ts`
+- `tests/repo/gate-full-lint-no-cache.test.ts`
 
 ## Outcome
 Fixed in SIM_VERSION 191.
