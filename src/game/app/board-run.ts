@@ -3,7 +3,7 @@ import {
   type BoardBand, type BoardState, type Move, type Piece,
 } from '../../core';
 import { ARCADE_AI_LEVELS, type ArcadeAiLevel } from './arcade-pick';
-import type { TourStorage } from './tour-store';
+import { forgetStored, heldText, writeOrHold, type TourStorage } from './tour-store';
 
 /** Strategic board run (docs/design/archon-board.md slice C): its own save key, never the Tour run, Classic save or settings. */
 export const BOARD_KEY = 'tte.board.v1';
@@ -101,27 +101,17 @@ export function parseBoardRun(text: string | null | undefined): BoardRun | undef
 
 export function loadBoardRun(storage: TourStorage | undefined): BoardRun | undefined {
   try {
-    return parseBoardRun(storage?.getItem(BOARD_KEY));
+    return parseBoardRun(heldText(storage, BOARD_KEY) ?? storage?.getItem(BOARD_KEY));
   } catch {
     return undefined;
   }
 }
 
-/** Saves the run (false when storage is missing or refuses); resume with `loadBoardRun`. */
+/** Saves the run (false when storage is missing or refuses, and then the page holds it); resume with `loadBoardRun`. */
 export function saveBoardRun(storage: TourStorage | undefined, run: BoardRun): boolean {
-  try {
-    if (!storage) return false;
-    storage.setItem(BOARD_KEY, serializeBoardRun(run));
-    return true;
-  } catch {
-    return false;
-  }
+  return writeOrHold(storage, BOARD_KEY, serializeBoardRun(run));
 }
 
 export function clearBoardRun(storage: TourStorage | undefined): void {
-  try {
-    storage?.removeItem(BOARD_KEY);
-  } catch {
-    /* storage refused; nothing to clear */
-  }
+  forgetStored(storage, BOARD_KEY);
 }

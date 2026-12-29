@@ -18,6 +18,8 @@ export interface IdbStoreOptions {
   /** Cross-tab channel; defaults to BroadcastChannel when the browser has it. */
   readonly channel?: ChannelLike | null;
   readonly notify?: (message: string) => void;
+  /** Told why the database would not open, before the operation that asked for it fails. */
+  readonly onOpenError?: (error: unknown) => void;
 }
 
 function defaultChannel(): ChannelLike | null {
@@ -231,28 +233,32 @@ export function createIdbSaveStore(
   let dbPromise: Promise<Db> | undefined;
   const db = (): Promise<Db> => {
     if (dbPromise) return dbPromise;
-    const p = openDB<TteDb>(DB_NAME, DB_VERSION, {
-      upgrade: (d, old) => {
-        upgrade(d, old);
-      },
-      // Another tab holds an older connection open while we try to upgrade: tell the player instead of hanging.
-      blocked: () => {
-        say('The save database is being used by another tab. Close other Taming the Elements tabs to continue.');
-      },
-      // A newer tab wants to upgrade: release our connection so it is not blocked, and reopen on next use.
-      blocking: () => {
-        const old = dbPromise;
-        dbPromise = undefined;
-        void old?.then((d) => { d.close(); }, () => undefined);
-      },
-      terminated: () => {
-        dbPromise = undefined;
-      },
+    // Inside a promise: a browser that blocks site data may throw from `open` itself.
+    const p = new Promise<Db>((resolve) => {
+      resolve(openDB<TteDb>(DB_NAME, DB_VERSION, {
+        upgrade: (d, old) => {
+          upgrade(d, old);
+        },
+        // Another tab holds an older connection open while we try to upgrade: tell the player instead of hanging.
+        blocked: () => {
+          say('The save database is being used by another tab. Close other Taming the Elements tabs to continue.');
+        },
+        // A newer tab wants to upgrade: release our connection so it is not blocked, and reopen on next use.
+        blocking: () => {
+          const old = dbPromise;
+          dbPromise = undefined;
+          void old?.then((d) => { d.close(); }, () => undefined);
+        },
+        terminated: () => {
+          dbPromise = undefined;
+        },
+      }));
     });
     dbPromise = p;
     // A failed open must not poison the store for the session: the next call retries.
     p.catch((e: unknown) => {
       if (dbPromise === p) dbPromise = undefined;
+      options.onOpenError?.(e);
       // The DB was upgraded by a newer tab: this page's code is older than the data, so only a reload helps.
       if (e instanceof Error && e.name === 'VersionError') say('The game was updated in another tab. Reload this page to keep saving.');
     });
