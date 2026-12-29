@@ -8,6 +8,7 @@ import { raceLabel } from '@ui/screens/arcade-versus';
 import { ARCADE_RACES, DEFAULT_PICK, partner2For, partnerFor } from './arcade-pick';
 import { ONLINE_LIVE_CLASS } from './online-arena';
 import { createPadLeave, LEAVE_PROMPT_ID } from './online-pad-leave';
+import { settlePresses } from './settle-presses';
 import { releaseTouch } from './touch-controls';
 import { controlsFor, ONLINE_INTRO, type ControlId, type QuickState } from './online-quick-model';
 
@@ -262,7 +263,8 @@ export function createQuickView(h: QuickHandlers): QuickView {
       const before = shownState;
       shownState = state;
       if (before === undefined && state === 'idle') {
-        buttons.quickFind.focus({ preventScroll: true }); // the gold action takes the keys, as on the World Tour cards (a held Enter is already ignored)
+        settlePresses(buttons.quickFind); // a double press on the menu's Online must not start looking for a stranger
+        buttons.quickFind.focus({ preventScroll: true }); // the gold action takes the keys, as on the World Tour cards
       } else if (before === undefined) {
         focusHeading(root);
       } else if (lead !== undefined && !padLeave.isOpen && !root.querySelector('[data-keep-focus]:focus-within') && !keepsFocus(root, before === state, live)) {

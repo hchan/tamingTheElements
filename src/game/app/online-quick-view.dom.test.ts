@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { controlsFor } from './online-quick-model';
 import { createQuickView, QUICK_BACK_ID, QUICK_STATUS_ID } from './online-quick-view';
 
@@ -32,6 +32,23 @@ describe('createQuickView behaviour', () => {
     v.show('idle');
     expect(document.activeElement).toBe(v.root.querySelector('#quickFind'));
     v.root.remove();
+  });
+
+  it('a double press on the menu does not start a search, a press after a moment does', () => {
+    let now = 1000;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const v = view();
+    v.show('idle');
+    const held = (): boolean => {
+      const e = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+      v.root.querySelector('#quickFind')?.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    now += 150;
+    expect(held()).toBe(true);
+    now += 600;
+    expect(held()).toBe(false);
+    clock.mockRestore();
   });
 
   it('the match menu icon toggles the panel and aria-expanded', () => {
