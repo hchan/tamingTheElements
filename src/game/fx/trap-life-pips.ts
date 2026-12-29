@@ -1,5 +1,8 @@
 import type Phaser from 'phaser';
-import { MINION_HERO_ROWS, MINION_ROWS, TRAP_BOX_PX, TRAP_LIFE_TICKS, TRAP_VIEW_STRIDE, TrapKind, type RenderView } from '@core/index';
+import {
+  DEVIL_OWNER, FLUTTER_OWNER, GNARL_OWNER, MINION_HERO_ROWS, MINION_ROWS, SHELL_OWNER, TRAP_BOX_PX, TRAP_LIFE_TICKS, TRAP_VIEW_STRIDE,
+  TrapKind, type RenderView,
+} from '@core/index';
 import { barSlotsOf, spotBesideBar } from '../hud/bar-spot';
 import { localSideOf, localTwoOf } from '../platform/local-side';
 import { paintMoteSwarm, paintSwarmTag } from './mote-swarm-paint';
@@ -24,9 +27,15 @@ export interface TrapPip {
   readonly urgent: boolean;
 }
 
-/** Life ticks of the trap in a slot: by kind, except a minion, whose row belongs to its owner hero. */
+/**
+ * Heroes whose own trap lives longer than its kind: a view copy of core's *_LIFE_TICKS (Ember Flutter, Dust Devil, Stone Shell,
+ * Gnarlroot; trap-life-pips-sim.test.ts pins every hero on the sim).
+ */
+const HERO_LIFE_TICKS: Readonly<Record<string, number>> = { [FLUTTER_OWNER]: 200, [DEVIL_OWNER]: 200, [SHELL_OWNER]: 300, [GNARL_OWNER]: 300 };
+
+/** Life ticks of the trap in a slot: the owner hero's own or else the kind's; a minion's row belongs to its owner hero. */
 function lifeTicks(kind: number, owner: string): number | undefined {
-  if (kind !== TrapKind.minion) return TRAP_LIFE_TICKS[kind];
+  if (kind !== TrapKind.minion) return HERO_LIFE_TICKS[owner] ?? TRAP_LIFE_TICKS[kind];
   return MINION_ROWS[MINION_HERO_ROWS[owner] ?? 0]?.life || undefined;
 }
 
