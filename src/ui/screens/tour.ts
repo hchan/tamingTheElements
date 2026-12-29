@@ -311,9 +311,8 @@ export function tourPickView(o: TourPickOptions): HTMLElement {
     ...(o.mine ? { mine: o.mine } : {}),
     rowId: (n) => `tourSlot${String(NAMES.indexOf(n as (typeof NAMES)[number]) + 1)}`,
     changed: () => form.dispatchEvent(new Event('change')),
-    fight: () => {
-      if (!start.disabled) form.requestSubmit();
-    },
+    // click(), not form.requestSubmit(): Safari before 16 has none. A disabled button ignores it.
+    fight: () => { start.click(); },
   });
   const random = el('button', 'menuButton vsRandom', 'Random');
   random.type = 'button';
