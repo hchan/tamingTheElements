@@ -98,4 +98,12 @@ describe('ability lessons say what the move does', () => {
       expect(events.some((e) => e.kind === SimEventKind.hitConfirmed), m.ability).toBe(false);
     }
   });
+
+  it('a strike that is called wide covers at least the height of a fighter', () => {
+    for (const m of MOVES.filter((r) => r.kind === 'melee' && /\bwide\b/i.test(r.line))) {
+      const def = ALL_ABILITIES.find((d) => d.id === m.ability);
+      // Melee boxes are in px along and across the aim; a fighter is 80 px.
+      expect(def?.h ?? 0, m.ability).toBeGreaterThanOrEqual(80);
+    }
+  });
 });
