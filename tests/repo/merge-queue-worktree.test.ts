@@ -2,7 +2,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ledgerResolution, rebaseInWorktree, removeBranchWorktree, worktreeBusy } from '../../tools/ci/merge-queue-worktree';
+import { ledgerResolution, rebaseInWorktree, removeBranchWorktree, worktreeBusy, worktreePath } from '../../tools/ci/merge-queue-worktree';
+import { resolveDurationsInWorktree } from '../../tools/ci/merge-queue-durations';
+import { branchWorktree } from '../../tools/ci/mq-add';
+import { gitHealDeps } from '../../tools/ci/mq-auto-merge-main';
 import { OWED_LEDGER } from '../../tools/ci/merge-queue-pure';
 import type { Args } from '../../tools/ci/merge-queue-args';
 
@@ -154,5 +157,34 @@ describe('removeBranchWorktree', () => {
     expect(out).toContain('merged; untracked files archived; archived 1 file(s)');
     expect(readFileSync(join(MAIN, '.scratch', 'wt-archive', `wt-${branch}`, 'note.txt'), 'utf8')).toBe('keep me\n');
     expect(existsSync(path)).toBe(false);
+  });
+});
+
+// A branch name is a prefix of another ("fix" and "fix-2"): only a whole `branch refs/heads/<name>` line is that branch's worktree.
+describe('a branch whose name starts the name of another branch with a worktree', () => {
+  let other = '';
+  beforeAll(() => {
+    git(MAIN, 'branch', 'pre');
+    other = join(ROOT, 'wt-pre-2');
+    git(MAIN, 'worktree', 'add', '-q', '-b', 'pre-2', other);
+  });
+  it('has no worktree of its own for any lookup', () => {
+    expect(worktreePath('pre')).toBeUndefined();
+    expect(branchWorktree('pre')).toBeUndefined();
+    expect(gitHealDeps.worktreeOf('pre')).toBeUndefined();
+    expect(worktreePath('pre-2')).toBe(other);
+    expect(branchWorktree('pre-2')).toBe(other);
+    expect(gitHealDeps.worktreeOf('pre-2')).toBe(other);
+  });
+  it('does not merge main into the other branch to resolve durations', () => {
+    put(MAIN, 'b.txt', 'later\n');
+    commit(MAIN, 'main moves');
+    const before = git(other, 'rev-parse', 'HEAD');
+    expect(resolveDurationsInWorktree('pre')).toEqual({ ok: false, conflicts: [] });
+    expect(git(other, 'rev-parse', 'HEAD')).toBe(before);
+  });
+  it('does not remove the other branch worktree after a merge', () => {
+    expect(removeBranchWorktree(args('pre'), join(MAIN, '.git'))).toBe('kept pre (branch has no worktree)');
+    expect(existsSync(other)).toBe(true);
   });
 });

@@ -7,7 +7,7 @@ import { CALL_TICKS, FLASH_TICKS, pillFrame } from './tag-fx';
 import { LOCAL_SIDE_KEY, LOCAL_TWO_KEY } from '../platform/local-side';
 import { PILL_BAR_H, tagPill } from './slim-hud';
 import { tagOutPose } from './tag-out-fx';
-import { mountTagView, tagScale, tagState } from './tag-view';
+import { mountTagView, tagScale, tagState, type TagFighters } from './tag-view';
 
 describe('tagScale', () => {
   it('is 1 at and above the reference width, and for width 0', () => {
@@ -68,7 +68,7 @@ function fakeScene(active = true): { scene: Phaser.Scene; events: Emitter; made:
     events,
     sys: { isActive: () => active },
     scale: { width: 1280, displaySize: { width: 1280 } },
-    add: { graphics: () => fakeObject('graphics', made), text: () => fakeObject('text', made) },
+    add: { graphics: () => fakeObject('graphics', made), text: () => fakeObject('text', made), image: () => fakeObject('image', made) },
   } as unknown as Phaser.Scene;
   return { scene, events, made };
 }
@@ -78,7 +78,7 @@ const chr = (id: number, team: number, sprite: string, o: Partial<RenderCharacte
   restCap: 1000, element: 'fire', ...o,
 });
 
-function setup(o: { size?: 1 | 2 | 3; hudActive?: boolean; reduceMotion?: boolean } = {}) {
+function setup(o: { size?: 1 | 2 | 3; hudActive?: boolean; reduceMotion?: boolean; fighters?: TagFighters } = {}) {
   let tick = 100;
   let swapReady = [0, 0];
   const bench = { flags: EntityFlag.alive | EntityFlag.benched };
@@ -96,7 +96,7 @@ function setup(o: { size?: 1 | 2 | 3; hudActive?: boolean; reduceMotion?: boolea
   const hud = fakeScene(o.hudActive ?? true);
   const said: Announcement[] = [];
   const passed: number[] = [];
-  const consume = mountTagView(arena.scene, hud.scene, view, (l) => said.push(l), () => ({ reduceMotion: o.reduceMotion ?? false, highContrast: false }), (e) => passed.push(e.length));
+  const consume = mountTagView(arena.scene, hud.scene, view, (l) => said.push(l), () => ({ reduceMotion: o.reduceMotion ?? false, highContrast: false }), (e) => passed.push(e.length), o.fighters);
   const frame = (): void => { arena.events.emit('postupdate'); };
   const tagIn = (from: number, to: number, team: number): SimEvent =>
     ({ tick, sourceId: to, kind: SimEventKind.tagIn, seq: 0, from, to, team, entrance: 1 });
@@ -298,6 +298,23 @@ describe('tag view (Phaser side, fake scenes)', () => {
       expect([...s.arena.made, ...s.hud.made].every((m) => m.destroyed)).toBe(true);
       expect(s.state()).toBeUndefined();
     }
+  });
+});
+
+describe('the leaving ghost of a tag', () => {
+  const copies = (visible: boolean): number => {
+    const image = { visible, x: 0, y: 0, originX: 0, originY: 0, flipX: false, scaleX: 1, scaleY: 1, rotation: 0, depth: 0, texture: { key: 'k' }, frame: { name: 'f' } };
+    const s = setup({ fighters: { peek: () => ({ image: image as unknown as Phaser.GameObjects.Image }) } });
+    s.consume?.([s.tagIn(0, 1, 0)]);
+    return s.arena.made.filter((m) => m.kind === 'image').length;
+  };
+
+  it('copies the outgoing hero the last frame drew', () => {
+    expect(copies(true)).toBe(1);
+  });
+
+  it('copies nothing from a hero never drawn since it tagged in (hidden: an empty or old picture)', () => {
+    expect(copies(false)).toBe(0);
   });
 });
 
