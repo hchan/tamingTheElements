@@ -6,7 +6,7 @@ import { change, key, mount, sel } from './arcade-versus-kit';
 // happy-dom's own button click calls requestSubmit(button), so only the call with no button (the page's own) is taken away.
 const real = Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, 'requestSubmit');
 beforeEach(() => {
-  const requestSubmit = HTMLFormElement.prototype.requestSubmit;
+  const requestSubmit = real?.value as (this: HTMLFormElement, submitter?: HTMLElement | null) => void;
   HTMLFormElement.prototype.requestSubmit = function (this: HTMLFormElement, submitter?: HTMLElement | null): void {
     if (submitter === undefined) throw new TypeError('form.requestSubmit is not a function');
     requestSubmit.call(this, submitter);

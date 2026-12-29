@@ -1,7 +1,5 @@
 // @vitest-environment happy-dom
 // Safari before 18.4 cannot play Ogg Vorbis, and every fight sound was Ogg only: each one is now offered as AAC too.
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('phaser', () => {
@@ -42,14 +40,6 @@ describe('fight sounds on a browser without Ogg', () => {
     for (const urls of requests) {
       expect(urls[0]).toMatch(/\.ogg$/);
       expect(urls[1]).toBe(urls[0]?.replace(/ogg$/, 'm4a'));
-    }
-  });
-
-  it('ships an AAC file beside every Ogg sound', () => {
-    for (const s of manifest.sounds) {
-      const path = resolve(import.meta.dirname, '../../../public/assets', s.url.replace(/ogg$/, 'm4a'));
-      expect(existsSync(path), path).toBe(true);
-      expect(readFileSync(path).subarray(4, 8).toString('latin1'), path).toBe('ftyp');
     }
   });
 });

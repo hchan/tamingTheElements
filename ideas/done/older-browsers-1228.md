@@ -1,5 +1,5 @@
 ---
-status: brainstorm
+status: done
 added: 2026-12-28
 priority: medium
 size: M
@@ -19,7 +19,7 @@ Browser version numbers here are from memory, not checked. No old browser was ru
 
 - Safari before 17.4 (no `checkVisibility`): Tab and the gamepad stopped on controls hidden by CSS and could stick there. The styles are now read instead. Test: `src/ui/tab-wrap-old-browser.dom.test.ts`.
 - Safari before 16 (no `form.requestSubmit`): in Versus the pick key and pad Start did not start the fight. The button is clicked instead. Test: `src/ui/screens/old-browser-start.dom.test.ts`.
-- Safari before 18.4 (no Ogg Vorbis): the fight sounds were silent. Each has an AAC twin, offered second. Test: `src/game/scenes/preload-old-safari.dom.test.ts`.
+- Safari before 18.4 (no Ogg Vorbis): the fight sounds were silent. Each has an AAC twin, offered second. Tests: `src/game/scenes/preload-old-safari.dom.test.ts`, `tests/repo/sound-aac-twins.test.ts`.
 - Safari before 16 and Chrome before 105 (no container units): the two-player key list and the first-fight card were placed below the arena and clipped. Both get a percent position. Test: `src/game/app/old-browser-hints.dom.test.ts`.
 - Safari before 16.4 (prefixed fullscreen): leaving a fight stayed in fullscreen. Test: `src/game/boot/presentation.dom.test.ts`.
 - Fine as they are: no regex lookbehind or `v` flag, no class static blocks in the built bundle, no newer array, set or promise methods; `requestIdleCallback`, `ResizeObserver` and `crypto.randomUUID` are guarded.
@@ -82,5 +82,6 @@ Browser version numbers here are from memory, not checked. No old browser was ru
 - `src/ui/screens/old-browser-start.dom.test.ts`
 - `src/ui/tab-wrap.ts`
 - `src/ui/tab-wrap-old-browser.dom.test.ts`
+- `tests/repo/sound-aac-twins.test.ts`
 - `tools/assets/snd-m4a.sh`
 - `ideas/done/older-browsers-1228.md`
