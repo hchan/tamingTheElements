@@ -44,6 +44,14 @@ describe('CastDetector', () => {
     expect(d.detect(viewWith(42))).toEqual([]);
   });
 
+  it('a cast an online rollback moves a few ticks later sounds once', () => {
+    const d = new CastDetector();
+    d.detect(viewWith(0));
+    expect(d.detect(viewWith(30))).toEqual(['fireBreath']);
+    expect(d.detect(viewWith(33))).toEqual([]); // the same cast, pressed three ticks later than predicted
+    expect(d.detect(viewWith(63))).toEqual(['fireBreath']);
+  });
+
   it('plays the same ready tick again in the next match on the same detector (rematch, replay watched again)', () => {
     const d = new CastDetector();
     d.detect(viewWith(0, 'fireBlast', 1));
@@ -100,6 +108,13 @@ describe('ReadyChimeThrottle', () => {
     expect(t.update('k', 0, 20)).toBe(false);
     expect(t.update('k', 0, 21)).toBe(false);
   });
+  it('still chimes when an online rollback shows late that the cooldown has just ended', () => {
+    const t = new ReadyChimeThrottle();
+    t.update('k', 0, 0);
+    t.update('k', 40, 10);
+    expect(t.update('k', 36, 38)).toBe(true); // the cast was four ticks earlier than predicted
+    expect(t.update('k', 36, 39)).toBe(false);
+  });
   it('holds a per-slot minimum gap and keeps slots independent', () => {
     const t = new ReadyChimeThrottle();
     t.update('a', 0, 0);
@@ -116,10 +131,20 @@ describe('ReadyChimeThrottle', () => {
 describe('ReadyDetector', () => {
   it('reports the team of a slot that turned ready', () => {
     const d = new ReadyDetector();
-    const v = (ready: number, tick: number): RenderView => ({ tick, actionBar: (team: number) => (team === 1 ? { abilities: [{ sprite: 'x', readyTick: ready }] } : undefined) }) as unknown as RenderView;
+    const v = (ready: number, tick: number): RenderView => ({ tick, actionBar: (team: number) => (team === 1 ? { tick, abilities: [{ sprite: 'x', readyTick: ready }] } : undefined) }) as unknown as RenderView;
     expect(d.detect(v(0, 0))).toEqual([]);
     expect(d.detect(v(40, 1))).toEqual([]);
     expect(d.detect(v(40, 40))).toEqual([1]);
     expect(d.detect(v(40, 41))).toEqual([]);
+  });
+
+  it('times the chime on the game clock of the ready ticks, not the view tick that runs on through freezes', () => {
+    const d = new ReadyDetector();
+    // 500 ticks of hit-stop and super freezes so far.
+    const v = (ready: number, clock: number): RenderView => ({ tick: clock + 500, actionBar: (team: number) => (team === 0 ? { tick: clock, abilities: [{ sprite: 'x', readyTick: ready }] } : undefined) }) as unknown as RenderView;
+    d.detect(v(0, 0));
+    expect(d.detect(v(140, 100))).toEqual([]);
+    expect(d.detect(v(140, 139))).toEqual([]);
+    expect(d.detect(v(140, 140))).toEqual([0]);
   });
 });

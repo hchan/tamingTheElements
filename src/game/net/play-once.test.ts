@@ -117,6 +117,19 @@ describe('PlayOnce: a one-off that a rollback moves to another tick', () => {
     expect(p.fresh([hit(tick, { amount: 12 })], [hit(10)])).toEqual([]);
   });
 
+  it.each(['snag', 'hazardWarn', 'trapPlaced', 'trapArmed'] as const)('sounds a moved %s once', (name) => {
+    const { p } = harness();
+    p.fresh([hit(10, {}, SimEventKind[name])]);
+    expect(p.fresh([hit(12, {}, SimEventKind[name])], [hit(10, {}, SimEventKind[name])])).toEqual([]);
+  });
+
+  it('shows the rope that roots after all when the predicted one was guarded', () => {
+    const { p } = harness();
+    const snag = (tick: number, reason: number): SimEvent => hit(tick, { id: 2, reason }, SimEventKind.snag);
+    p.fresh([snag(10, 1)]);
+    expect(p.fresh([snag(12, 0)], [snag(10, 1)])).toHaveLength(1);
+  });
+
   it('shows it once when it comes back on a later update', () => {
     const { p } = harness();
     p.fresh([hit(10, {}, SimEventKind.tagIn)]);
@@ -197,5 +210,16 @@ describe('PlayOnce: a run start a rollback moved', () => {
     const p = new PlayOnce();
     p.fresh([run(10, 0)]);
     expect(p.fresh([run(14, 1)])).toEqual([run(14, 1)]);
+  });
+});
+
+describe('PlayOnce: a result that a correction gives to the other side', () => {
+  const ended = (kind: number, winner: number): SimEvent =>
+    ({ tick: 500, sourceId: 0, kind: kind as SimEvent['kind'], seq: 2, winner, won0: winner === 0 ? 1 : 0, won1: winner === 1 ? 1 : 0 });
+  it.each([SimEventKind.roundEnded, SimEventKind.matchEnded])('passes the corrected result on, once (kind %i)', (kind) => {
+    const p = new PlayOnce();
+    expect(p.fresh([ended(kind, 0)])).toHaveLength(1);
+    expect(p.fresh([ended(kind, 1)])).toEqual([ended(kind, 1)]);
+    expect(p.fresh([ended(kind, 1)])).toEqual([]);
   });
 });

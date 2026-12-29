@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { visualBox } from '../views/hero-scale';
 import { arcadeBodyScale } from '../views/display-scale';
 import { EntityFlag, arcadePlayfield, type RenderView } from '@core/index';
+import { CastEdge } from './cast-edge';
 
 /**
  * Stinging Filament cast FX (roster24, wind), view only: a fan of thin violet lines shot along the caster's aim, drawn with a
@@ -39,11 +40,6 @@ export function stingAlpha(t: number): number {
   return t <= STING_HOLD ? 1 : Math.max(0, (1 - t) / (1 - STING_HOLD));
 }
 
-/** True on the tick a cast starts: the slot's `readyTick` rose over the last sampled one (the fan spawns that same tick). */
-export function stingSpawnsOn(prev: number | undefined, readyTick: number): boolean {
-  return prev !== undefined && readyTick > prev;
-}
-
 /** The cast facing: the 8-way aim in Arcade (where the filament actually flies), else the 4-way facing. */
 export function stingCastDir(arcade: { aim(id: number): number } | undefined, c: { id: number; dir: number }): number {
   return arcade ? arcade.aim(c.id) : c.dir;
@@ -51,7 +47,7 @@ export function stingCastDir(arcade: { aim(id: number): number } | undefined, c:
 
 export function mountStingFx(arena: Phaser.Scene, view: RenderView, reduceMotion: () => boolean): void {
   let emitter: Phaser.GameObjects.Particles.ParticleEmitter | undefined;
-  const lastReady = new Map<number, number>();
+  const casts = new CastEdge<number>();
   let lastRound = -1;
   let queue: number[] = [];
   let cur = 0;
@@ -82,15 +78,13 @@ export function mountStingFx(arena: Phaser.Scene, view: RenderView, reduceMotion
   const tick = (): void => {
     const round = view.arcade()?.round ?? 0;
     if (round !== lastRound) {
-      lastReady.clear();
+      casts.clear();
       lastRound = round;
     }
     for (const team of [0, 1]) {
       const slot = view.actionBar(team)?.abilities.find((s) => s.sprite === STING_SPRITE);
       if (!slot) continue;
-      const prev = lastReady.get(team);
-      lastReady.set(team, slot.readyTick);
-      if (!stingSpawnsOn(prev, slot.readyTick)) continue;
+      if (!casts.cast(team, slot.readyTick)) continue;
       view.forEachCharacter((c) => {
         if (c.team !== team || (c.flags & BENCHED_OR_DEAD) !== 0) return;
         const vb = visualBox(c.x, c.y, c.w, c.h, view.arcade() ? arcadeBodyScale(c.sprite, c.h) : 1, { x: 0, y: 0, w: 0, h: 0 }, view.arcade() ? arcadePlayfield().w : undefined);

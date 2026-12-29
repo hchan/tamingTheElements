@@ -1,5 +1,6 @@
 import { METER_BAR, ROUND_INTRO_TICKS, ROUNDS_TO_WIN, RoundPhase, SimEventKind, TICK_MS, type RenderArcade, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
+import { eventKey } from '../fx/event-deduper';
 import { ceilSecs } from './stun-secs';
 
 /**
@@ -22,6 +23,8 @@ export const FIGHT_BANNER_TICKS = 30;
 /** A first hit during FIGHT! shortens it to end this many ticks later (0.12 s, the banner's fade-out), so it never sits over the action. */
 export const FIGHT_CUT_TICKS = 6;
 export const HOLD = Number.MAX_SAFE_INTEGER;
+/** Round events remembered: far more than a rollback can reach back over. */
+const SEEN_ROUND_EVENTS = 64;
 export { TICK_MS };
 /** Scale-in of a new banner: from 1 + BANNER_IN_SCALE down to 1 over BANNER_IN_MS (ease-out); none with reduced motion. */
 export const BANNER_IN_MS = 600;
@@ -42,9 +45,11 @@ const MATCH: Readonly<Record<string, string>> = { '0': 'VICTORY', '1': 'DEFEAT',
 const TWO_RESULT: Readonly<Record<string, string>> = { '0': 'PLAYER 1 WINS', '1': 'PLAYER 2 WINS', '-1': 'DRAW' };
 
 export class RoundAnnouncer {
-  /** Last event delivered (tick, seq): events arrive in order, so an older or repeated one is skipped. */
-  private lastTick = -1;
-  private lastSeq = -1;
+  /**
+   * The round events shown, with the winner each named: online a rollback hands one on late, and can give the same
+   * result to the other side.
+   */
+  private readonly seen = new Map<string, number | undefined>();
   private round = 0;
   private won: [number, number] = [0, 0];
   private perfect = false;
@@ -108,9 +113,7 @@ export class RoundAnnouncer {
         continue;
       }
       if (!ROUND_EVENT_KINDS.includes(e.kind)) continue;
-      if (e.tick < this.lastTick || (e.tick === this.lastTick && e.seq <= this.lastSeq)) continue;
-      this.lastTick = e.tick;
-      this.lastSeq = e.seq;
+      if (!this.firstSeen(e)) continue;
       this.on(e);
     }
   }
@@ -118,13 +121,20 @@ export class RoundAnnouncer {
   /** An online rollback took shown events back: a K.O. that did not happen leaves no banner and no PERFECT. */
   withdraw(gone: readonly SimEvent[]): void {
     if (!gone.some((e) => e.kind === SimEventKind.ko)) return;
-    // The K.O. that does happen may be on an earlier tick than the one taken back.
-    this.lastTick = -1;
-    this.lastSeq = -1;
+    // What was taken back may come back under the same id.
+    for (const e of gone) this.seen.delete(eventKey(e));
     this.perfect = false;
     if (this.main !== 'K.O.' && this.main !== 'DOUBLE K.O.') return;
     this.main = '';
     this.sink.banner('', '', this.from, 0);
+  }
+
+  private firstSeen(e: SimEvent): boolean {
+    const key = eventKey(e);
+    if (this.seen.has(key) && this.seen.get(key) === e['winner']) return false;
+    this.seen.set(key, e['winner']);
+    if (this.seen.size > SEEN_ROUND_EVENTS) this.seen.delete(this.seen.keys().next().value as string);
+    return true;
   }
 
   private show(main: string, sub: string, tick: number, until: number): void {

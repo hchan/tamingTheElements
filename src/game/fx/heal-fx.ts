@@ -53,6 +53,16 @@ export class HealWatch {
     }
   }
 
+  /**
+   * The events an online rollback took back: a fighter whose hit was taken back gets its hp again, which is not a heal.
+   * Its next reading is the new baseline. Order does not matter against `consume`.
+   */
+  takeBack(gone: readonly SimEvent[]): void {
+    for (const e of gone) {
+      if (e.kind === SimEventKind.damage || e.kind === SimEventKind.hitConfirmed) this.prev[(e['target'] ?? 0) & (HEAL_SLOTS - 1)] = -1;
+    }
+  }
+
   /** `observe` with the hit mark of the current tick. */
   read(id: number, hp: number, tick: number): number {
     return this.observe(id, hp, (this.hits[id & (HEAL_SLOTS - 1)] ?? 0) !== 0, tick);

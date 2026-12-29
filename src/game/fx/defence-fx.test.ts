@@ -132,13 +132,13 @@ describe('DefenceFx: one effect set per defence event (FUN-DESIGN 2.7, 2.8, sect
       `say:${LINES.breakMine.text}`,
     ]);
   });
-  it('fires once per event: a re-delivered batch or an older event is skipped; other kinds are ignored', () => {
+  it('fires once per event: a re-delivered batch is skipped; other kinds are ignored', () => {
     const { sink, log } = recorder();
     const f = fx(sink);
     const batch = [ev(SimEventKind.guarded, 5, 1, 9, { target: 1 }), ev(SimEventKind.guarded, 5, 2, 9, { target: 1 })];
     f.consume(batch);
     f.consume(batch);
-    f.consume([ev(SimEventKind.guarded, 4, 9, 9, { target: 1 }), ev(SimEventKind.hitConfirmed, 6, 0, 9), ev(SimEventKind.recovered, 6, 1, 9)]);
+    f.consume([ev(SimEventKind.hitConfirmed, 6, 0, 9), ev(SimEventKind.recovered, 6, 1, 9)]);
     expect(log).toHaveLength(2);
     f.consume([ev(SimEventKind.guarded, 5, 3, 9, { target: 1 }), ev(SimEventKind.guarded, 6, 0, 9, { target: 1 })]);
     expect(log).toHaveLength(4);

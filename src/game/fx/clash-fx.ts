@@ -1,5 +1,6 @@
 import { ELEMENTS, SimEventKind, type SimEvent } from '@core/index';
 import { ELEMENT_COLORS } from './element-colors';
+import { EventDeduper } from './event-deduper';
 
 /**
  * Rules of the Arcade clash burst (WP-arcade-clash, FUN-DESIGN section 3 "Clash burst"), free of Phaser so fake sinks
@@ -21,12 +22,11 @@ export interface ClashSink {
 const colorOf = (el: number): number => ELEMENT_COLORS[ELEMENTS[el] ?? 'void'];
 
 /**
- * Turns `clash` events into bursts, once each: the Arena delivers every tick's events in order, so an event at or
- * before the last one seen (tick, then seq) is a re-delivery and is skipped (no allocation).
+ * Turns `clash` events into bursts, once each: only an event already seen is skipped, because online a rollback hands
+ * one on late, behind newer ones.
  */
 export class ClashFx {
-  private lastTick = -1;
-  private lastSeq = -1;
+  private readonly seen = new EventDeduper();
 
   constructor(
     private readonly sink: ClashSink,
@@ -36,9 +36,7 @@ export class ClashFx {
   consume(events: readonly SimEvent[]): void {
     for (const e of events) {
       if (e.kind !== SimEventKind.clash) continue;
-      if (e.tick < this.lastTick || (e.tick === this.lastTick && e.seq <= this.lastSeq)) continue;
-      this.lastTick = e.tick;
-      this.lastSeq = e.seq;
+      if (!this.seen.firstSeen(e)) continue;
       const a = colorOf(e['ea'] ?? 4);
       const b = colorOf(e['eb'] ?? 4);
       // The winner's colour on top; a cancel keeps a over b.

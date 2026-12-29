@@ -14,10 +14,10 @@ export function leavesTrace(e: SimEvent): boolean {
 
 /** One-off effects and calls: a second showing on another tick reads as a second hit, tag or super. */
 const ONE_OFF: ReadonlySet<number> = new Set(
-  (['damage', 'hitConfirmed', 'hitStop', 'blocked', 'guarded', 'parried', 'guardBroken', 'dashed', 'perfectDodge', 'clash', 'superStarted', 'tagIn', 'ko', 'died', 'weatherChanged', 'cleanse', 'trapTriggered', 'gemTaken', 'runStarted'] as const).map((n) => SimEventKind[n]),
+  (['damage', 'hitConfirmed', 'hitStop', 'blocked', 'guarded', 'parried', 'guardBroken', 'dashed', 'perfectDodge', 'clash', 'superStarted', 'tagIn', 'ko', 'died', 'weatherChanged', 'cleanse', 'trapTriggered', 'gemTaken', 'runStarted', 'snag', 'hazardWarn', 'trapPlaced', 'trapArmed'] as const).map((n) => SimEventKind[n]),
 );
 /** The fields that say who and what; amounts and positions may differ when the same thing happens a few ticks away. */
-const SUBJECT = ['attacker', 'target', 'caster', 'team', 'id', 'ability', 'cause', 'element', 'weather', 'trap', 'perfect', 'broke'] as const;
+const SUBJECT = ['attacker', 'target', 'caster', 'team', 'id', 'ability', 'cause', 'element', 'weather', 'trap', 'perfect', 'broke', 'reason'] as const;
 
 interface Seen {
   /** `group:seq` ids the session currently holds for the tick. */
@@ -26,8 +26,11 @@ interface Seen {
   readonly groups: Map<string, { held: number; shown: number }>;
 }
 
+/** A round or match result: a correction can give it to the other side, and that one must pass. */
+const isResult = (e: SimEvent): boolean => e.kind === SimEventKind.roundEnded || e.kind === SimEventKind.matchEnded;
 /** One source, kind and subject. The subject counts: one source holds both sides of a trade, and one hit is not the other's. */
-const group = (e: SimEvent): string => `${String(e.sourceId)}:${String(e.kind)}:${SUBJECT.map((f) => String(e[f])).join()}`;
+const group = (e: SimEvent): string =>
+  `${String(e.sourceId)}:${String(e.kind)}:${SUBJECT.map((f) => String(e[f])).join()}${isResult(e) ? `:${String(e['winner'])}` : ''}`;
 const id = (e: SimEvent): string => `${group(e)}:${String(e.seq)}`;
 
 /**
@@ -43,10 +46,16 @@ export class PlayOnce {
   private readonly seen = new Map<number, Seen>();
   /** Shown one-offs a rollback took back that may still come back on another tick. */
   private owed: SimEvent[] = [];
-  constructor(private readonly keep = 16, private readonly withdrawn: (gone: readonly SimEvent[]) => void = () => undefined) {}
+  constructor(
+    private readonly keep = 16,
+    private readonly withdrawn: (gone: readonly SimEvent[]) => void = () => undefined,
+    /** Everything the session withdrew, shown or not: for views that compare the state with what they saw last. */
+    private readonly retractions: (gone: readonly SimEvent[]) => void = () => undefined,
+  ) {}
 
   /** The events not shown before; the input array itself when nothing was a repeat. `retracted`: the ids the session withdrew. */
   fresh(events: readonly SimEvent[], retracted: readonly SimEvent[] = []): readonly SimEvent[] {
+    if (retracted.length > 0) this.retractions(retracted);
     const dropped: SimEvent[] = [];
     for (const e of retracted) {
       const at = this.seen.get(e.tick);
