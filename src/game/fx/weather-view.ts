@@ -8,7 +8,7 @@ import { eventsFor, localSideOf, localTwoOf } from '../platform/local-side';
 import { mute } from './grim-fx';
 import { createWeatherParticles } from './weather-particles-view';
 import { hex } from './color-css';
-import { createWeatherPaint, makeParts, type WeatherParts } from './weather-paint';
+import { createWeatherPaint, makeParts, sizeWeatherTexts, type WeatherParts } from './weather-paint';
 import { TICK_MS, WEATHER_COLORS, WEATHER_NAMES, WeatherFx, weatherAlpha } from './weather-fx';
 import { onWithdrawn } from '../net/withdrawn';
 
@@ -139,6 +139,7 @@ export function mountWeatherView(
     const p = parts ?? (hud.sys.isActive() ? made() : undefined);
     if (!p) return;
     const clock = now();
+    sizeWeatherTexts(p, hud);
     // The super banner's high band covers the badge, chip and called line: hide them while it runs (alpha, so the draw caches hold).
     const a = weatherAlpha(hud.registry.get(BAND_KEY) === true, (tagState(arena)?.call ?? '') !== '');
     drawn.alpha = a;

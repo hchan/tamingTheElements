@@ -4,7 +4,7 @@ import { WEATHER_CHARGE_FULL, arcadePlayfield } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 import { ambientHud, lightAnnouncer, lightBadge } from '../hud/ambient-badge';
 import { ambientState } from './ambient-weather-view';
-import { LOGICAL_WIDTH, coreDisplayWidth, resolutionOf } from '../boot/viewport';
+import { LOGICAL_WIDTH, coreDisplayWidth, followFontPx, resolutionOf } from '../boot/viewport';
 import { CHIP_RECTS_KEY, type HudRect } from '../hud/arcade-hud';
 import { mute } from './grim-fx';
 import { clearOfChips } from './pop-lanes';
@@ -97,6 +97,17 @@ function weatherText(hud: Phaser.Scene, px: number, stroke: number): Phaser.Game
     .setVisible(false);
 }
 
+// Up to 1.4x on a phone (as `phoneBoost` in boot/viewport.ts), so the label stays near 12 CSS px.
+const labelPx = (hud: Phaser.Scene): number => Math.round(LABEL_PX * Math.min(1.4, Math.max(1, 900 / (coreDisplayWidth(hud) || 900))));
+// Up to 24 logical px so the chip reads at least 10.5 CSS px on a phone (QA r34: it was 9).
+const chipPx = (hud: Phaser.Scene): number => Math.round(Math.min(24, Math.max(CHARGE_PX, 10.5 / ((coreDisplayWidth(hud) || 1280) / 1280))));
+
+/** Re-sizes the boosted words for the window as it is now (resize, full screen). */
+export function sizeWeatherTexts(p: WeatherParts, hud: Phaser.Scene): void {
+  followFontPx(p.label, labelPx(hud));
+  followFontPx(p.chip, chipPx(hud));
+}
+
 /** Makes every object of the view (two Arena Graphics, the Hud Graphics and Texts). */
 export function makeParts(arena: Phaser.Scene, hud: Phaser.Scene): WeatherParts {
   const text = (px: number, stroke: number): Phaser.GameObjects.Text => weatherText(hud, px, stroke);
@@ -104,14 +115,12 @@ export function makeParts(arena: Phaser.Scene, hud: Phaser.Scene): WeatherParts 
     sky: arena.add.graphics().setDepth(SKY_DEPTH),
     fall: arena.add.graphics().setDepth(FALL_DEPTH),
     badge: hud.add.graphics().setDepth(HUD_DEPTH),
-    // Up to 1.4x on a phone (as `phoneBoost` in boot/viewport.ts), so the label stays near 12 CSS px.
-    label: text(Math.round(LABEL_PX * Math.min(1.4, Math.max(1, 900 / (coreDisplayWidth(hud) || 900)))), 5).setOrigin(0, 0),
+    label: text(labelPx(hud), 5).setOrigin(0, 0),
     call: text(CALL_PX, 5).setOrigin(0.5),
     sbadge: hud.add.graphics().setDepth(HUD_DEPTH),
     slabel: text(SKY_LABEL_PX, 4).setOrigin(0, 0),
     bar: hud.add.graphics().setDepth(HUD_DEPTH),
-    // Up to 24 logical px so the chip reads at least 10.5 CSS px on a phone (QA r34: it was 9).
-    chip: text(Math.round(Math.min(24, Math.max(CHARGE_PX, 10.5 / ((coreDisplayWidth(hud) || 1280) / 1280)))), 4).setOrigin(0.5, 0).setVisible(true),
+    chip: text(chipPx(hud), 4).setOrigin(0.5, 0).setVisible(true),
   };
 }
 
