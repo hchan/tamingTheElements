@@ -1,6 +1,8 @@
 import { SimEventKind, StatusId, SUPER_SPECS, TrapKind, TrapReason, type SimEvent } from '@core/index';
 import { ffSet } from '../platform/ff-list';
 import { codeLabel } from '../platform/input/bindings';
+import { getPadOverrides, padButtonFor, padButtonLabel } from '../platform/input/pad-bindings';
+import { padUsed } from '../platform/input/pad-used';
 import { elementalShown } from '../platform/cleanse-info';
 import { eventsFor, playerName, teamFor } from '../platform/local-side';
 import { TICKS_PER_SEC } from '../hud/stun-secs';
@@ -265,9 +267,10 @@ export function tagNotReady(ticksLeft: number): Announcement | undefined {
 
 export const MATCH_START: Announcement = {
   key: 'matchStart',
-  /** Read when said: the key is physical (KeyP), and its name is what this keyboard prints there. */
+  /** Read when said: the key is physical (KeyP), and its name is what this keyboard prints there; the pad's once one is in use. */
   get text() {
-    return `Match started. Press Shift ${codeLabel('KeyP')} to pause.`;
+    const keys = `Match started. Press Shift ${codeLabel('KeyP')} to pause.`;
+    return padUsed() ? `${keys} On a gamepad, press ${padButtonLabel(padButtonFor(getPadOverrides(), 'pause'))}.` : keys;
   },
   important: true,
 };

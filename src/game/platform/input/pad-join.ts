@@ -47,8 +47,8 @@ let keyAt = -Infinity;
 let lent: number | undefined;
 /** The pad a friend is picking a hero with. */
 let joiner: PadRef | undefined;
-/** The pad a friend joined with, until the hero picker or a keyboard join replaces it. */
-let joined: { readonly two: PadRef; readonly oneByPad: boolean } | undefined;
+/** The friend who joined, and their pad unless they came by the keyboard; until the hero picker or another join replaces it. */
+let joined: { readonly two: PadRef | undefined; readonly oneByPad: boolean } | undefined;
 
 const playsWith = (): Device | undefined => (switched ? 'pad' : (one ?? before));
 
@@ -172,10 +172,10 @@ export function cancelPadPick(): void {
   joiner = undefined;
 }
 
-/** The friend has a hero. Without a pad pick this was a keyboard join, and the pads keep their usual seats. */
+/** The friend has a hero. Without a pad pick this was a keyboard join: the pads keep their usual seats, none of them theirs. */
 export function confirmPadJoin(): void {
   // What a lent pad did was the friend's doing, not Player 1's.
-  joined = joiner ? { two: joiner, oneByPad: joiner.index !== lent && playerOneUsesPad() } : undefined;
+  joined = { two: joiner, oneByPad: !(joiner && joiner.index === lent) && playerOneUsesPad() };
   joiner = undefined;
   lent = undefined;
 }
@@ -185,10 +185,22 @@ export function forgetJoinedPad(): void {
 }
 
 /** The seats a two-player fight starts with: Player 2's when they joined by pad, else none (first pad, second pad). */
-export const playerTwoSeats = (): PadSeats => new Map(joined ? [[1, joined.two]] : []);
+export const playerTwoSeats = (): PadSeats => new Map(joined?.two ? [[1, joined.two]] : []);
 
 /** Whether a player of a two-player fight arrived holding a gamepad. */
-export const cameByPad = (side: number): boolean => (joined ? side === 1 || joined.oneByPad : padUsed());
+export const cameByPad = (side: number): boolean => (joined ? (side === 1 ? joined.two !== undefined : joined.oneByPad) : padUsed());
+
+/**
+ * The numbers of the pads the players of a two-player fight arrive on, dealt from `pads` as their seats will be. Any other pad
+ * is spare, one seated for a player who came by the keyboard included.
+ */
+export function playersPads(pads: ArrayLike<PadSnapshot | null> | null | undefined): number[] {
+  const seats = playerTwoSeats();
+  return [0, 1].flatMap((side) => {
+    const index = createPinnedPad(side, seats)(pads)?.index;
+    return index !== undefined && cameByPad(side) ? [index] : [];
+  });
+}
 
 /** Whether that player's words name pad buttons as the fight starts: they came by pad and a pad is seated for them. */
 export function startsOnPad(side: number): boolean {

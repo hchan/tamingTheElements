@@ -32,6 +32,7 @@ vi.mock('./tour-preload', () => ({
 import { installPadNav } from '@ui/pad-nav';
 import { DEFAULT_PICK, type ArcadePick } from './arcade-pick';
 import { arcadeLaunch } from './arcade-setup';
+import { JOIN_IN_ID, mountJoinIn } from './join-in-screen';
 import { tourScreen } from './tour';
 import { isPauseDialogOpen } from '../a11y/pause-dialog';
 import { DEFAULT_UI_FLAGS } from '../platform/flags';
@@ -216,5 +217,68 @@ describe('a fight that starts running', () => {
     press(1, A);
     pull(1);
     expect((await versus()).paused()).toBe(false);
+  });
+});
+
+describe('a spare gamepad in a two-player fight', () => {
+  beforeEach(() => {
+    pads = [fakePad(0), fakePad(1), fakePad(2), null];
+    frame();
+    // The spare is pressed first, so the players' own two are dealt the seats.
+    press(2, DOWN);
+    press(1, DOWN);
+    press(0, DOWN);
+    loadingPage();
+  });
+
+  it('pulled before the fight: it starts running', async () => {
+    pull(2);
+    expect((await versus({ local: true })).paused()).toBe(false);
+  });
+
+  it('pulled once the fight is up: it runs on; a player\'s own pad still pauses it', async () => {
+    const fight = await versus({ local: true });
+    pull(2);
+    expect(fight.paused()).toBe(false);
+    pull(1);
+    expect(fight.paused()).toBe(true);
+  });
+
+  it.each([0, 1])('player pad %i pulled before the fight: it starts paused', async (n) => {
+    pull(n);
+    expect((await versus({ local: true })).paused()).toBe(true);
+  });
+});
+
+describe('a friend who joined by the keyboard', () => {
+  /** Player 1 plays on pad 0; the friend presses J and takes a hero, with a second pad lying by. */
+  function joinByKey(): void {
+    press(1, DOWN);
+    press(0, DOWN);
+    loadingPage();
+    const host = document.createElement('div');
+    document.body.append(host);
+    const off = mountJoinIn(host, [DEFAULT_PICK.player, DEFAULT_PICK.enemy], (h) => h, () => undefined, 'fight');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', code: 'KeyJ', bubbles: true }));
+    const hero = host.querySelector<HTMLButtonElement>(`#${JOIN_IN_ID} button`);
+    expect(hero).not.toBeNull();
+    hero?.click();
+    off();
+    host.remove();
+  }
+
+  it.each(['before the fight', 'in the fight'])('has no pad to lose: the second one pulled %s pauses nothing', async (when) => {
+    joinByKey();
+    if (when === 'before the fight') pull(1);
+    const fight = await versus({ local: true });
+    if (when === 'in the fight') pull(1);
+    expect(fight.paused()).toBe(false);
+  });
+
+  it('Player 1\'s own pad still pauses', async () => {
+    joinByKey();
+    const fight = await versus({ local: true });
+    pull(0);
+    expect(fight.paused()).toBe(true);
   });
 });
