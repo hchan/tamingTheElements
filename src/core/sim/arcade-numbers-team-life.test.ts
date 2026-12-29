@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ARCADE_2V2_LIFE_PM, ARCADE_3V3_LIFE_ADJ_PM, ARCADE_RACE_NUMBERS, arcadeLifePm } from './arcade-numbers';
 
-/** Pinned team life (2v2 before the x1.3 scale = 3v3 life, then the 2v2 value) of all 24 heroes, as of SIM_VERSION 135 (3v3 column includes ARCADE_3V3_LIFE_ADJ_PM; 2v2 column unchanged since v132; the 2v2 life re-fit moved 10 rows: lavax, morblass, pax, wispera, quarrak, kindrel, glimmaw, durrok, abyssor, umbrel; the table also sets 3v3 life). */
+/** Pinned team life (2v2 before the x1.3 scale = 3v3 life, then the 2v2 value) of all 24 heroes, as of SIM_VERSION 135 (3v3 column includes ARCADE_3V3_LIFE_ADJ_PM; 2v2 column unchanged since v132; the 2v2 life re-fit moved 10 rows: lavax, morblass, pax, wispera, quarrak, kindrel, glimmaw, durrok, abyssor, umbrel; the table also sets 3v3 life). SIM_VERSION 192 moved the 2v2 life of echo, ishimi, brazgor and vortigal and kept their 3v3 life. */
 const TEAM_LIFE: Record<string, readonly [team3: number, team2: number]> = {
   curomo: [4293, 5938],
   cyclonius: [4763, 6191],
-  echo: [5077, 6600],
+  echo: [5077, 6847],
   fiara: [3030, 3517],
-  ishimi: [3965, 5370],
+  ishimi: [3965, 5135],
   lavax: [3013, 3731],
   morblass: [3456, 4492],
   pax: [3044, 3733],
@@ -19,13 +19,13 @@ const TEAM_LIFE: Record<string, readonly [team3: number, team2: number]> = {
   nykra: [3443, 4475],
   quarrak: [2429, 3157],
   hyalia: [4495, 5843],
-  brazgor: [2240, 2912],
+  brazgor: [2240, 2814],
   glimmaw: [4117, 5352],
   durrok: [3198, 4157],
   zephra: [5599, 7278],
   ouroth: [3670, 4771],
   abyssor: [2565, 3334],
-  vortigal: [3971, 5162],
+  vortigal: [3971, 5395],
   umbrel: [5973, 7764],
 };
 

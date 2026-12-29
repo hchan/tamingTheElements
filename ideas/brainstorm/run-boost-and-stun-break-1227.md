@@ -125,7 +125,10 @@ fall back to a longer cooldown after a break before dropping it.
 ## Progress
 
 - DONE slice: built switched off (both flags, tests, the computer opponent's break, the lock tool's `runTap` victim)
-- OPEN slice: the coordinator's balance measurement, then SIM_VERSION, goldens and baselines (checklist below)
+- DONE slice: SIM_VERSION 192 assembled with rests-slows-and-wall-shots-right-1228: goldens re-recorded, pins re-measured, and a
+  first-guess 2v2 life re-fit of Ishimi, Brazgor, Vortigal and Echo with 3v3 life unchanged (docs/BALANCE.md)
+- OPEN slice: the coordinator's 64-seed measurement of SIM_VERSION 192, a second life step if a hero is still more than 5 points
+  off, the balance baselines, and real-game screenshots
 - DONE slice: switch-on prepared without recordings: the knockout fix, both defaults on, tooltips, the Help Run line,
   docs and the tests that pinned the old values
 - DONE slice: cues, shown only when the match's own flags make them happen: a speed streak on a boosted run (two still
@@ -163,24 +166,9 @@ Done on this branch (items 1, 3, 4, 6, 9, 10): defaults on, the knockout fix, to
 
 Left:
 
-- `src/core/version.ts`: bump SIM_VERSION with the reason (flags on, knockout ends a run); add the note to
-  `docs/DETERMINISM.md`.
-- Re-record every golden (`pnpm golden:record`; the flag bits are hashed, so Classic goldens move too) and the balance
-  baselines (`pnpm balance:record`, 1v1 and team sizes); then the `docs/BALANCE.md` numbers.
+- The balance baselines (`pnpm balance:record`, 1v1 and team sizes), then the `docs/BALANCE.md` numbers.
 - Check with real-game screenshots what follows the flags without edits: Help and Guide words, Training frame data,
   action bar ("Run: break free"), the BREAK FREE call-out, speed streak and chevrons.
 - Who gets Run: Versus, World Tour, Daily, Survival, Online, Training, Tutorial, the demo match and a board fight played
   in the Arena. Not: an auto-resolved board fight (`boardFightSetup`) and the Classic chapters. Online peers must share
   the SIM_VERSION.
-
-## Tests still red after the preparation (2026-12-28)
-
-- Goldens (re-record): `src/core/replay/replay.test.ts`, `tests/repo/arcade-magic-golden.test.ts`,
-  `tests/repo/arcade-assist-ai-dark.test.ts`, `tests/repo/arcade-moves-coverage.test.ts`.
-- `src/game/fx/run-cue.test.ts`, "draws nothing at all with both flags off" (file held by another builder): call
-  `brawl({ experimentalRunStunBreak: false, experimentalRunBoost: false })` instead of `brawl({})`.
-- `src/ui/screens/help-run-lessons.test.ts`, 3 cases (file held by another builder): it pins the old boosted Run line,
-  which is 102 characters with "Run. " against the limit of 100. Set `RUN_BOOSTED` to the new line: 'Ranged heroes Run
-  Away, melee heroes Run Towards, faster than walking. A direction stops it.'
-- `src/game/app/result-damage-real-fight.dom.test.ts`, the overkill case: red with the switches on or off (trap drips
-  send no damage event), inherited from the computer opponent base.
