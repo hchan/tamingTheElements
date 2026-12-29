@@ -87,6 +87,27 @@ describe('the versus splash with a gamepad', () => {
     expect(frames).toHaveLength(0);
   });
 
+  it('a pad pulled out while A is held does not skip with a second one listed; a press on that one does', () => {
+    const two = (first: boolean | null, second: boolean): void => {
+      const one = (index: number, a: boolean) => ({ index, connected: true, axes: [0, 0], buttons: [{ pressed: a }] });
+      pads = [first === null ? null : one(0, first), one(1, second)];
+    };
+    const s = splash();
+    two(false, false);
+    frame();
+    two(true, false);
+    frame();
+    two(null, false);
+    frame();
+    frame();
+    expect(s.clicks()).toBe(0);
+    two(null, true);
+    frame();
+    two(null, false);
+    frame();
+    expect(s.clicks()).toBe(1);
+  });
+
   it('keeps the plain words when the browser refuses the pad read', () => {
     getGamepads.mockImplementation(() => {
       throw new Error('policy');

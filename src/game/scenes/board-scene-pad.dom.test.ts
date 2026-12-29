@@ -73,6 +73,38 @@ describe('Board scene concede input', () => {
   });
 });
 
+describe('Board scene with a second pad listed', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  /** Two pads; `pull` takes pad 0 out. The second holds button `held` all along. */
+  function stubTwo(held: number): { pull: () => void } {
+    let first = true;
+    const pad = (index: number, down: number) => ({ index, connected: true, axes: [0, 0], buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: i === down, value: i === down ? 1 : 0 })) });
+    vi.stubGlobal('navigator', { getGamepads: () => [first ? pad(0, -1) : null, pad(1, held)] });
+    return { pull: () => { first = false; } };
+  }
+  const model = (scene: unknown) => (scene as { model: { concedeAskedAt?: number; cursor: { x: number; y: number } } }).model;
+
+  it('pulling the first out does not read what the second holds as a new press', () => {
+    const pads = stubTwo(8);
+    const { scene } = started();
+    scene.update(0);
+    pads.pull();
+    scene.update(16);
+    expect(model(scene).concedeAskedAt).toBeUndefined();
+  });
+
+  it('pulling the first out does not let a direction resting on the second steer', () => {
+    const pads = stubTwo(13);
+    const { scene } = started();
+    scene.update(0);
+    const at = { ...model(scene).cursor };
+    pads.pull();
+    for (let t = 16; t < 2000; t += 100) scene.update(t);
+    expect(model(scene).cursor).toMatchObject({ x: at.x, y: at.y });
+  });
+});
+
 describe('Board scene leave by pad', () => {
   afterEach(() => { vi.unstubAllGlobals(); });
 
