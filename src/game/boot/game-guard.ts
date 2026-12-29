@@ -72,6 +72,7 @@ function loadingExit(host: HTMLElement): () => void {
 function graphicsNotice(): HTMLElement {
   const box = document.createElement('div');
   box.setAttribute('role', 'alert');
+  box.dataset['padCover'] = ''; // ui/pad-nav: the pad works this notice, not the fight or a dialog under it
   box.style.cssText = 'position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;text-align:center;background:#000d;color:#fff';
   const p = document.createElement('p');
   p.textContent = GRAPHICS_TEXT;
