@@ -4,8 +4,9 @@ import { ARCADE_AI_ZONE_HOLD_PX } from './arcade-ai';
 /**
  * Footsies (SIM_VERSION 107, Hard only; ideas: AI footsies). Pure helpers, no draw and no memory: the last word on the walk of a free
  * Hard hero after `zone`, before wall hold, run and hazard. Three rules, each one skipped for a dash, guard, super, charge, trap or run command:
- * 1. Jitter: a walk that reverses along the axis of last tick's walk is held to the old step until a reversal tick
- *    (`tick % FOOTSIE_HOLD_TICKS === 0`), so the hero commits to a step for a few ticks instead of dithering.
+ * 1. Jitter: a melee walk that reverses along the axis of last tick's walk is held to the old step until a reversal tick
+ *    (`tick % FOOTSIE_HOLD_TICKS === 0`), so the hero commits to a step for a few ticks instead of dithering. A ranged hero
+ *    is never held (SIM_VERSION 193): its walk is its aim and its way off a shot's line, and held it did worse than on Normal.
  * 2. Whiff punish: a foe in recovery (the `frozen` flag) that is not stunned and not in a combo, with the hero in reach, gets the
  *    primary press and a step in.
  * 3. Close in: a ranged hero with nothing to do farther out than FOOTSIE_RANGED_IN_PX walks at the foe (zoning parked it at up to 760 px).
@@ -55,7 +56,7 @@ export function footsieStep(self: Box, opp: Box, cmd: Command, ctx: FootsieCtx):
   // Jitter: keep the previous step on an axis when the new one flips it, except on a reversal tick.
   const now = out & MOVE;
   const was = ctx.prevCmd & MOVE;
-  if (dist > FOOTSIE_JITTER_MIN_PX && ctx.tick % FOOTSIE_HOLD_TICKS !== 0 && now !== 0 && was !== 0 && !ctx.punishable) {
+  if (!ctx.ranged && dist > FOOTSIE_JITTER_MIN_PX && ctx.tick % FOOTSIE_HOLD_TICKS !== 0 && now !== 0 && was !== 0 && !ctx.punishable) {
     const flipX = ((now & Cmd.left) !== 0 && (was & Cmd.right) !== 0) || ((now & Cmd.right) !== 0 && (was & Cmd.left) !== 0);
     const flipY = ((now & Cmd.up) !== 0 && (was & Cmd.down) !== 0) || ((now & Cmd.down) !== 0 && (was & Cmd.up) !== 0);
     if (flipX || flipY) out = (out & ~MOVE) | was;
