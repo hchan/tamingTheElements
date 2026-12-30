@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BINDINGS, rebind } from '../platform/input/bindings';
+import { actionKeyOrUnbound, DEFAULT_BINDINGS, rebind } from '../platform/input/bindings';
 import { tourKeysDesktop } from './tour-controls';
+import { firstRunLines } from './first-run-hint';
+import { tourPadChips } from './pad-hints';
 import { FORBIDDEN_WORDS_SUBSTRING_RE as BANNED } from '@ui/forbidden-words-testkit';
 
 const caps = (rows: ReturnType<typeof tourKeysDesktop>): string[] => rows.flat().flatMap((c) => c.keys);
@@ -10,8 +12,8 @@ describe('tourKeysDesktop', () => {
   it('default bindings: two rows, the numbered action keys, arrows noted', () => {
     const rows = tourKeysDesktop(DEFAULT_BINDINGS, 'sindarosa', true);
     expect(rows).toHaveLength(2);
-    expect(caps(rows)).toEqual(['W', 'A', 'S', 'D', '1', '2', 'C', '7', '6', '5', '`', 'Tab', '9', '0']);
-    expect(actions(rows)).toEqual(['Move', 'Blast', 'Flame', 'Snag', 'Dash', 'Guard (hold)', 'Super', 'Run', 'Tag']);
+    expect(caps(rows)).toEqual(['W', 'A', 'S', 'D', '1', '2', 'C', '7', '6', '5', '=', '`', 'Tab', '9', '0']);
+    expect(actions(rows)).toEqual(['Move', 'Blast', 'Flame', 'Snag', 'Dash', 'Guard (hold)', 'Super', 'Cleanse', 'Run', 'Tag']);
     expect(rows[0]?.[3]).toEqual({ keys: ['C'], action: 'Snag' });
     expect(rows[0]?.[0]?.note).toBe('(or arrows)');
   });
@@ -22,6 +24,15 @@ describe('tourKeysDesktop', () => {
     expect(echo.filter((c) => c.action === 'Snag')).toHaveLength(1);
     const curomo = tourKeysDesktop(DEFAULT_BINDINGS, 'curomo', true)[0] ?? [];
     expect(curomo[2]).toEqual({ keys: ['2', 'C'], action: 'Snag' });
+  });
+
+  it('names Cleanse with its bound key, as the in-fight card it replaces does', () => {
+    for (const b of [DEFAULT_BINDINGS, rebind(DEFAULT_BINDINGS, 'cleanse', ['KeyF'])]) {
+      const bound = actionKeyOrUnbound(b, 'cleanse');
+      expect(firstRunLines(b).join(' ')).toContain(`${bound} to Cleanse`);
+      expect(tourKeysDesktop(b, 'sindarosa', true).flat()).toContainEqual({ keys: [bound], action: 'Cleanse' });
+    }
+    expect(tourPadChips('sindarosa').flat().map((c) => c.action)).toContain('Cleanse');
   });
 
   it('falls back to Attack and Second attack for an unknown lead', () => {
