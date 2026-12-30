@@ -16,11 +16,12 @@ import { createReplayStore } from '../platform/storage/replay-store';
 import { setBindings } from '../platform/input/bindings';
 import { watchKeyLayout } from '../platform/input/key-layout';
 import { safeLocalStorage } from '../platform/storage/local-save-store';
+import { watchStoredKey } from '../platform/storage/watch-stored-key';
 import { decideKeysMovedNote } from '../platform/input/keys-moved-note';
 import { createSaveStore } from '../platform/storage/create-save-store';
 import { notify } from '../platform/storage/notices';
 import { finishPendingBindings, withKeyRecord } from '../platform/storage/pending-bindings';
-import { SAVE_UNREADABLE, isDamaged } from '../platform/storage/save-store';
+import { SAVE_KEY, SAVE_UNREADABLE, isDamaged } from '../platform/storage/save-store';
 import { createTesterStore, tester } from '../platform/tester/session';
 import { installTesterUi } from '@ui/tester/install';
 import { installTestHook } from '../platform/test-hook';
@@ -97,6 +98,12 @@ function initAccessibility(): void {
   watchKeyLayout(window, safeLocalStorage());
   applyTouchLayout();
   catchUpWithStore(save, save !== mirrored);
+  // Another tab's Display Size, Reduce motion or High contrast shows here without a reload.
+  watchStoredKey(SAVE_KEY, () => {
+    const theirs = loadSave();
+    applyA11y(theirs);
+    applyUiScale(theirs.displaySettings);
+  });
   for (const q of ['(prefers-reduced-motion: reduce)', '(prefers-contrast: more)']) {
     window.matchMedia(q).addEventListener('change', () => {
       applyPrefsToDocument(getPrefs());
