@@ -49,6 +49,8 @@ export interface Ctx {
   shownTimer: string;
   shownCue: string;
   readonly shownWon: [number, number];
+  /** The contrast setting the pips were last drawn with: it can change during a fight. */
+  shownHighContrast: boolean;
   shownColor: string;
   scale: number;
 }
@@ -59,6 +61,6 @@ export function newCtx(arena: Phaser.Scene, hud: Phaser.Scene, view: RenderView,
     banner: { main: '', sub: '', from: 0, until: 0, reduced: false, hc: false },
     parts: undefined, cardEnd: -1, fightOverSent: false, settleAt: -1, settledSent: false, fightDropped: -1, clear: 1, fighterBoxes: [],
     cardStrips: [], cardBandKeys: ['', ''], cardState: { alpha: 0, offset: 0 }, cardNames: ['', ''], cardColors: ['#e8dcc0', '#e8dcc0'],
-    shownHalo: -1, strips: [], shownBand: '', bandCore: 0, shownSize: 1, cardsFor: -1, shownTimer: '', shownCue: '', shownWon: [-1, -1], shownColor: '', scale: 1,
+    shownHalo: -1, strips: [], shownBand: '', bandCore: 0, shownSize: 1, cardsFor: -1, shownTimer: '', shownCue: '', shownWon: [-1, -1], shownHighContrast: false, shownColor: '', scale: 1,
   };
 }

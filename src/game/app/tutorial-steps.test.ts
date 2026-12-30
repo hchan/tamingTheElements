@@ -153,6 +153,11 @@ describe('Lesson 2 prompt keys', () => {
     const p = lesson2(tutorialSteps(rebind(DEFAULT_BINDINGS, 'trap', ['KeyJ'])));
     expect(p).toContain('Ember Flutter on J.');
   });
+  it('says how to cast when Trap has no key, instead of naming a key called unbound', () => {
+    const p = lesson2(tutorialSteps(rebind(DEFAULT_BINDINGS, 'trap', [])));
+    expect(p).not.toContain('unbound');
+    expect(p).toContain('Ember Flutter. No key is set for Trap: click the slot, or set a key in Settings.');
+  });
 });
 
 describe('lessons on what the arena does', () => {

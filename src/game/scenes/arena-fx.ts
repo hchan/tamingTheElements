@@ -35,7 +35,7 @@ export function createArenaFx(d: ArenaFxDeps): EventFx {
       },
       d.held,
       () => view.tick,
-      hud && ((x, y, amount, scaled, counter) => { hud.spawn(x, y, amount, scaled, counter); }),
+      hud && ((x, y, amount, scaled, counter, target) => { hud.spawn(x, y, amount, scaled, counter, target); }),
       () => getPrefs().highContrast,
       (id) => {
         let sprite: string | undefined;

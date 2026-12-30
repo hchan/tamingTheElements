@@ -263,7 +263,7 @@ export function handleQuickEvent(h: QuickHost, e: OnlineEvent, c: OnlineClient, 
       }
       break;
     case 'gateway-notice':
-      if (h.state === 'ended') break; // a throttle notice after the end must not replace the end line
+      if (h.state === 'ended' || h.peerAway) break; // a throttle notice must not replace the end line or the away line
       h.view?.say(GATEWAY_NOTICE_TEXT);
       // Nothing says the trouble is over, and in a fight the line covers part of the arena.
       if (h.state === 'playing') h.deps.after(GATEWAY_NOTICE_MS, () => { if (g === h.gen && h.state === 'playing') h.view?.unsay(GATEWAY_NOTICE_TEXT); });
