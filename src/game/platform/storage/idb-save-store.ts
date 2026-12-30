@@ -216,7 +216,7 @@ function fromNewerVersion(mirror: StorageAdapter | undefined): boolean {
 
 /**
  * What stands in for a record that cannot be read: the newest good backup, or the localStorage copy when that is strictly
- * newer (the start-up's rule for a copy behind the store). With no backup, a copy saved before `since` does not count.
+ * newer. With no backup, a copy saved before `since` does not count.
  */
 async function findNewestGoodCopy(d: Db, mirror: StorageAdapter | undefined, since = 0): Promise<SaveV2 | undefined> {
   const backup = await findNewestGoodBackup(d);
