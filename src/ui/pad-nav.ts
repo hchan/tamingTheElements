@@ -222,8 +222,8 @@ function either(one: PadSnapshot, two: PadSnapshot): PadSnapshot {
 }
 
 /**
- * A two-player fight's pause menu is both players' (each has a Give up there): their two pads, as the fight seats them, work it
- * as one. Read so all through the fight, so a button held as it pauses is no press.
+ * A two-player fight's pause menu (each has a Give up there), loading screen and result page are both players': their two pads,
+ * as the fight seats them, work them as one. Read so all through the fight, so a button held as it pauses or ends is no press.
  */
 function bothPlayers(pads: readonly (PadSnapshot | null)[]): PadSnapshot | null {
   const seats = playerTwoSeats();
@@ -240,7 +240,7 @@ function menuPadOf(doc: Document): (pads: readonly (PadSnapshot | null)[]) => Pa
   return (pads) => {
     const first = firstPad(pads);
     if (!first) return null;
-    if (doc.getElementById('pauseGiveUpTwo') !== null) return bothPlayers(pads) ?? first;
+    if (doc.querySelector('#pauseGiveUpTwo, [data-two-players]') !== null) return bothPlayers(pads) ?? first;
     if (doc.querySelector('.vsCursor2') === null) {
       pins = undefined;
       return first;
