@@ -35,6 +35,8 @@ export interface DamageNumber {
   age: number;
   /** Ms this number has been held back (age frozen, drawn hidden) while the TAG! call showed; at most NUMBER_CALL_HOLD_MS. */
   held: number;
+  /** The fighter who was hit (-1 unknown); only their hits add into this number. */
+  owner: number;
   /** Spawn spot before the fan offset (clusters hits per fighter). */
   ox: number;
   oy: number;

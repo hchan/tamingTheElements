@@ -43,7 +43,7 @@ export class ArcadeHudModel {
   constructor() {
     const numbers: DamageNumber[] = [];
     for (let i = 0; i < NUMBER_SLOTS; i++) {
-      numbers.push({ live: false, serial: 0, x: 0, y: 0, amount: 0, scaled: false, counter: false, age: 0, held: 0, ox: 0, oy: 0 });
+      numbers.push({ live: false, serial: 0, x: 0, y: 0, amount: 0, scaled: false, counter: false, age: 0, held: 0, ox: 0, oy: 0, owner: -1 });
     }
     this.numbers = numbers;
     const combo = (): ComboShown => ({ hits: 0, damage: 0, hold: 0, pop: COMBO_POP_MS, live: false, serial: 0, victim: -1, ax: 0, ay: 0, laneX: 0, anchored: false });
@@ -52,13 +52,14 @@ export class ArcadeHudModel {
 
   /**
    * A damage number at (x, y); the oldest slot is reused once all are in flight. Consecutive numbers fan out
-   * (NUMBER_FAN) so hits landing on the same tick do not cover each other.
+   * (NUMBER_FAN) so hits landing on the same tick do not cover each other. `owner` is the fighter who was hit: only
+   * that fighter's numbers add up or count towards the cap, however close the other one stands.
    */
-  spawn(x: number, y: number, amount: number, scaled: boolean, counter: boolean): void {
+  spawn(x: number, y: number, amount: number, scaled: boolean, counter: boolean, owner = -1): void {
     let oldest: DamageNumber | undefined;
     let cluster = 0;
     for (const m of this.numbers) {
-      if (!m.live || Math.abs(m.ox - x) > NUMBER_MERGE_PX || Math.abs(m.oy - y) > NUMBER_MERGE_PX) continue;
+      if (!m.live || m.owner !== owner || Math.abs(m.ox - x) > NUMBER_MERGE_PX || Math.abs(m.oy - y) > NUMBER_MERGE_PX) continue;
       if (m.age < NUMBER_MERGE_MS && m.scaled === scaled && m.counter === counter) {
         m.amount += amount;
         m.serial++;
@@ -77,6 +78,7 @@ export class ArcadeHudModel {
     }
     const fan = NUMBER_FAN[fanIdx % NUMBER_FAN.length] ?? [0, 0];
     if (!n) return;
+    n.owner = owner;
     n.ox = x;
     n.oy = y;
     n.live = true;

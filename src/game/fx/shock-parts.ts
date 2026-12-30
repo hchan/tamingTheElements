@@ -25,6 +25,8 @@ export interface Num {
   y: number;
   size: number;
   amount: number;
+  /** The fighter who was hit; only their numbers add up. */
+  owner?: number;
   fraction: number;
   age: number;
   reduced: boolean;
@@ -40,6 +42,8 @@ export interface Pop {
   x: number;
   y: number;
   amount: number;
+  /** The fighter who was hit; only their numbers add up. */
+  owner?: number;
   size: number;
   age: number;
   live: boolean;
@@ -173,9 +177,9 @@ const numberText = (scene: Phaser.Scene, color: string, thickness: number): Phas
     .setOrigin(0.5)
     .setDepth(13);
 
-/** One number per spot (r19): a multi-hit super or a KO landing on top of a young number merges into it (amounts add) instead of stacking a ghost. Returns whether it merged. */
-export function mergeSuper(nums: readonly Num[], x: number, y: number, amount: number, fraction: number): boolean {
-  const young = nums.find((m) => m.live && m.age < SUPER_NUMBER_MERGE_MS && Math.abs(m.x - x) < SUPER_NUMBER_MERGE_PX && Math.abs(m.y - y) < SUPER_NUMBER_MERGE_PX);
+/** One number per spot and fighter (r19): a multi-hit super or a KO landing on top of a young number merges into it (amounts add) instead of stacking a ghost. Returns whether it merged. */
+export function mergeSuper(nums: readonly Num[], x: number, y: number, amount: number, fraction: number, owner?: number): boolean {
+  const young = nums.find((m) => m.live && m.owner === owner && m.age < SUPER_NUMBER_MERGE_MS && Math.abs(m.x - x) < SUPER_NUMBER_MERGE_PX && Math.abs(m.y - y) < SUPER_NUMBER_MERGE_PX);
   if (!young) return false;
   young.amount += amount;
   young.fraction += fraction;
@@ -185,7 +189,7 @@ export function mergeSuper(nums: readonly Num[], x: number, y: number, amount: n
 }
 
 /** Takes (or recycles) a gold number slot and starts it, `space` then placing it; returns false when there is no slot. */
-export function startSuper(scene: Phaser.Scene, nums: Num[], cur: Cursor, x: number, y: number, amount: number, fraction: number, reduced: boolean, space?: (n: Num) => void): boolean {
+export function startSuper(scene: Phaser.Scene, nums: Num[], cur: Cursor, x: number, y: number, amount: number, fraction: number, reduced: boolean, space?: (n: Num) => void, owner?: number): boolean {
   let n = nums[cur.next];
   if (!n && nums.length < SUPER_NUMBER_POOL) {
     n = { text: numberText(scene, SUPER_NUMBER_COLOR, 8).setDepth(SUPER_NUMBER_DEPTH), x: 0, y: 0, size: 0, amount: 0, fraction: 0, age: 0, reduced, live: false };
@@ -195,6 +199,7 @@ export function startSuper(scene: Phaser.Scene, nums: Num[], cur: Cursor, x: num
   cur.next = (cur.next + 1) % SUPER_NUMBER_POOL;
   if (!n) return false;
   n.amount = amount;
+  n.owner = owner;
   n.fraction = fraction;
   n.size = superNumberSize(fraction);
   n.x = x;
@@ -211,8 +216,8 @@ export function startSuper(scene: Phaser.Scene, nums: Num[], cur: Cursor, x: num
 }
 
 /** A second hit on the same spot a beat later grows the one number instead of printing over it (QA r39). Returns whether it merged. */
-export function mergePop(pops: readonly Pop[], x: number, y: number, amount: number, size: number): boolean {
-  const young = pops.find((m) => m.live && popMerges(m.age, m.x - x, m.y - y));
+export function mergePop(pops: readonly Pop[], x: number, y: number, amount: number, size: number, owner?: number): boolean {
+  const young = pops.find((m) => m.live && m.owner === owner && popMerges(m.age, m.x - x, m.y - y));
   if (!young) return false;
   young.amount += amount;
   young.size = Math.min(76, Math.max(young.size, size) + 4);
@@ -222,7 +227,7 @@ export function mergePop(pops: readonly Pop[], x: number, y: number, amount: num
 }
 
 /** Takes (or recycles) a damage pop slot and starts it; returns false when there is no slot. */
-export function startPop(scene: Phaser.Scene, pops: Pop[], cur: Cursor, x: number, y: number, amount: number, size: number): boolean {
+export function startPop(scene: Phaser.Scene, pops: Pop[], cur: Cursor, x: number, y: number, amount: number, size: number, owner?: number): boolean {
   let p = pops[cur.next];
   if (!p && pops.length < POP_POOL) {
     p = { text: numberText(scene, '#ffffff', 7), x: 0, y: 0, amount: 0, size: 0, age: 0, live: false };
@@ -237,6 +242,7 @@ export function startPop(scene: Phaser.Scene, pops: Pop[], cur: Cursor, x: numbe
   p.x = x;
   p.y = y + popStaggerY(near);
   p.amount = amount;
+  p.owner = owner;
   p.size = size;
   p.age = 0;
   p.live = true;
