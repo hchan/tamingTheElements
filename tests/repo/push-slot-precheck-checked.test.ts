@@ -47,7 +47,7 @@ describe('pushSlot with a torn precheck file', () => {
   it('missing file: unchanged (slot 23 still waits the bounded 100 minutes)', () => {
     const waited: number[] = [];
     pushSlot(mk([], waited), '23', NOW);
-    expect(waited).toEqual([100 * 60_000]);
+    expect(waited).toEqual([100 * 60_000, 40 * 60_000]); // wait-until.sh ends one call at 1 h
     expect(readPushStatus(dir)?.blockers.join(' ')).not.toContain('precheck file unusable');
   });
 });
