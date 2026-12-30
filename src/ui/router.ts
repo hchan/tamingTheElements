@@ -1,6 +1,7 @@
 import { reloadAdvice, reloadButton } from '../game/platform/reload-advice';
 import { backLink, el, navigateHash } from './dom';
 import { installDoubleClickGuard } from './double-click';
+import { entryState } from './history-entry';
 import { installTabWrap } from './tab-wrap';
 import { installPadNav } from './pad-nav';
 import { focusHeading, installMenuKeys, noteRouteChange, returnRoute } from './keyboard';
@@ -225,7 +226,7 @@ export function startRouter(
   const show = (): void => {
     const route = resolveRoute(window.location.hash);
     // A reload forgets what was opened from where; the history entry still says.
-    const kept = (window.history.state as { openedFrom?: unknown } | null)?.openedFrom;
+    const { openedFrom: kept, watched } = entryState();
     if (shown) noteRouteChange(current, route.name);
     else if (typeof kept === 'string') noteRouteChange(kept, route.name);
     shown = true;
@@ -235,7 +236,8 @@ export function startRouter(
       window.history.replaceState(null, '', routeHash(route.name));
     }
     const openedFrom = returnRoute(route.name, '');
-    if (openedFrom !== '') window.history.replaceState({ openedFrom }, '');
+    const state = { ...(openedFrom !== '' && { openedFrom }), ...(route.name === 'replay' && watched !== undefined && { watched }) };
+    if (Object.keys(state).length > 0) window.history.replaceState(state, '');
     else if (window.history.state !== null) window.history.replaceState(null, '');
     leave();
     // Test builds only (statically removed from production): the e2e hook waits on this, as `hashchange` fires before the mount.
