@@ -9,6 +9,9 @@ import { LOGICAL_HEIGHT, LOGICAL_WIDTH, fitScene } from '../boot/viewport';
 
 export { PRELOAD_READY };
 
+/** How long one try at a sound may take. Phaser makes three, then the fight opens without that sound. */
+const SOUND_WAIT_MS = 15_000;
+
 /**
  * Loads every manifest asset with a progress bar, then emits PRELOAD_READY on the game events. A picture that failed is asked
  * for once more; the keys still missing go out with the event, and those the game would draw as a green box get a stand-in.
@@ -47,7 +50,8 @@ export class Preload extends Phaser.Scene {
     const search = window.location.search;
     for (const e of manifestToLoadList(import.meta.env.BASE_URL, undefined, loadAudioFor(testBuild, search), arenaPacksOnly(testBuild, search), deferUnusedArt(testBuild, search))) {
       if (e.kind === 'image') this.picture(e.key, e.url);
-      else this.load.audio(e.key, soundUrls(e.url));
+      // A sound is optional: without a limit, one request that never answers holds the bar, and the fight, for ever.
+      else this.load.audio(e.key, soundUrls(e.url), undefined, { responseType: 'arraybuffer', timeout: SOUND_WAIT_MS });
     }
     // The generated action-bar icon sheet (tools/assets/hud-gen/actions.py), outside the manifest.
     this.picture(ACTION_SHEET, `${import.meta.env.BASE_URL}assets/img/hud/actions.png`);
