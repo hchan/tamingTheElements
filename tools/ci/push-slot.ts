@@ -5,7 +5,8 @@
  *   - Slot 23 pushes tonight's precheck-green sha when the PC gate is green at exactly that sha, else the newest PC green (`lastGreenSha`:
  *     on main, descends origin/main, not on origin, at most 48 h old; tools/ci/push-slot-pick.ts), and only when the newest nightly has no
  *     new unrecorded red. It waits (bounded, tools/ci/wait-until.sh, at most 100 min) for tonight's precheck row only while no PC-green
- *     candidate exists. A PC freeze does not block this push.
+ *     candidate exists. A PC freeze does not block this push. When the precheck passed but the PC gate is still `pending` at that sha
+ *     (and no fallback exists), it waits out the rest of the same cap, collecting the finished job itself (push-slot-pc-wait.ts).
  *   - Slots 02 and 05 use the existing pickers (`pushCleanNight` for a clean run, else `pushLastGreen`) in their own worktree
  *     `.scratch/push-slot-wt`, so they never fight the 23:00 nightly worktree.
  * The push lands through `pushThroughPusher` (push-main lease; lease-held is recorded, never retried with force). Pages is dispatched
@@ -24,6 +25,7 @@ import { readPcStatus } from './nightly-case-a';
 import { readStatus } from './nightly-e2e';
 import { pickSlot23Sha, type SlotPick } from './push-slot-pick';
 import { pickReverify } from './push-slot-reverify';
+import { realWaitForPcGate } from './push-slot-pc-wait';
 import { defaultEvidencePath, explain as explainEvidence, readEvidence } from './evidence';
 import { readPrecheckChecked, type PrecheckCorrupt, type PrecheckStatus } from './nightly-precheck';
 import { appendPushRun, dispatchPages, describePush, nightVerdict, pushCleanNight, pushLastGreen, pushOutcomeBlocker, pushOutcomeOk, pushReason, pushRoute, pushStatusPath, pushThroughPusher, readPushStatus, type PushDeps, type PushSlot, type PushStatus } from './nightly-push';
@@ -77,6 +79,8 @@ export interface SlotDeps {
   readNightly: () => NightlyStatus | undefined;
   /** Bounded wait (<= maxMs) for tonight's precheck row; true when it appeared. No bare shell loop: wait-until.sh in the real wiring. */
   waitForPrecheck: (maxMs: number) => boolean;
+  /** Bounded wait (<= maxMs) that collects the PC gate job pending at `sha`; never submits or cancels. Absent: no wait. */
+  waitForPcGate?: (sha: string, maxMs: number) => boolean;
   /** Evidence reasons against pushing `sha` (tools/ci/evidence.ts explain); [] means it counts, a red-spec re-verify included. Absent: no re-verify push. */
   explain?: (sha: string) => readonly string[];
   /** Submits one on-demand PC gate:commit (pc:gate submit --force). Absent: never submits. */
@@ -155,14 +159,39 @@ function tryReverify(d: SlotDeps, slot: PushSlot, verdict: NightVerdict, startMs
   return true;
 }
 
+/** Tonight's precheck-green sha while the PC gate is still pending at it and slot 23 has nothing else to push, else undefined. */
+function pendingGateSha(p: PushDeps): string | undefined {
+  const pre = readPrecheckOnly(p.statusDir);
+  if (!precheckIsTonight(pre, p.now().getTime()) || !pre.pass) return undefined;
+  const pc = readPcStatus(p.statusDir);
+  return pc?.state === 'pending' && pc.sha === pre.sha && 'blocker' in pick23(p) ? pre.sha : undefined;
+}
+
+/** wait-until.sh clamps one wait to 1 h, so the 100 min cap takes at most this many. */
+const PC_WAIT_MAX_CALLS = 2;
+
+/** Waits for a pending PC gate inside what is left of the 100 min cap counted from `t0`. Returns a note for the blocker ('' when it did not wait). */
+function awaitPcGate(d: SlotDeps, t0: number): string {
+  const p = d.push;
+  const sha = pendingGateSha(p);
+  if (!sha || !d.waitForPcGate) return '';
+  const from = p.now().getTime();
+  for (let i = 0; i < PC_WAIT_MAX_CALLS && pendingGateSha(p) === sha; i++) {
+    const left = PRECHECK_WAIT_MAX_MS - (p.now().getTime() - t0);
+    if (left <= 0) break;
+    d.waitForPcGate(sha, left);
+  }
+  return `waited ${String(Math.round((p.now().getTime() - from) / 60_000))} min for the pending PC gate`;
+}
+
 /** Slot 23: push tonight's precheck-green sha, else the newest PC green, unless the newest nightly has a new red. Returns 0. */
-function attempt23(d: SlotDeps): number {
+function attempt23(d: SlotDeps, waitNote: string): number {
   const p = d.push;
   const st = d.readNightly();
   const verdict = nightVerdict(st);
   const pick = pick23(p);
   const fail = (...b: string[]): number => { record(p, '23', verdict, 'sha' in pick ? pick.sha : (readPrecheckOnly(p.statusDir)?.sha ?? st?.sha ?? ''), false, b); return 0; };
-  if ('blocker' in pick) return fail(pick.blocker);
+  if ('blocker' in pick) return fail(waitNote ? `${pick.blocker}; ${waitNote}` : pick.blocker);
   const sha = pick.sha;
   if (verdict === 'new-red' && tryReverify(d, '23', verdict, deadlineStartMs(p.now().getTime()))) return 0;
   if (verdict === 'new-red') {
@@ -191,13 +220,12 @@ function pushSlotInner(d: SlotDeps, slot: PushSlot, startMs: number): number {
   const p = d.push;
   // A PC-green candidate ends the wait too: waiting for a precheck that the PC freeze never produces cost the 23:00 slot.
   const precheckDone = (): boolean => precheckIsTonight(readPrecheckOnly(p.statusDir), p.now().getTime()) || precheckCorrupt(p.statusDir) !== undefined || (slot === '23' && 'sha' in pick23(p));
+  const t0 = p.now().getTime();
+  const skip = (reason: string): number => { record(p, slot, nightVerdict(d.readNightly()), d.readNightly()?.sha ?? '', false, [reason]); return 0; };
   let waitedMs = 0;
   for (;;) {
     const dec = slotDecision({ slot, lockLive: d.lockLive(), precheckDone: precheckDone(), waitedMs });
-    if (dec.action === 'skip') {
-      record(p, slot, nightVerdict(d.readNightly()), d.readNightly()?.sha ?? '', false, [dec.reason]);
-      return 0;
-    }
+    if (dec.action === 'skip') return skip(dec.reason);
     if (dec.action === 'wait') {
       d.waitForPrecheck(dec.maxMs);
       waitedMs = PRECHECK_WAIT_MAX_MS; // one bounded wait per run; what it saw is re-read by the next decision
@@ -208,7 +236,12 @@ function pushSlotInner(d: SlotDeps, slot: PushSlot, startMs: number): number {
   // Fail closed: an unusable precheck file gates every slot's push (it is UNKNOWN, not clear). A missing file is unchanged.
   const bad = precheckCorrupt(p.statusDir);
   if (bad) { const st0 = d.readNightly(); record(p, slot, nightVerdict(st0), st0?.sha ?? '', false, [bad]); return 0; }
-  if (slot === '23') return attempt23(d);
+  if (slot === '23') {
+    const waitNote = awaitPcGate(d, t0);
+    // The fix loop may have taken the night while this slot waited.
+    const after = slotDecision({ slot, lockLive: d.lockLive(), precheckDone: true, waitedMs });
+    return after.action === 'skip' ? skip(after.reason) : attempt23(d, waitNote);
+  }
   const st = d.readNightly();
   if (!st) { record(p, slot, 'not-run', '', false, ['no nightly status to pick a push target from']); return 0; }
   if (tryReverify(d, slot, nightVerdict(st), deadlineStartMs(p.now().getTime()))) return 0;
@@ -255,6 +288,7 @@ export function main(argv: readonly string[] = process.argv.slice(2)): number {
       const tree = push.run('git', ['rev-parse', `${sha}^{tree}`], repo, process.env).stdout.trim();
       return explainEvidence({ sha, tree }, readEvidence(defaultEvidencePath(common)));
     },
+    waitForPcGate: realWaitForPcGate(repo, PRECHECK_WAIT_INTERVAL_S),
     submitGate: () => void spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/pc-gate.ts', 'submit', '--force'], { cwd: repo, stdio: 'inherit' }),
     waitForPrecheck: (maxMs) => spawnSync('sh', ['tools/ci/wait-until.sh', '--timeout', String(Math.floor(maxMs / 1000)), '--interval', String(PRECHECK_WAIT_INTERVAL_S), '--', 'corepack', 'pnpm', 'exec', 'tsx', 'tools/ci/push-slot.ts', '--slot', slot, '--probe'], { cwd: repo, stdio: 'inherit' }).status === 0,
   };
