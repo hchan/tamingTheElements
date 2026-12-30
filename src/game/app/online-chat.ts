@@ -11,7 +11,7 @@ import { createChatEmoteRow } from './chat-emote-row';
 import { createChatView, type ChatView } from './online-chat-view';
 import { chatKeyOpens, chatVisibleIn } from './online-chat-model';
 import type { QuickState } from './online-quick-model';
-import { safeLocalStorage } from '../platform/storage/local-save-store';
+import { orPageStorage, safeLocalStorage } from '../platform/storage/local-save-store';
 import { watchStoredKey } from '../platform/storage/watch-stored-key';
 import { el } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
@@ -186,7 +186,9 @@ function bindChatKeys(view: ChatView, getState: () => QuickState, keys: () => Bi
 
 export function mountOnlineChat(parent: HTMLElement, now: () => number, view: ChatView = createChatView(), opts: OnlineChatOpts = {}): OnlineChat {
   const storage = opts.storage ?? defaultStorage();
-  let prefs = loadChatPrefs(storage), matchId = 0;
+  // A refused or blocked storage still keeps the Chat choice while the page is open (reports stay honest on `storage`).
+  const prefStore = orPageStorage(storage);
+  let prefs = loadChatPrefs(prefStore), matchId = 0;
   let lastMatch: number | undefined;
   let client: OnlineClient | undefined;
   let state: QuickState = 'idle';
@@ -235,7 +237,7 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
   let shownPrefs: () => void = () => undefined;
   // Chat turned off (or back on) in a second tab holds here too, not only after a reload.
   const unwatch = watchStoredKey(CHAT_PREFS_KEY, () => {
-    prefs = loadChatPrefs(storage);
+    prefs = loadChatPrefs(prefStore);
     updateInput();
     refreshDock();
     shownPrefs();
@@ -274,7 +276,7 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
       view.setMuted(muted);
       updateInput();
     },
-    setPrefs(p) { prefs = p; saveChatPrefs(storage, p); updateInput(); refreshDock(); },
+    setPrefs(p) { prefs = p; saveChatPrefs(prefStore, p); updateInput(); refreshDock(); },
     prefs: () => prefs,
     onStoredPrefs(fn) { shownPrefs = fn; },
     peerAway(a) {
