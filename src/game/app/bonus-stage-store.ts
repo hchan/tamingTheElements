@@ -1,4 +1,5 @@
 import { tester } from '../platform/tester/session';
+import { MEDALS_UNREADABLE, setAside } from '../platform/storage/set-aside';
 import type { BonusTier } from './bonus-stage-model';
 
 /** Bonus Stage rewards earned so far: its own key, never the tour run, settings or Classic save. */
@@ -12,18 +13,30 @@ export interface BonusRewards {
 
 export const NO_REWARDS: BonusRewards = { gold: 0, silver: 0, bronze: 0 };
 
-const count = (n: unknown): number => (typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 9999 ? n : 0);
+const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 9999;
+const count = (n: unknown): number => (isCount(n) ? n : 0);
 
-/** The rewards in `storage` itself, without a tester run's page-memory ones; zeros when absent, corrupt or storage throws. */
-export function savedRewards(storage: Pick<Storage, 'getItem'> | undefined): BonusRewards {
+/**
+ * The rewards in `storage` itself, without a tester run's page-memory ones; zeros when absent or storage throws. A damaged
+ * count reads as zero, and then the stored text is set aside and the player told.
+ */
+export function savedRewards(storage: (Pick<Storage, 'getItem'> & Partial<Pick<Storage, 'setItem'>>) | undefined): BonusRewards {
+  let text: string | null;
   try {
-    const o: unknown = JSON.parse(storage?.getItem(BONUS_KEY) ?? '');
-    if (typeof o !== 'object' || o === null) return NO_REWARDS;
-    const r = o as Record<string, unknown>;
-    return { gold: count(r['gold']), silver: count(r['silver']), bronze: count(r['bronze']) };
+    text = storage?.getItem(BONUS_KEY) ?? null;
   } catch {
     return NO_REWARDS;
   }
+  if (text === null) return NO_REWARDS;
+  let o: unknown;
+  try {
+    o = JSON.parse(text);
+  } catch {
+    o = undefined;
+  }
+  const r = (typeof o === 'object' && o !== null ? o : {}) as Record<string, unknown>;
+  if (![r['gold'], r['silver'], r['bronze']].every(isCount)) setAside(storage, BONUS_KEY, text, MEDALS_UNREADABLE);
+  return { gold: count(r['gold']), silver: count(r['silver']), bronze: count(r['bronze']) };
 }
 
 /** Rewards as this page sees them: a tester run's own over the saved ones. */
