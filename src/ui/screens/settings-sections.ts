@@ -3,7 +3,7 @@ import { getRecordSetting, setRecordSetting } from '../../game/platform/record-s
 import { applyPrefsToDocument, getPrefs, savedPrefs, setSavedPrefs } from '../../game/platform/a11y/prefs';
 import { VOLUME_BUSES, readVolumes, writeVolume, type VolumeBus } from '../../game/platform/volume-setting';
 import { codeLabel, parseBindings, setBindings } from '../../game/platform/input/bindings';
-import { describeError, prepareExport, runImport } from '../../game/platform/storage/export-import';
+import { MAX_SAVE_BYTES, SAVE_TOO_BIG, describeError, prepareExport, runImport } from '../../game/platform/storage/export-import';
 import { downloadText } from '../../game/platform/object-url';
 import { tester } from '../../game/platform/tester/session';
 import { requestOpenTesterPanel } from '../tester/install';
@@ -84,6 +84,10 @@ export function transferControls(
     const file = fileInput.files?.[0];
     fileInput.value = '';
     if (!file) return;
+    if (file.size > MAX_SAVE_BYTES) {
+      status.textContent = SAVE_TOO_BIG;
+      return;
+    }
     void file
       .text()
       .then((text) =>

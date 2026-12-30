@@ -3,6 +3,10 @@ import { isRecord, type SaveStore, type StoreError } from './save-store';
 
 const EXPORT_FORMAT = 'tte-save';
 
+/** The largest file opened as a save: the game's own are a few KB, and reading a huge wrong one would freeze the page. */
+export const MAX_SAVE_BYTES = 4 * 1024 * 1024;
+export const SAVE_TOO_BIG = 'This file is far too big to be a save, so it was not opened.';
+
 interface ExportEnvelope {
   format: typeof EXPORT_FORMAT;
   schemaVersion: number;
