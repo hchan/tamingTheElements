@@ -124,6 +124,7 @@ export function mountStatusRingView(arena: Phaser.Scene, view: RenderView, reduc
     const current = new Map<string, { payload: Payload; start: number; expire: number }>();
     const heroStatuses = new Map<number, number[]>();
     view.forEachCharacter((c: RenderCharacter) => {
+      if ((c.flags & EntityFlag.benched) !== 0) tracker.forget(c.id); // tagged out: no ring shrinks away behind it
       if ((c.flags & BENCHED_OR_DEAD) !== 0) return;
       const body = visualBox(c.x, c.y, c.w, c.h, view.arcade() ? arcadeBodyScale(c.sprite, c.h) : 1, { x: 0, y: 0, w: 0, h: 0 }, view.arcade() ? arcadePlayfield().w : undefined);
       view.forEachStatus(c.id, (st) => {
