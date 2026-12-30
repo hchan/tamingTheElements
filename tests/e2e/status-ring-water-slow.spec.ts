@@ -169,7 +169,7 @@ test('slow ring timer arc after hit-stop', async ({ page }) => {
   const errors = collectErrors(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto(`${START}&ff=arcade#arcade`);
-  await page.getByLabel('Your race').selectOption('fiara');
+  await page.getByLabel('Your race').selectOption('rokcore');
   await page.getByLabel('AI race').selectOption('pax');
   await page.getByRole('button', { name: 'Fight!' }).click();
   await waitForArena(page);
@@ -183,10 +183,10 @@ test('slow ring timer arc after hit-stop', async ({ page }) => {
   await page.evaluate('window.__TTE__.arena.step(14, [0, 0])');
   await settle(page);
   await crop(page, 'hitstop-arc-start', me);
-  // 100 more ticks of attacking: without the hit-stop the arc would be down to about a quarter.
-  for (let i = 0; i < 10; i++) {
+  // 140 more ticks of attacking (154 since the 150-tick grant): on the view tick the arc would be empty, on the game clock it is not.
+  for (let i = 0; i < 14; i++) {
     await page.evaluate(`window.__TTE__.arena.place(${String(foe)}, 700, 360, 4)`);
-    await page.evaluate(`window.__TTE__.arena.step(1, [${String(1 << 4)}, 0])`);
+    await page.evaluate(`window.__TTE__.arena.step(1, [${String(1 << 5)}, 0])`);
     await page.evaluate('window.__TTE__.arena.step(9, [0, 0])');
   }
   await frames(page);
