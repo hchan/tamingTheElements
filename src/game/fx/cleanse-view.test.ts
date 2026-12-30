@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
-import { SimEventKind, type RenderCharacter, type RenderView, type SimEvent } from '@core/index';
+import { EntityFlag, SimEventKind, type RenderCharacter, type RenderView, type SimEvent } from '@core/index';
 import { CLEANSE_TICKS } from './cleanse-fx';
 import { cleanseState, mountCleanseView } from './cleanse-view';
 import { rollbackPlayOnce } from '../net/withdrawn';
@@ -156,5 +156,22 @@ describe('cleanse view: a cast an online rollback takes back', () => {
     once.fresh([], shown);
     arena.events.emit('postupdate', 0, 16);
     expect(cleanseState(arena.scene)).toMatchObject({ active: [], started: 1 });
+  });
+});
+
+describe('cleanse view: the caster leaves the screen mid-effect (team fights)', () => {
+  it.each([['tagged out', EntityFlag.benched], ['knocked out', EntityFlag.dead]])('draws nothing where a %s hero stood', (_how, flag) => {
+    const arena = fakeScene();
+    const hero = { id: HERO, element: 'water', x: 200, y: 300, w: 60, h: 120, flags: 0 };
+    const view = { tick: 100, forEachCharacter: (fn: (c: RenderCharacter) => void) => { fn(hero as unknown as RenderCharacter); } };
+    const consume = mountCleanseView(arena.scene, view as unknown as RenderView, () => ({ reduceMotion: false }));
+    consume([cleanse(100)]);
+    view.tick = 110;
+    arena.events.emit('postupdate', 0, 16);
+    expect(cleanseState(arena.scene)?.active).toHaveLength(1);
+    hero.flags = flag;
+    view.tick = 111;
+    arena.events.emit('postupdate', 0, 16);
+    expect(cleanseState(arena.scene)).toMatchObject({ active: [], parts: 0 });
   });
 });
