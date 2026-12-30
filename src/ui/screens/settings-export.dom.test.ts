@@ -86,7 +86,7 @@ describe('transfer controls local-only note (DOM)', () => {
   });
   it('names every choice kept outside the save', () => {
     const text = transferControls(store, () => undefined).textContent;
-    for (const kept of ['finished lessons', 'Online name', 'chat settings', 'on-screen buttons']) expect(text).toContain(kept);
+    for (const kept of ['finished lessons', 'Online name', 'chat settings', 'on-screen buttons', 'saved replays']) expect(text).toContain(kept);
   });
   it('does not say they stay on the device when the browser blocks storage', () => {
     vi.spyOn(globalThis, 'localStorage', 'get').mockImplementation(() => {
