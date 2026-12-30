@@ -11,7 +11,10 @@ import { seedForStage } from './tour-match';
 import { SURVIVAL_LINEUP, survivalBestCaption, type SurvivalCtx } from './arcade-survival';
 import { survivalFoes } from './survival-run';
 import { CLIMB_RUNGS, climbFoes, climbMove, climbSeason, climbTier, climbYouUp } from './climb-model';
-import { climbRung, recordClimbRung } from '../platform/climb-record';
+import { DAILY_KEY } from '../platform/daily-challenge-record';
+import { SURVIVAL_KEY } from '../platform/survival-best';
+import { CLIMB_KEY, climbRung, recordClimbRung } from '../platform/climb-record';
+import { watchStoredKey } from '../platform/storage/watch-stored-key';
 import { fnv1a } from './daily-challenge';
 import { dailyTwist } from './daily-twist';
 
@@ -128,32 +131,32 @@ interface ChallengesOptions {
   readonly moved?: keyof typeof MOVED;
   /** The date now; when it is no longer `date` (or its season), a press calls `onMoved` instead of starting the fight. */
   readonly clock?: { readonly today: () => string; readonly onMoved: (moved: keyof typeof MOVED) => void };
-  /** The stored numbers on the card, read again when another tab writes them. */
-  readonly reread?: () => { readonly survivalBest: number; readonly ladderRung: number };
   readonly onSurvival?: () => void;
   readonly onLadder?: () => void;
   readonly onDaily: () => void;
   readonly onBack: () => void;
 }
 
+function ladderText(season: string | undefined, rung: number): string {
+  const climb = rung >= CLIMB_RUNGS ? 'you are at the top' : 'climb one rung per win';
+  return `Ladder${season ? ` ${season}` : ''}: ${climb}, a loss drops you one, never below your tier. Rung ${String(rung)} of ${String(CLIMB_RUNGS)}${climbYouUp(rung) ? ', You up' : ''}.`;
+}
+
 /** The records the Challenges card prints. */
-const SHOWN_KEYS: readonly (string | null)[] = ['tte.climb', 'tte.survivalBest', 'tte.dailyChallengeBest'];
+const SHOWN_KEYS = [CLIMB_KEY, SURVIVAL_KEY, DAILY_KEY];
 
 /**
- * A second tab played: rewrites the card's lines in place, so the focus and the result row stay and a Ladder press starts the
- * rung the card names. The listener drops itself at the first write after the card is gone.
+ * Another tab played: rewrites the open card's lines from `fresh`, a new drawing of it, so the focus and the result row stay
+ * and a Ladder press starts the rung the card names. Returns a function that stops.
  */
-function followStored(card: HTMLElement, o: ChallengesOptions): void {
-  const reread = o.reread;
-  if (!reread) return;
-  const changed = (e: StorageEvent): void => {
-    if (!card.isConnected) window.removeEventListener('storage', changed);
-    else if (SHOWN_KEYS.includes(e.key)) {
-      const lines = challengesCard({ ...o, ...reread(), reread: undefined }).querySelectorAll(':scope > p, :scope > .tourPanelCard > p');
-      card.querySelectorAll(':scope > p:not([role]), :scope > .tourPanelCard > p:not([role])').forEach((p, i) => { p.textContent = lines[i]?.textContent ?? p.textContent; });
-    }
+export function followRecords(card: HTMLElement, fresh: () => HTMLElement): () => void {
+  const lines = (c: HTMLElement): NodeListOf<Element> => c.querySelectorAll(':scope > p:not([role]), :scope > .tourPanelCard > p:not([role])');
+  const rewrite = (): void => {
+    const now = lines(fresh());
+    lines(card).forEach((p, i) => { p.textContent = now[i]?.textContent ?? p.textContent; });
   };
-  window.addEventListener('storage', changed);
+  const stops = SHOWN_KEYS.map((key) => watchStoredKey(key, rewrite));
+  return () => { for (const stop of stops) stop(); };
 }
 
 export function challengesCard(o: ChallengesOptions): HTMLElement {
@@ -163,9 +166,7 @@ export function challengesCard(o: ChallengesOptions): HTMLElement {
   const best = dailyBest === o.result ? '' : dailyBest;
   const streak = survivalBestCaption(o.survivalBest ?? 0) ?? '';
   const survivalBest = o.resultNote?.endsWith(streak) ? '' : streak; // a run that did not beat it says it on its result row
-  const rung = o.ladderRung ?? 1;
-  const climb = rung >= CLIMB_RUNGS ? 'you are at the top' : 'climb one rung per win';
-  const ladderLine = `Ladder${o.season ? ` ${o.season}` : ''}: ${climb}, a loss drops you one, never below your tier. Rung ${String(rung)} of ${String(CLIMB_RUNGS)}${climbYouUp(rung) ? ', You up' : ''}.`;
+  const ladderLine = ladderText(o.season, o.ladderRung ?? 1);
   const lines = [
     day
       ? `Daily Challenge: ${raceLabel(day.pick.player)} against ${raceLabel(day.pick.enemy)}. ${dailyTwist(o.date).label}. ${best}`.trim()
@@ -199,6 +200,5 @@ export function challengesCard(o: ChallengesOptions): HTMLElement {
     if (actions) actions.before(row);
     else card.append(row);
   }
-  followStored(card, o);
   return card;
 }

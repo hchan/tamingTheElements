@@ -35,6 +35,7 @@ function note(text: string): HTMLElement {
 
 /** Under the view's heading (at the top of a view without one). */
 function underHeading(view: HTMLElement | undefined, text: string): void {
+  if (view?.querySelector('.gaveUpNote')) return; // a drawn tour card already says it
   const n = note(text);
   const heading = view?.querySelector('h1');
   if (heading) heading.after(n);
