@@ -31,12 +31,13 @@ const { mountArenaInput } = await import('./arena-input');
 describe('Start on both pads', () => {
   it('pauses once, then resumes once; one pad alone still toggles each press', async () => {
     let paused = false;
+    let tick = 0; // the game clock runs, so a swap is not sent twice
     const driver = { isPausedFor: () => paused, pause: () => { paused = true; }, resume: () => { paused = false; } };
     const input = mountArenaInput({
       scene: {} as never,
       launch: { local2: true } as never,
       world: { state: { arcade: new Int32Array(1), world: [0] } } as unknown as SimWorld,
-      view: { actionBar: () => ({ tick: 0 }) } as unknown as RenderView,
+      view: { actionBar: () => ({ tick: tick++ }) } as unknown as RenderView,
       arcade: true, online: false,
       swapNotice: () => undefined, audio: () => undefined, cheat: () => undefined,
       togglePause: () => { togglePause({ driver, ended: false, online: false, keyboard: undefined, second: undefined, dialog: undefined }); },
