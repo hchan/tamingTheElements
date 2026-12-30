@@ -6,6 +6,7 @@ import { readoutTop } from '../hud/bar-groups';
 import { LOGICAL_WIDTH, coreDisplayWidth } from '../boot/viewport';
 import { trapFullLine, trapStock } from '../hud/action-bar-tips';
 import { TrapPresses } from '../hud/trap-refusal';
+import { FreezePresses } from '../hud/freeze-refusal';
 import { benchHealNotice } from '../hud/bench-heal-notice';
 import { cleanseClockOf } from '../hud/cleanse-clock';
 import { magicSeen } from '../hud/magic-orbs';
@@ -49,6 +50,7 @@ export class SwapFeedback {
   private readonly holds: [number | undefined, number | undefined] = [undefined, undefined];
   private readonly holdClocks = [new SuperHoldClock(), new SuperHoldClock()] as const;
   private readonly traps = new TrapPresses();
+  private readonly freezes = new FreezePresses();
 
   constructor(private readonly ctx: SwapFeedbackContext) {
     this.notice = this.newNotice(() => this.side());
@@ -190,6 +192,9 @@ export class SwapFeedback {
     for (const team of [0, 1] as const) {
       const refused = arcade && this.traps.due(arcade, team, () => this.ctx.view()?.actionBar(team), this.ctx.inputDelay());
       if (refused !== undefined) this.refuse(refused, team);
+      const view = this.ctx.view();
+      const missed = view && arcade && this.freezes.due(view, arcade, team, this.magicOf(arcade, team), this.ctx.inputDelay());
+      if (missed !== undefined) this.refuse(missed, team);
       const player = team === this.side() || this.ctx.bothPlayers?.() === true;
       this.holds[team] = arcade && player ? this.holdClocks[team].tick(arcade, team) : undefined;
       const hold = player ? arcade?.superHold(team) : undefined;
@@ -212,6 +217,7 @@ export class SwapFeedback {
     if (arcade.frozen) { // the sim keeps a Trap press through a hit-stop, so it is still answered
       const bar = (bits & Cmd.trap) !== 0 ? view?.actionBar(side) : undefined;
       if (bar) this.traps.watch(arcade, bar, side);
+      if ((bits & Cmd.elemental) !== 0) this.watchFreeze(arcade, side);
       return;
     }
     // Elemental with Down held and a bench partner is the bench-heal chord, not the element ability: explain its refusal instead.
@@ -224,13 +230,23 @@ export class SwapFeedback {
       () => this.chargeLine(arcade, side),
       () => {
         const bar = this.ctx.view()?.actionBar(side);
-        return bar ? elementalNotice(true, bar.tick, bar.elemental, magic) : undefined;
+        const short = bar ? elementalNotice(true, bar.tick, bar.elemental, magic) : undefined;
+        if (bar && short === undefined) this.freezes.watch(arcade, bar, side, magic);
+        return short;
       },
       () => { const v = this.ctx.view(); return v ? runLineFor(v, arcade, side, this.ctx.inputDelay()) : undefined; },
       () => this.cleanseLine(arcade, side, magic),
       () => this.trapLine(arcade, side),
     );
     if (line !== undefined) this.refuse(line, side);
+  }
+
+  /** A press made in a hit-stop, which the sim keeps: watched like any other, unless it is the bench-heal chord or has a line. View only. */
+  private watchFreeze(arcade: RenderArcade, side: 0 | 1): void {
+    const chord = arcade.benchHealState(side);
+    const bar = this.ctx.view()?.actionBar(side);
+    const magic = this.magicOf(arcade, side);
+    if (bar && !(chord.down && chord.hasPartner) && elementalNotice(true, bar.tick, bar.elemental, magic) === undefined) this.freezes.watch(arcade, bar, side, magic);
   }
 
   /** One refused press: seen, spoken and heard. */
