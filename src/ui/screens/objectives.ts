@@ -138,7 +138,8 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
       /** What the page on screen was drawn from; null until a save has been shown. */
       let shown: string | null = null;
       const pageKey = (save: SaveV2 | null): string => JSON.stringify([save?.chapter ?? 0, objectivesView(save), (d.captureKey ?? liveCaptureKey)()]);
-      const show = (save: SaveV2 | null, justAdvanced: boolean): void => {
+      /** `advancedRing` is set after Begin next chapter: whether the pressed button showed the keys' focus ring. */
+      const show = (save: SaveV2 | null, advancedRing?: boolean): void => {
         const view = objectivesView(save);
         shown = pageKey(save);
         // Keep the heading node itself: the router may already have focused it, and re-attaching it would drop focus.
@@ -162,6 +163,8 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
           saveStatus.id = 'saveStatus';
           saveStatus.setAttribute('role', 'status');
           btn.addEventListener('click', () => {
+            // Read before disabling drops the focus: a gamepad's ring does not come back by itself.
+            const ring = btn.matches(':focus-visible');
             btn.disabled = true;
             saveStatus.textContent = '';
             // Over the save as stored now, not as this screen read it; unchanged when the other tab began the chapter already.
@@ -177,22 +180,22 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
                 btn.disabled = false;
                 saveStatus.textContent = 'Could not save. Try again.';
                 // Disabling the button dropped the keys to the page: hand them back, unless the player has moved on.
-                if (document.activeElement === document.body) btn.focus();
+                if (document.activeElement === document.body) btn.focus({ focusVisible: ring });
               }
               // Chapter 2 is where Capture is gained: stay here so the notice is seen, then continue to the garrison.
-              else if (next.chapter === 2) show(next, true);
+              else if (next.chapter === 2) show(next, ring);
               else d.navigate('battleground');
             });
           });
           page.append(btn, saveStatus);
         }
-        if (justAdvanced) {
+        if (advancedRing !== undefined) {
           const go = el('a', 'menuLink', 'Continue to the Garrison');
           go.id = 'continueToGarrison';
           go.setAttribute('href', '#garrison');
           page.append(go);
           // The clicked button was just removed: put focus on the next step instead of dropping it to the body.
-          go.focus();
+          go.focus({ focusVisible: advancedRing });
         }
         page.append(backLink());
       };
@@ -204,7 +207,7 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
         ).then((loaded) => {
           if (node !== page) return;
           if (loaded !== null) {
-            show(loaded.save, false);
+            show(loaded.save);
             return;
           }
           // An unreadable save is not an empty one: say so instead of showing a fresh game.
@@ -236,7 +239,7 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
       unfollow = followSave(read, (loaded) => {
         if (node !== page || loaded === null || shown === null || pageKey(loaded.save) === shown) return;
         focusAgain(page, () => {
-          show(loaded.save, false);
+          show(loaded.save);
         });
       });
     },
