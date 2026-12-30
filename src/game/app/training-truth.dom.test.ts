@@ -60,7 +60,7 @@ describe('Training: drills against the dummy that is really there', () => {
   });
 
   it('a ghost replaces the dummy: the row says so, turning it on ends the drill and picking a drill turns it off', async () => {
-    const t = await openTraining([{ id: 1, savedAt: 0, replay: {} }]);
+    const t = await openTraining([{ id: 1, savedAt: 0, replay: { inputs: [[], []] } }]);
     await vi.waitFor(() => { expect(t.row('ghost')?.hasAttribute('disabled')).toBe(false); });
     t.choose('drillCycle', 'drillStatus', 'Break the guard');
     t.click('ghost');
