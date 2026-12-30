@@ -81,6 +81,14 @@ export function createPadLeave(screen: HTMLElement, onLeave: () => void): PadLea
   let pausePressed = createPadPress(pauseDown);
 
   const onKey = (e: KeyboardEvent): void => {
+    if (e.key === 'Tab' && prompt) {
+      // aria-modal: Tab stays on the two buttons, not on to the page behind (where Enter would press Leave unasked).
+      e.preventDefault();
+      const buttons = [...prompt.root.querySelectorAll('button')];
+      const at = buttons.findIndex((b) => b === document.activeElement);
+      buttons[at < 0 ? 0 : (at + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length]?.focus();
+      return;
+    }
     if (e.key !== 'Escape') return;
     // Taken before the router's Back, which would leave the match.
     e.preventDefault();
