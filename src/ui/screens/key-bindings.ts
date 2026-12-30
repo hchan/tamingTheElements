@@ -41,7 +41,7 @@ export interface KeyBinding {
 
 /** Player-facing system keys; debug cheats (I Win, Freeze, CaptureWin) are deliberately omitted. */
 export const KEY_BINDINGS: readonly KeyBinding[] = [
-  { action: 'Toggle Pause', get keys() { return [`SHIFT-${codeLabel('KeyP')}`, 'ESCAPE (in the pause dialog)', `GAMEPAD ${padButtonLabel(padButtonFor(getPadOverrides(), 'pause')).toUpperCase()}`]; } },
+  { action: 'Toggle Pause', get keys() { return [`SHIFT-${codeLabel('KeyP')}`, 'ESCAPE', `GAMEPAD ${padButtonLabel(padButtonFor(getPadOverrides(), 'pause')).toUpperCase()}`]; } },
   { action: 'Toggle Mute', get keys() { return [`CTRL-${codeLabel('KeyM')}`]; } },
   { action: 'Back (menus)', keys: ['ESCAPE'] },
 ];
@@ -109,12 +109,11 @@ function bindingTableShell(): HTMLTableElement {
   return bindingTable('Game controls', ['Action', 'Key', 'Alternate key']);
 }
 
-/** The words of `formatKeys`, with each key's name kept as printed by a page translator and the words around it left to it. */
+/** The words of `formatKeys`, with each key's name kept as printed by a page translator and the "or" left to it. */
 function fixedKeysCell(keys: readonly string[]): HTMLTableCellElement {
   const td = el('td');
   keys.forEach((k, i) => {
-    const [name = k, ...aside] = k.split(' (');
-    td.append(i > 0 ? ' or ' : '', asWritten(el('span', undefined, name)), aside.map((a) => ` (${a}`).join(''));
+    td.append(i > 0 ? ' or ' : '', asWritten(el('span', undefined, k)));
   });
   return td;
 }
