@@ -58,6 +58,8 @@ export function flowScreens(ctx: FlowCtx): ScreenTable {
       navigate(backTarget('storyMode').slice(1));
     }),
     battleground: () => redirect(replace, 'garrison'),
+    // Every fight's results, lost ones too, are on #victory: nothing leads here, so no fight is behind it.
+    defeat: () => redirect(replace, 'main'),
     currentObjectives: () => objectivesScreen({ store: ctx.deps.store, navigate }),
     settings: () => settingsScreen(ctx.deps.store),
     ...(import.meta.env.DEV || import.meta.env.MODE === 'test'
@@ -279,7 +281,8 @@ async function startBattle(
       },
       onEnd: (end) => {
         // The player may have left while the save was in flight; the result is stored but not navigated to.
-        void record(end).then(() => { if (!life.isDisposed()) ctx.deps.navigate('victory'); });
+        // Takes over the #loading entry: Back from the results returns to where the fight was started, not through it to the menu.
+        void record(end).then(() => { if (!life.isDisposed()) ctx.deps.replace('victory'); });
       },
     };
     const { createGame } = await retryLoad(() => import('../boot/phaser-config'));
