@@ -70,9 +70,9 @@ describe('settings export status (DOM)', () => {
     expect(download).not.toHaveBeenCalled();
   });
 
-  it('a thrown error shows "Export failed: ..." and downloads nothing', async () => {
+  it('a thrown error shows plain words, not the browser message, and downloads nothing', async () => {
     const status = await clickExport(fakeStore(() => Promise.reject(new Error('disk gone'))));
-    expect(status).toBe('Export failed: disk gone');
+    expect(status).toBe('Export failed. Try again.');
     expect(download).not.toHaveBeenCalled();
   });
 });
@@ -99,5 +99,19 @@ describe('transfer controls local-only note (DOM)', () => {
   });
   it('the import-only recovery control has no note', () => {
     expect(transferControls(store, () => undefined, '', false).textContent).not.toContain('stay on this device');
+  });
+});
+
+describe('import that throws (DOM)', () => {
+  it('shows plain words, not the browser message', async () => {
+    const box = transferControls(fakeStore(() => Promise.reject(new Error('unused'))), () => undefined);
+    root.append(box);
+    const input = box.querySelector<HTMLInputElement>('input[type=file]');
+    if (!input) throw new Error('no file input');
+    const file = { text: () => Promise.reject(new Error('NotReadableError: raw')) };
+    Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+    input.dispatchEvent(new Event('change'));
+    await flush();
+    expect(box.querySelector('[role=status]')?.textContent).toBe('Import failed. Try again.');
   });
 });

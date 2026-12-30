@@ -260,7 +260,7 @@ describe('gem burst preview path', () => {
     await tick();
     await tick();
     const alert = document.querySelector('#app [role="alert"]');
-    expect(alert?.textContent).toContain('boom');
+    expect(alert?.getAttribute('data-cause')).toBe('boom');
     vi.doUnmock('../fx/gem-burst-preview');
   });
 });

@@ -72,11 +72,11 @@ describe('replay copy buttons', () => {
     await settled(s.status, 'Replay too long for a link. Copy the selected replay text.');
   });
 
-  it('says why when the replay cannot be written out', async () => {
+  it('says so in plain words when the replay cannot be written out', async () => {
     serialized.json = '';
     const s = setup(true);
     s.copyBtn.click();
-    await settled(s.status, 'Could not copy: bad replay');
+    await settled(s.status, 'Could not copy the replay. Try again.');
     expect(writeText).not.toHaveBeenCalled();
   });
 });

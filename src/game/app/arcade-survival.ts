@@ -5,7 +5,7 @@ import { CHEATS_USED_NOTE, tester } from '../platform/tester/session';
 import { arcadeRacesFor, type ArcadePick } from './arcade-pick';
 import type { ArcadeResult } from './arcade-setup';
 import { reasonFirst } from './gave-up-note';
-import { survivalAdvance, survivalAiLevel, survivalBestNote, survivalFoes, survivalShareLine, type SurvivalRun } from './survival-run';
+import { loopingFoes, survivalAdvance, survivalAiLevel, survivalBestNote, survivalFoes, survivalShareLine, type SurvivalRun } from './survival-run';
 
 /** What the Survival helpers need from the route's deps (a structural subset of `ArcadeVersusDeps`). */
 export interface SurvivalDeps {
@@ -45,7 +45,7 @@ export function survivalPick(ctx: SurvivalCtx): ArcadePick {
 export function beginSurvival(deps: SurvivalDeps, picked: ArcadePick): SurvivalCtx | undefined {
   const races = arcadeRacesFor(window.location.search);
   if (!races.includes(picked.player)) return undefined;
-  const foes = survivalFoes(deps.flags.seed ?? deps.now() >>> 0, races.map((_, i) => i), races.indexOf(picked.player), SURVIVAL_LINEUP);
+  const foes = loopingFoes(survivalFoes(deps.flags.seed ?? deps.now() >>> 0, races.map((_, i) => i), races.indexOf(picked.player), SURVIVAL_LINEUP));
   return { player: picked.player, stage: picked.stage, races, foes, run: { round: 1, wins: 0, over: false } };
 }
 

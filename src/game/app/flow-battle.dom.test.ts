@@ -242,7 +242,8 @@ describe('battle screen', () => {
     r.screens.loading(null).mount(r.host);
     await flush();
     expect(r.host.textContent).toContain('Could not load your save');
-    expect(r.host.textContent).toContain('injected load failure');
+    expect(r.host.textContent).toContain('Could not access storage.');
+    expect(r.host.textContent).not.toContain('injected load failure');
   });
 
   it('a store that reports an error shows the load error', async () => {

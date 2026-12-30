@@ -16,7 +16,9 @@ export interface JoinerKeys {
 export function joinerKeys(p1: Bindings, joinKey: string): JoinerKeys {
   const used = new Set(boundCodes(p1));
   const free = (...codes: readonly string[]): string | undefined => codes.find((c) => !used.has(c));
-  return { back: free('KeyJ', 'KeyI', 'KeyT'), on: free('KeyL', 'KeyK', 'KeyG'), take: free('KeyU', 'KeyO', `Key${joinKey.toUpperCase()}`) };
+  const take = free('KeyU', 'KeyO', `Key${joinKey.toUpperCase()}`);
+  // Where the join key has to pick, it is not also the move-left key (usually J).
+  return { back: free(...['KeyJ', 'KeyI', 'KeyT'].filter((c) => c !== take)), on: free('KeyL', 'KeyK', 'KeyG'), take };
 }
 
 /** The picker's title suffix for a friend at the keyboard. */

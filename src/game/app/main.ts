@@ -7,7 +7,7 @@ import '@ui/styles/menu-motion.css';
 import '@ui/styles/idle-aura.css';
 import { bindingsFromSave } from '@ui/screens/key-bindings';
 import { applyA11y, applyUiScale, loadSave } from '@ui/screens/settings';
-import { showErrorScreen, showWebglError } from '../boot/error-screen';
+import { showCrashScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { applyTouchLayout } from '../platform/a11y/touch-layout';
 import { applyPrefsToDocument, getPrefs } from '../platform/a11y/prefs';
@@ -60,7 +60,7 @@ async function enterPlay(app: HTMLElement): Promise<void> {
       createGame('game', flags.arenaDemo, flags.cinematicDemo);
     }
   } catch (e) {
-    showErrorScreen(app, 'The game could not start', e instanceof Error ? e.message : String(e));
+    showCrashScreen(app, 'The game could not start', e);
   }
 }
 
@@ -148,7 +148,7 @@ if (root) {
   if (flags.gemBurstPreview) {
     void import('../fx/gem-burst-preview')
       .then((m) => { m.mountGemBurstPreview(root); })
-      .catch((e: unknown) => { showErrorScreen(root, 'The preview could not start', e instanceof Error ? e.message : String(e)); });
+      .catch((e: unknown) => { showCrashScreen(root, 'The preview could not start', e); });
   } else if (flags.play || flags.arenaDemo || flags.cinematicDemo || flags.boardDemo || flags.forceNoWebgl) {
     void enterPlay(root);
   } else {

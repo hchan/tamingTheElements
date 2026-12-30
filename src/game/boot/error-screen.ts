@@ -62,6 +62,23 @@ export function showErrorScreen(root: HTMLElement, title: string, message: strin
   root.firstElementChild?.setAttribute('data-cause', message);
 }
 
+export const CRASH_TEXT = 'Something went wrong. Go back to the menu and try again.';
+
+/**
+ * The error screen for a caught exception: the browser's or a library's own message is never shown. Like a missing code
+ * file's, it is kept in the console and `data-cause` for a report.
+ */
+export function showCrashScreen(root: HTMLElement, title: string, cause: unknown, backHref?: string): void {
+  const raw = cause instanceof Error ? cause.message : String(cause);
+  if (isMissingPart(raw)) {
+    showErrorScreen(root, title, raw, backHref);
+    return;
+  }
+  showErrorScreen(root, title, CRASH_TEXT, backHref);
+  console.warn(`${title}: ${raw}`);
+  root.firstElementChild?.setAttribute('data-cause', raw);
+}
+
 /** An error page for something that only a page reload can fix. */
 export function showReloadScreen(root: HTMLElement, title: string, message: string): void {
   showPage(root, title, reloadAdvice(message), [reloadButton(), menuLink()]);

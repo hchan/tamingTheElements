@@ -160,3 +160,45 @@ describe('installPresentation', () => {
     expect(g.toggle).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('a refused fullscreen request', () => {
+  /** As Phaser's startFullscreen: the request's answer is dropped. */
+  function refusing(answer: () => unknown): void {
+    const page = document.documentElement;
+    Object.defineProperty(page, 'requestFullscreen', { configurable: true, writable: true, value: answer });
+    const scale = {
+      fullscreen: { available: true, request: 'requestFullscreen' },
+      toggleFullscreen: (): void => { void page.requestFullscreen(); },
+    };
+    installPresentation({ events: { once: () => undefined }, scale } as never, document.body);
+  }
+  afterEach(() => { Reflect.deleteProperty(document.documentElement, 'requestFullscreen'); });
+
+  it.each(['button', 'F key'])('is handled and said to the player (%s)', async (control) => {
+    const answer = (): Promise<void> => Promise.reject(new TypeError('Permissions check failed'));
+    refusing(answer);
+    const press = (): void => {
+      if (control === 'button') document.getElementById('fullscreenToggle')?.click();
+      else window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF' }));
+    };
+    press();
+    press();
+    await vi.waitFor(() => { expect(document.getElementById('fullscreenNotice')?.textContent).toBe('Your browser did not allow full screen.'); });
+    expect(document.querySelectorAll('#fullscreenNotice')).toHaveLength(1);
+    expect(Object.getOwnPropertyDescriptor(document.documentElement, 'requestFullscreen')?.value).toBe(answer);
+  });
+
+  it('says so when the request throws', () => {
+    refusing(() => { throw new TypeError('not allowed'); });
+    document.getElementById('fullscreenToggle')?.click();
+    expect(document.getElementById('fullscreenNotice')?.textContent).toBe('Your browser did not allow full screen.');
+  });
+
+  it('says so on the older prefixed browsers, which answer with an event', () => {
+    refusing(() => undefined);
+    document.getElementById('fullscreenToggle')?.click();
+    expect(document.getElementById('fullscreenNotice')).toBeNull();
+    document.dispatchEvent(new Event('webkitfullscreenerror'));
+    expect(document.getElementById('fullscreenNotice')).not.toBeNull();
+  });
+});

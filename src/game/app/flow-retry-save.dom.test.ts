@@ -222,7 +222,7 @@ describe('Retry saving after something else was saved', () => {
 
     const results = await t.retry();
 
-    expect(results.querySelector('[role="alert"]')?.textContent).toContain('unreadable');
+    expect(results.querySelector('[role="alert"]')?.textContent).toContain('Could not access storage.');
     expect(results.querySelector<HTMLButtonElement>(`#${RETRY_SAVE_ID}`)?.disabled).toBe(false);
     expect(await t.stored()).toEqual(before);
   });

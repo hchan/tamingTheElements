@@ -15,6 +15,7 @@ import { el, menuButton } from '../dom';
 import { focusHeading } from '../keyboard';
 import { buildOptionBoxes } from './panel-options';
 import '../styles/tester-panel.css';
+import { describeError } from '../../game/platform/storage/export-import';
 
 interface PanelDeps {
   readonly session: TesterSession;
@@ -113,11 +114,11 @@ function buildSaveBox(
   const edit = async (label: string, fn: (save: SaveV2) => SaveV2): Promise<void> => {
     const r = await store.load();
     if (!r.ok) {
-      status.textContent = `Could not read the save: ${JSON.stringify(r.error)}`;
+      status.textContent = `Could not read the save. ${describeError(r.error)}`;
       return;
     }
     const w = await store.save(fn(r.value));
-    status.textContent = w.ok ? `${label}: done.` : `Could not write the save: ${JSON.stringify(w.error)}`;
+    status.textContent = w.ok ? `${label}: done.` : `Could not write the save. ${describeError(w.error)}`;
     await reload();
     deps.refresh();
   };

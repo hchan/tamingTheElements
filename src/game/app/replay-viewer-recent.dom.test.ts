@@ -101,7 +101,7 @@ describe('replay viewer screen', () => {
       await flush();
     });
     expect(seen).toEqual([]);
-    expect(host.querySelector('#replayStatus')?.textContent).toContain('Invalid replay: boom');
+    expect(host.querySelector('#replayStatus')?.textContent).toContain('This replay could not be opened.');
   });
 
   it('reports a recent replay that fails to open without an unhandled rejection', async () => {
@@ -114,7 +114,7 @@ describe('replay viewer screen', () => {
       await flush();
     });
     expect(seen).toEqual([]);
-    expect(host.querySelector('#replayStatus')?.textContent).toContain('Invalid replay: boom');
+    expect(host.querySelector('#replayStatus')?.textContent).toContain('This replay could not be opened.');
   });
 
   it('shows no recent list and raises no unhandled rejection when the store list rejects', async () => {
@@ -203,7 +203,7 @@ describe('replay viewer screen', () => {
       await chooseFile('{}');
       $('replayCopyText').click();
       await flush();
-      expect($(REPLAY_STATUS_ID).textContent).toBe('Could not copy: boom');
+      expect($(REPLAY_STATUS_ID).textContent).toBe('Could not copy the replay. Try again.');
     });
 
     it('a damaged link shows the damaged message and opens nothing', async () => {

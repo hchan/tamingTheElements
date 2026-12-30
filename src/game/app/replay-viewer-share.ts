@@ -67,7 +67,8 @@ export function wireCopyText(
         }
       })
       .catch((e: unknown) => {
-        status.textContent = `Could not copy: ${e instanceof Error ? e.message : String(e)}`;
+        console.warn('replay copy failed', e);
+        status.textContent = 'Could not copy the replay. Try again.';
       });
   };
   copyBtn.addEventListener('click', () => { copy(false); });

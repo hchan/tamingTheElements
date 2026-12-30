@@ -141,11 +141,11 @@ describe('results screen', () => {
     await flush();
     const page = document.createElement('div');
     r.screens.victory(null).mount(page);
-    expect(page.querySelector('[role=alert]')?.textContent).toContain('disk full');
+    expect(page.querySelector('[role=alert]')?.textContent).toContain('Could not access storage.');
     page.querySelector<HTMLButtonElement>(`#${RETRY_SAVE_ID}`)?.click();
     await flush();
     expect(page.querySelector(`#${RETRY_SAVE_ID}`)).not.toBeNull();
-    expect(page.querySelector('[role=alert]')?.textContent).toContain('disk full');
+    expect(page.querySelector('[role=alert]')?.textContent).toContain('Could not access storage.');
   });
 
   it('a throwing store.save is reported, not thrown', async () => {
@@ -165,7 +165,7 @@ describe('results screen', () => {
     await flush();
     const page = document.createElement('div');
     r.screens.victory(null).mount(page);
-    expect(page.querySelector('[role=alert]')?.textContent).toContain('kaboom');
+    expect(page.querySelector('[role=alert]')?.textContent).toContain('Something went wrong while saving.');
   });
 
   it('a snagged opponent is announced as Snagged, never Captured', async () => {
@@ -253,5 +253,26 @@ describe('enemyAgent', () => {
     const { RandomBot, ScriptedAI } = await import('@core/lazy-index');
     expect(await enemyAgent({ p1: [], p2: [] })).toBeInstanceOf(RandomBot);
     expect(await enemyAgent(toCoreSetup(uiFor(save), save, 1))).toBeInstanceOf(ScriptedAI);
+  });
+});
+
+describe('a save write that throws', () => {
+  it('warns in plain words, not with the browser message', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const real = createLocalSaveStore(createMemoryStorage(), clock);
+    let failing = false;
+    const store: SaveStore = { ...real, save: (s) => (failing ? Promise.reject(new Error('QuotaExceededError: raw')) : real.save(s)) };
+    m.createGame.mockReturnValue(fakeGame());
+    const r = await pendingRig({}, { store });
+    await real.save(r.save);
+    failing = true;
+    r.screens.loading(null).mount(r.host);
+    await started();
+    launchOf().onEnd?.({ ...WIN, winner: 0 });
+    await flush();
+    const page = document.createElement('div');
+    r.screens.victory(null).mount(page);
+    expect(page.querySelector('[role=alert]')?.textContent).toContain('Something went wrong while saving.');
+    expect(page.textContent).not.toContain('QuotaExceededError');
   });
 });
