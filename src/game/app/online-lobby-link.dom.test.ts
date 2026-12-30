@@ -39,9 +39,14 @@ describe('startQuickLobby socket close', () => {
   const flush = async (): Promise<void> => { await Promise.resolve(); await Promise.resolve(); };
 
   it('says it is connecting until the list arrives (the ask button is already gone)', async () => {
+    vi.useFakeTimers();
     const { q } = rig();
-    expect(q.holder.textContent).toBe('Connecting...');
-    expect(q.holder.querySelector('.onlineLobby [role="status"]')).not.toBeNull();
+    const line = q.holder.querySelector('.onlineLobby [role="status"]');
+    // Empty when the region arrives, filled afterwards: a screen reader reads only the change.
+    expect(line?.textContent).toBe('');
+    vi.advanceTimersByTime(100);
+    expect(line?.textContent).toBe('Connecting...');
+    vi.useRealTimers();
     await flush();
     // The line made way for the list itself, which keeps its own note.
     expect([...q.holder.children].map((e) => e.id)).toEqual(['lobby']);
