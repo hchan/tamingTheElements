@@ -100,6 +100,7 @@ export type TrainingPanelAction =
   | { readonly type: 'setDummyMode'; readonly mode: DummyMode }
   | { readonly type: 'cycleGhost' }
   | { readonly type: 'ghostOff' }
+  | { readonly type: 'restoreGhost'; readonly ghost: GhostChoice; readonly replayId: number | undefined }
   | { readonly type: 'setGhostReplays'; readonly replays: readonly ReplayChoice[] }
   | { readonly type: 'setGhostAvailable'; readonly available: boolean };
 
@@ -179,6 +180,11 @@ export function applyTrainingPanelAction(
     }
     case 'ghostOff':
       return { state: state.ghost === 'off' ? state : { ...state, ghost: 'off' }, resetRequested: false };
+    case 'restoreGhost':
+      return {
+        state: state.ghost === action.ghost && state.ghostReplayId === action.replayId ? state : { ...state, ghost: action.ghost, ghostReplayId: action.replayId },
+        resetRequested: false,
+      };
     case 'setGhostReplays': {
       const keep = state.ghostReplayId !== undefined && action.replays.some((r) => r.id === state.ghostReplayId);
       return {
