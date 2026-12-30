@@ -82,12 +82,13 @@ export class RoundAnnouncer {
 
   /**
    * Catch-up when the view loads after the round already started (its code is a lazy chunk): an intro in progress, or
-   * the world before its first tick (round 0, which starts round 1), shows its "ROUND n" banner.
+   * the world before its first tick (round 0, which starts round 1), shows its "ROUND n" banner. A later phase shows no
+   * banner, but the round number and score are still taken, for the lines that name them.
    */
   sync(a: Pick<RenderArcade, 'round' | 'phase' | 'roundsWon'> & { sudden?: boolean }, tick: number): void {
-    if (a.phase !== RoundPhase.intro) return;
     this.won = [a.roundsWon[0], a.roundsWon[1]];
-    this.intro(Math.max(1, a.round), tick, false, a.sudden === true);
+    this.round = Math.max(1, a.round);
+    if (a.phase === RoundPhase.intro) this.intro(this.round, tick, false, a.sudden === true);
   }
 
   /**
