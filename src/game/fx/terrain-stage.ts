@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { loadPicture } from '../assets/load-picture';
 import {
   CROWD_FACTOR, CROWD_H, FAR_FACTOR, FAR_H, FLY_FACTOR, STAGE_TEXTURE, STAGE_URL, WALL_Y,
   FG_BASE_Y, FG_COLORS, ROUSE_MS, atlasFrames, crowdFrame, crowdHop, crowdIndex, farFrame, flyFrame, flyIndex, flyOffset, foregroundTufts,
@@ -48,7 +49,7 @@ export function mountStageBackdrop(scene: Phaser.Scene, base: string): StageBack
   let rouseKind: RouseKind = 'hit';
   let rouseAt = Number.NEGATIVE_INFINITY;
   if (!scene.textures.exists(STAGE_TEXTURE)) {
-    scene.load.image(STAGE_TEXTURE, `${base.endsWith('/') ? base : `${base}/`}assets/${STAGE_URL}`);
+    loadPicture(scene.load, STAGE_TEXTURE, `${base.endsWith('/') ? base : `${base}/`}assets/${STAGE_URL}`);
     scene.load.start();
   }
 

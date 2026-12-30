@@ -4,6 +4,7 @@ import type { Action } from '../assets/sheet-spec';
 import { gradedHeroTexture } from '../fx/hero-grade';
 import { setFrameBox } from './hero-scale';
 import { scanFrameOpaque } from './opaque-scan';
+import { loadPicture } from '../assets/load-picture';
 
 /**
  * The sprite sheets the pose layer draws from (FUN-DESIGN 2.16 step 3, view side). Loads `sheet:<sprite>` lazily, the
@@ -56,7 +57,7 @@ export class SheetBook {
       return;
     }
     this.scene.load.once(`filecomplete-image-${key}`, register);
-    this.scene.load.image(key, `${this.base}assets/${url}`);
+    loadPicture(this.scene.load, key, `${this.base}assets/${url}`);
     this.scene.load.start();
   }
 
