@@ -5,6 +5,7 @@ import { cap } from '../../game/platform/text';
 import { asWritten, el, svgEl } from '../dom';
 import { focusHeading } from '../keyboard';
 import { ELEMENT_MARKS } from '../element-marks';
+import { followKeys, swapEach } from './follow-save';
 import { iconSvg } from './guide-icons';
 import {
   WHEEL_ORDER,
@@ -212,6 +213,8 @@ export function guideContent(): Screen {
       back.setAttribute('href', '#help');
       node.append(back);
       container.append(node);
+      const page = node;
+      followKeys(page, () => { swapEach(page, abilitySection(), '.guideCards:has(.guideCommon, .guideElemental)'); });
       focusHeading(node);
     },
     unmount() {

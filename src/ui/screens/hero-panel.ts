@@ -7,6 +7,7 @@ import { iconSvg } from './guide-icons';
 import { heroFacts } from './hero-facts';
 import { heroLessonBlock, tileDoneChip } from './hero-lesson';
 import { ELEMENT_ORDER, STYLE_WORDS, heroColumns, heroProfile, heroesByElement, heroesPerElement, lifeSpreadHint, type HeroStyle } from './hero-info';
+import { followKeys, swapEach } from './follow-save';
 
 /**
  * DOM of the hero select (Marvel vs. Capcom style): the element-grouped portrait grid and the focused-hero panel (large portrait,
@@ -154,7 +155,9 @@ export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => numb
     onAdd?.();
   });
   let detailsOpen = false; // the "Details" disclosure is closed until the player opens it, and stays as they left it for the next hero
+  let shownId: CharacterId | undefined;
   const show = (id: CharacterId): void => {
+    shownId = id;
     const p = heroProfile(id, lifeOf?.(id), heroFacts(id));
     node.textContent = '';
     node.dataset['element'] = p.element;
@@ -191,6 +194,14 @@ export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => numb
     details.append(el('summary', 'heroDetailsTitle', 'Details'), el('h4', 'heroAbilitiesTitle', 'Abilities'), abil, ...(lesson ? [lesson] : []));
     node.append(top, ...(onAdd ? [add] : []), stats, ...statHint, ...quirkRow, details);
   };
+  // A second tab's rebind: only the key names are rewritten, so Details and the keyboard stay.
+  followKeys(node, () => {
+    if (shownId === undefined) return;
+    const p = heroProfile(shownId, lifeOf?.(shownId), heroFacts(shownId));
+    swapEach(node, heroAbilityList(p.abilities, p.trap), '.heroKey');
+    const lesson = heroLessonBlock(shownId);
+    if (lesson) swapEach(node, lesson, '.heroLessonName');
+  });
   const setAction = (label: string): void => {
     add.textContent = label;
   };
