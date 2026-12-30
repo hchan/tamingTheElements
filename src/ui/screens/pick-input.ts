@@ -27,6 +27,9 @@ const KEYS: readonly Readonly<Record<string, Act>>[] = [
   { KeyI: 'up', KeyJ: 'left', KeyK: 'down', KeyL: 'right', KeyU: 'pick', KeyO: 'cancel', KeyP: 'random' },
 ];
 
+/** Arrows move Player 1 only from a hero tile: they move heroes in a fight too, and on a tile they would only scroll the page. */
+const TILE_ARROWS: Readonly<Record<string, Act>> = { ArrowUp: 'up', ArrowLeft: 'left', ArrowDown: 'down', ArrowRight: 'right' };
+
 const BTN_A = 0;
 const BTN_B = 1;
 const BTN_Y = 3;
@@ -72,8 +75,9 @@ function makeKeyHandler(h: PickInputHandlers): (e: KeyboardEvent) => void {
       if (!e.repeat) h.escape();
       return;
     }
+    const arrow = t instanceof HTMLElement && t.closest('.heroTile') !== null ? TILE_ARROWS[e.code] : undefined;
     for (const side of [0, 1] as const) {
-      const a = KEYS[side]?.[e.code];
+      const a = KEYS[side]?.[e.code] ?? (side === 0 ? arrow : undefined);
       if (!a) continue;
       // A focused button or link keeps Space: the native click does the pick.
       if (a === 'pick' && (t instanceof HTMLButtonElement || t instanceof HTMLAnchorElement) && !isPickTarget(t)) return;
