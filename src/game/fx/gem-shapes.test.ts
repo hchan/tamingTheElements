@@ -61,6 +61,19 @@ describe('gem shapes', () => {
     expect(pts.every((p) => keys.has(`${String(-p.x)},${String(p.y)}`))).toBe(false);
   });
 
+  it.each([0, 60])('the earth stone has three flat lit facets and a short crack (tick %i)', (tick) => {
+    const r = recordGfx();
+    drawGem(r.gfx, 'earth', 400, 300, 32, tick, false);
+    const fills = r.calls.filter((c) => c.fn === 'fillStyle').map((c) => Number((c.args as number[])[0]));
+    for (const facet of [0xd2ae72, 0xa07c4a, 0x5c452a]) expect(fills, facet.toString(16)).toContain(facet);
+    // The crack is the second-last stroke: a thin line that ends around the middle of the stone.
+    const strokes = r.calls.map((c, i) => (c.fn === 'strokePath' ? i : -1)).filter((i) => i >= 0);
+    const crack = r.calls.slice(0, strokes.at(-2));
+    expect(crack.filter((c) => c.fn === 'lineStyle').at(-1)?.args).toEqual([1, 0x140e08, 0.9]);
+    const end = crack.filter((c) => c.fn === 'lineTo').at(-1)?.args as number[];
+    expect(end[1]).toBeLessThanOrEqual(300 + 32 * 0.2);
+  });
+
   it('paints the same stone for the same place', () => {
     const paint = (): unknown => {
       const r = recordGfx();

@@ -88,13 +88,24 @@ interface GemGraphicsLike {
 const STONES: Readonly<Record<GemElement, { dark: number; body: number; light: number; rim: number }>> = {
   fire: { dark: 0x1c0f0a, body: 0xa25a3c, light: 0xc07a52, rim: 0xd8b49a },
   air: { dark: 0x14181a, body: 0x8fa3ab, light: 0xc4d3d6, rim: 0xe4e6de },
-  earth: { dark: 0x140e08, body: 0x6b563a, light: 0x8a7652, rim: 0xd8c294 },
+  earth: { dark: 0x140e08, body: 0xa07c4a, light: 0xd2ae72, rim: 0xd8c294 },
   water: { dark: 0x0c141a, body: 0x3e6f8a, light: 0x5d8ea6, rim: 0xb9cdd2 },
 };
 const STONE = { haloWidth: 7, haloAlpha: 0.7, bedAlpha: 0.92, faceFloor: 0.5, shadeShare: 0.6, table: 0.45, grains: 7 } as const;
 
-/** The earth stone's fracture, from the step down to the base (unit radius). */
-const EARTH_CRACK: readonly GemPoint[] = [{ x: 0.3, y: -0.3 }, { x: -0.05, y: 0.15 }, { x: 0.12, y: 0.4 }, { x: -0.1, y: 0.8 }];
+/**
+ * The earth stone is three broad flat facets, not the radial fan of the others (dim fan faces read as a cracked tile): a lit
+ * top left, a mid front and a shaded lower right, in unit radius. A short thin crack runs from the step to the middle.
+ */
+const EARTH_FACETS = {
+  top: [{ x: -0.95, y: -0.1 }, { x: -0.6, y: -0.75 }, { x: 0.1, y: -0.95 }, { x: 0.3, y: -0.3 }, { x: -0.05, y: 0.1 }],
+  front: [{ x: -0.8, y: 0.8 }, { x: -0.95, y: -0.1 }, { x: -0.05, y: 0.1 }, { x: 0.25, y: 0.8 }],
+  shadow: [{ x: -0.05, y: 0.1 }, { x: 0.3, y: -0.3 }, { x: 0.85, y: -0.15 }, { x: 1, y: 0.8 }, { x: 0.25, y: 0.8 }],
+} as const;
+const EARTH_SHADOW = 0x5c452a;
+const EARTH_CRACK: readonly GemPoint[] = [{ x: 0.3, y: -0.3 }, { x: 0.12, y: -0.1 }, { x: 0.18, y: 0.1 }];
+
+const place = (pts: readonly GemPoint[], cx: number, cy: number, radius: number): GemPoint[] => pts.map((p) => ({ x: cx + p.x * radius, y: cy + p.y * radius }));
 
 /** Traces the closed path through `pts` (the caller fills or strokes it). */
 function trace(g: GemGraphicsLike, pts: readonly GemPoint[]): void {
@@ -117,16 +128,26 @@ export function drawGem(g: GemGraphicsLike, element: GemElement, cx: number, cy:
   g.lineStyle(STONE.haloWidth, s.dark, STONE.haloAlpha);
   g.strokePath();
   g.fillPath();
-  pts.forEach((a, i) => {
-    const b = pts[(i + 1) % pts.length] ?? a;
-    const side = a.x + b.x - 2 * cx + (a.y + b.y - 2 * cy); // below 0: the face looks up and left, to the light
-    g.fillStyle(side < 0 ? s.light : s.body, side > radius * 0.5 ? face * STONE.shadeShare : face);
-    trace(g, [{ x: cx, y: cy }, a, b]);
+  if (element === 'earth') {
+    // The lit top stays opaque; the other two let the dark bed through a little and pulse with the glow.
+    const dim = 0.78 + glow * 0.15;
+    for (const [facet, color, alpha] of [[EARTH_FACETS.top, s.light, 1], [EARTH_FACETS.front, s.body, dim], [EARTH_FACETS.shadow, EARTH_SHADOW, dim]] as const) {
+      g.fillStyle(color, alpha);
+      trace(g, place(facet, cx, cy, radius));
+      g.fillPath();
+    }
+  } else {
+    pts.forEach((a, i) => {
+      const b = pts[(i + 1) % pts.length] ?? a;
+      const side = a.x + b.x - 2 * cx + (a.y + b.y - 2 * cy); // below 0: the face looks up and left, to the light
+      g.fillStyle(side < 0 ? s.light : s.body, side > radius * 0.5 ? face * STONE.shadeShare : face);
+      trace(g, [{ x: cx, y: cy }, a, b]);
+      g.fillPath();
+    });
+    g.fillStyle(s.body, face);
+    trace(g, gemOutline(element, cx, cy, radius * STONE.table));
     g.fillPath();
-  });
-  g.fillStyle(s.body, face);
-  trace(g, gemOutline(element, cx, cy, radius * STONE.table));
-  g.fillPath();
+  }
   const fleck = radius * 0.09;
   for (let i = 0; i < STONE.grains; i++) {
     const h = grainHash(Math.round(cx), Math.round(cy), i);
@@ -137,9 +158,9 @@ export function drawGem(g: GemGraphicsLike, element: GemElement, cx: number, cy:
     g.fillPath();
   }
   if (element === 'earth') {
-    g.lineStyle(2, s.dark, 0.9);
+    g.lineStyle(1, s.dark, 0.9);
     g.beginPath();
-    EARTH_CRACK.forEach((p, i) => (i === 0 ? g.moveTo(cx + p.x * radius, cy + p.y * radius) : g.lineTo(cx + p.x * radius, cy + p.y * radius)));
+    place(EARTH_CRACK, cx, cy, radius).forEach((p, i) => (i === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)));
     g.strokePath();
   }
   g.lineStyle(2, s.rim, 1);
