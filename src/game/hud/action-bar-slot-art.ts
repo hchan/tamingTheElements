@@ -8,12 +8,14 @@ import { HUD_EDGE_DIM } from './hud-math';
 import { SLOT_LABEL_BOOST_MAX } from './action-bar-layout';
 import { ACTION_SHEET, COOLDOWN_COLOR, ICON_FRAME, ICON_PAD, READY_FLASH_COLOR, SHEET_CELL, SHEET_COLS, SLOT_SIDE, fitIcon, fitTextScale, gradedTexture, slotParts, slotWord, type ActionSlot, type CooldownLook, type GroupHeader } from './action-bar';
 
-/** Longest note Player 2's small mirrored box draws whole; a longer one would shrink the key and itself to a smear. */
+/** Longest note Player 2's small mirrored box draws by name; a longer one with a number drops to the number. */
 const MIRROR_NOTE_MAX = 9;
-/** Player 2's note: a long one drops to its count, timer or percent ("Rime Urchin 0/2" -> "0/2"). Player 1's bar names the thing. */
+/** Player 2's note: a long one drops to its count, timer or percent ("Rime Urchin 0/2" -> "0/2"), and two words stack
+ *  ("Run Away"), so the key and note are not shrunk to a smear. Player 1's bar keeps one line. */
 const mirrorNote = (note: string): string => {
   const last = note.slice(note.lastIndexOf(' ') + 1);
-  return note.length > MIRROR_NOTE_MAX && (/\d/.test(last) || last === 'full') ? last : note;
+  if (note.length > MIRROR_NOTE_MAX && (/\d/.test(last) || last === 'full')) return last;
+  return note.replace(' ', '\n');
 };
 
 /** Where the 1280x720 screen sits in world px: top-left `x`,`y` and world px per logical px (`scale`). Identity for a fixed camera. */

@@ -186,7 +186,7 @@ describe('ActionBarSlotArt', () => {
     expect(a.keyObjs[0]?.scaleX).toBe(0.5);
   });
 
-  it("keeps Player 2's small box readable: a long note drops to its number instead of shrinking to a smear", () => {
+  it("keeps Player 2's small box readable: a long note drops to its number and two words stack, instead of shrinking to a smear", () => {
     const a = new Art(rig().scene, true, true);
     const box = slot({ label: 'M', size: 52 });
     a.label(0, box);
@@ -197,10 +197,10 @@ describe('ActionBarSlotArt', () => {
       t.width = 9 * Math.max(...v.split('\n').map((l) => l.length));
       return t;
     };
-    for (const [note, shown] of [['Rime Urchin 0/2', '0/2'], ['Ashen Maw 11s', '11s'], ['Weather 39%', '39%'], ['Super 71%', 'Super 71%']] as const) {
+    for (const [note, shown] of [['Rime Urchin 0/2', '0/2'], ['Ashen Maw 11s', '11s'], ['Weather 39%', '39%'], ['Super 71%', 'Super\n71%'], ['Super 0%', 'Super\n0%'], ['Run Away', 'Run\nAway'], ['Needs 2 orbs', 'Needs\n2 orbs']] as const) {
       a.label(0, { ...box, note });
       expect(t.text).toBe(`M\n${shown}`);
-      expect(t.scaleX).toBeGreaterThanOrEqual(0.5);
+      expect(t.scaleX).toBeGreaterThanOrEqual(0.8);
     }
     // Player 1's own bar keeps the full words.
     const own = new Art(rig().scene, false, false);
