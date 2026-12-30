@@ -19,13 +19,15 @@ interface ArenaOptions {
   readonly rush: boolean;
   readonly cc: boolean;
   readonly buttons: ReturnType<typeof touchButtons>;
+  /** What quitting this fight costs, for the pause menu. */
+  readonly quitNote?: string;
   readonly onResult: (res: ArcadeResult) => void;
   /** The knockout: `onResult` follows after the result beat, unless the player leaves in it. Not called on Give up. */
   readonly onDecided?: (outcome: ArcadeResult['outcome']) => void;
 }
 
 /** The arena launch for a tour fight: Arcade setup, an opening rush when asked, tester hooks; never records. */
-export function launchArena({ arcadeLaunch, pick, seed, rush: wantRush, cc, buttons, onResult, onDecided }: ArenaOptions): ArenaLaunch {
+export function launchArena({ arcadeLaunch, pick, seed, rush: wantRush, cc, buttons, quitNote, onResult, onDecided }: ArenaOptions): ArenaLaunch {
   const base: ArenaLaunch = arcadeLaunch(pick, seed, {
     onView: (v) => { watchTouch(buttons, v); },
     cheats: tester.enabled,
@@ -42,6 +44,7 @@ export function launchArena({ arcadeLaunch, pick, seed, rush: wantRush, cc, butt
   const faded: ArenaLaunch = {
     ...base,
     stageFade: true,
+    ...(quitNote === undefined ? {} : { quitNote }),
     onDecided: ({ winner }) => {
       if (winner === 0) retirePracticePointer();
       onDecided?.(winner === 0 ? 'win' : winner === 1 ? 'lose' : 'draw');

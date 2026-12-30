@@ -73,6 +73,8 @@ export interface ArenaLaunch {
   readonly onRestart?: () => void;
   /** Local and AI fights: the pause menu's Give up ends the match as a loss for `side` (absent: no button). Two players get a button each. */
   readonly onConcede?: (side?: 0 | 1) => void;
+  /** A line beside the pause menu's way out: what leaving costs (absent: nothing to say). */
+  readonly quitNote?: string;
   /** Records the final command pair of every tick (only present when recording is enabled). */
   readonly recorder?: PlaytestRecorder;
   /** Local fights: the command pair the sim gets, once per tick it plays (Training's dummy clip and input history). */
