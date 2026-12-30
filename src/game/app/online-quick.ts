@@ -350,6 +350,13 @@ class QuickScreen implements Screen, QuickHost {
     });
   };
 
+  readonly searchAfresh = (): void => {
+    const note = this.queueNote;
+    this.find();
+    this.queueNote = note;
+    if (this.state === 'connecting') this.set('connecting', note + CONNECTING_TEXT);
+  };
+
   /** Try again: on a live socket just ask the queue again, else start over. */
   private readonly retry = (): void => {
     if (this.connected && this.client !== undefined && this.state === 'busy') {

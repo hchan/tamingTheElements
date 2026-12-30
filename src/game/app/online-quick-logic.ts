@@ -33,7 +33,8 @@ export function peerAction(e: PeerEvent, current: MatchEvent | undefined, state:
 
 /** What a `reconnected` frame asks for: resume quietly, join the queue again, treat our match as lost, or nothing. */
 export function reconnectAction(e: ReconnectedEvent, state: QuickState, hasMatch: boolean): 'note' | 'rejoin' | 'lost' | 'none' {
-  if (e.resumed) return 'note';
+  // Resumed while "Play again" still holds the old match: the join pressed during the drop was never sent.
+  if (e.resumed) return state === 'queued' && hasMatch ? 'rejoin' : 'note';
   if (state === 'queued' || state === 'connecting') return 'rejoin';
   if (state === 'ended') return 'none'; // the result screen stands; a redial must not replace it
   return hasMatch ? 'lost' : 'none'; // lost: the service dropped our match while we were away

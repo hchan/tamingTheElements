@@ -1,6 +1,7 @@
 import type { MatchSetup } from '@core/index';
 import { wireMatchEndMontage } from './vs-montage-wire';
 import { linkLine } from '../net/link-quality';
+import { ERR_BUSY } from '../net/ws/relay-errors';
 import { ACK_STATUS, MatchReporter } from '../net/ws/match-report';
 import { END_DETAIL, type MatchEndRecord } from '../net/match-end';
 import type { OnlineClient, OnlineEvent, OnlineFailure } from '../net/ws/online-client';
@@ -54,6 +55,8 @@ export interface QuickHost {
   closeClient(): void;
   onMatch(e: MatchEvent, g: number, sameOpponent: boolean): void;
   failWith(f: OnlineFailure): void;
+  /** Search on a new connection, keeping the words in front of the queue line. */
+  searchAfresh(): void;
   showRest(): void;
   rank(g: number, m: MatchEvent, winner: number | null): void;
 }
@@ -259,7 +262,9 @@ export function handleQuickEvent(h: QuickHost, e: OnlineEvent, c: OnlineClient, 
       else h.showRest();
       break;
     case 'error':
-      if (errorShown(e, h.state, h.queueConfirmed)) h.failWith(e.failure);
+      // "Busy" to Play again: the service still holds the last match (their result is not in), so this connection cannot queue.
+      if (h.dropPending && h.state === 'queued' && e.failure.kind === 'server' && e.failure.code === ERR_BUSY) h.searchAfresh();
+      else if (errorShown(e, h.state, h.queueConfirmed)) h.failWith(e.failure);
       break;
     case 'closed':
       h.connected = false;
