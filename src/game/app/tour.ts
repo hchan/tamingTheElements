@@ -25,7 +25,7 @@ import { LadderClimb, beginTourSurvival, challengesCard, dailyFight, focusMoved,
 import { climbShareLine } from './climb-model';
 import type { climbRung } from '../platform/climb-record';
 import { dailyResultNote, saveDailyResult } from './daily-best-line';
-import { survivalPick, survivalRound, survivalStep, survivalWonRound, type SurvivalCtx } from './arcade-survival';
+import { SURVIVAL_QUIT_NOTE, survivalPick, survivalRound, survivalStep, survivalWonRound, type SurvivalCtx } from './arcade-survival';
 import { survivalBest } from '../platform/survival-best';
 import { reasonFirst, showGaveUpLastRound, showReason } from './gave-up-note';
 import { todayUtc } from './daily-pick';
@@ -190,7 +190,7 @@ class TourController {
         if (this.epoch !== mine) return;
         const buttons = touchButtons(1, [isMeleeRace(pick.player)]);
         const launch = launchArena({
-          arcadeLaunch, pick, seed: survivalRoundSeed(seed, ctx.run.round), rush: false, cc: this.deps.flags.cc, buttons,
+          arcadeLaunch, pick, seed: survivalRoundSeed(seed, ctx.run.round), rush: false, cc: this.deps.flags.cc, buttons, quitNote: SURVIVAL_QUIT_NOTE,
           onDecided: (outcome) => { if (this.epoch === mine && outcome === 'win') survivalWonRound(deps, round); },
           onResult: (res) => {
             if (this.epoch !== mine) return;
@@ -237,7 +237,7 @@ class TourController {
           onResult: (res) => {
             if (this.epoch !== mine) return;
             const move = climb(res.outcome);
-            this.showChallenges(lead, back, climbShareLine(season, move.to), reasonFirst(res, ladderNote(res.outcome === 'win', move)));
+            this.showChallenges(lead, back, climbShareLine(season, move.to), reasonFirst(res, ladderNote(res.outcome === 'win', move, season, ladderSeason(this.today()))));
             focusPlayed(this.view, 'tourLadder');
           },
         });
