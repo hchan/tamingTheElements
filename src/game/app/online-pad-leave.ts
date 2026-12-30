@@ -82,7 +82,7 @@ export function createPadLeave(screen: HTMLElement, onLeave: () => void): PadLea
 
   const onKey = (e: KeyboardEvent): void => {
     if (e.key === 'Tab' && prompt) {
-      // aria-modal: Tab stays on the two buttons, not on to the page behind (where Enter would press Leave unasked).
+      // aria-modal: Tab stays on the two buttons, not on to the page behind.
       e.preventDefault();
       const buttons = [...prompt.root.querySelectorAll('button')];
       const at = buttons.findIndex((b) => b === document.activeElement);
