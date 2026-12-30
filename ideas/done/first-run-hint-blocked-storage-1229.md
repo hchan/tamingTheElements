@@ -18,9 +18,12 @@ its Controls rows. Other device choices already last until the page goes; this o
 
 - `src/game/app/first-run-hint.ts`
 - `src/game/app/first-run-hint-blocked.dom.test.ts`
+- `src/game/platform/storage/local-save-store.ts`
+- `src/game/platform/hero-lesson-done.ts`
+- `src/game/app/refused-writes.dom.test.ts`
 
 ## Outcome
 
-Test: `src/game/app/first-run-hint-blocked.dom.test.ts` (failed before the fix). A new visit still shows the card again, as
-nothing can be kept. Not covered: storage that reads but refuses writes (full or old private mode) still repeats the card.
-Unproven: no real browser run.
+Tests, both failed before their fix: `src/game/app/first-run-hint-blocked.dom.test.ts` (blocked) and
+`src/game/app/refused-writes.dom.test.ts` (storage that reads but refuses writes: the card, the Tour Controls row, the
+Practice pointer, lesson done marks and volume). A new visit starts over, as nothing can be kept. Unproven: no real browser run.

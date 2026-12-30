@@ -13,7 +13,7 @@ import { actionKeyOrUnbound as key, codeLabel, getBindings, type Bindings, type 
 
 export { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT };
 
-/** First-run battle hint: a short, dismissible card shown in the first battle only (flag kept in localStorage, or in the page while that is blocked; never the save). */
+/** First-run battle hint: a short, dismissible card shown in the first battle only (flag kept in localStorage, or in the page while that is blocked or full; never the save). */
 
 /** The faded card is removed from the DOM after this long (past the 1.5 s CSS fade), so no invisible Got it stays tappable. */
 export const FIRST_RUN_REMOVE_MS = 1600;
@@ -45,7 +45,7 @@ function markSeen(store: Store | undefined): void {
   try {
     orPageStorage(store).setItem(FIRST_RUN_KEY, '1');
   } catch {
-    /* a refused write: the hint just shows again next time */
+    /* a refused write: held until the page goes */
   }
 }
 

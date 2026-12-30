@@ -25,9 +25,30 @@ export function safeLocalStorage(): Storage | undefined {
 
 const unstored = createMemoryStorage();
 
-/** For device settings: `store`, or page memory when localStorage is blocked, so a choice still holds until the page goes. */
-export function orPageStorage<S>(store: S | undefined): S | StorageAdapter {
-  return store ?? unstored;
+/** Per store, the values it refused to write (quota full, old private mode). */
+const refused = new WeakMap<object, Map<string, string>>();
+
+/**
+ * For device settings: `store`, or page memory when localStorage is blocked or refuses a write, so a choice still holds until
+ * the page goes. A refused write still throws.
+ */
+export function orPageStorage(store: Partial<Pick<Storage, 'getItem' | 'setItem'>> | undefined): Pick<Storage, 'getItem' | 'setItem'> {
+  if (!store) return unstored;
+  let held = refused.get(store);
+  if (!held) refused.set(store, (held = new Map<string, string>()));
+  const kept = store as Pick<Storage, 'getItem' | 'setItem'>;
+  return {
+    getItem: (key) => held.get(key) ?? kept.getItem(key),
+    setItem: (key, value) => {
+      try {
+        kept.setItem(key, value);
+        held.delete(key);
+      } catch (e) {
+        held.set(key, value);
+        throw e;
+      }
+    },
+  };
 }
 
 /** Parsed JSON under `key`, or undefined when there is no store, no key, getItem throws or the text is not JSON (a stored `null` stays null). */
