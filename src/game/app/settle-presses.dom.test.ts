@@ -58,3 +58,54 @@ describe('settlePresses', () => {
     expect(key(button, 'Enter')).toBe(true);
   });
 });
+
+describe('settlePresses, Space in Firefox', () => {
+  // Firefox clicks on Space's keyup and takes no notice of a cancelled keydown; only a cancelled keyup stops it.
+  const down = (b: HTMLElement, repeat = false): void => { key(b, ' ', repeat); };
+  const up = (b: HTMLElement): void => {
+    if (b.dispatchEvent(new KeyboardEvent('keyup', { key: ' ', cancelable: true }))) b.click();
+  };
+  function counted(): { button: HTMLButtonElement; clicks: () => number } {
+    const button = settled();
+    let n = 0;
+    button.addEventListener('click', () => { n++; });
+    return { button, clicks: () => n };
+  }
+
+  it('does not click when a Space held since before the screen is let go', () => {
+    const { button, clicks } = counted();
+    now += 900;
+    up(button);
+    down(button, true);
+    up(button);
+    expect(clicks()).toBe(0);
+  });
+
+  it('does not click however long Space is mashed', () => {
+    const { button, clicks } = counted();
+    for (let i = 0; i < 5; i++) {
+      now += 300;
+      down(button);
+      up(button);
+    }
+    expect(clicks()).toBe(0);
+  });
+
+  it('clicks once for a press after the rest, held or not', () => {
+    const { button, clicks } = counted();
+    now += 500;
+    down(button);
+    down(button, true);
+    up(button);
+    expect(clicks()).toBe(1);
+  });
+
+  it('forgets a press when the button is set resting again', () => {
+    const { button, clicks } = counted();
+    now += 500;
+    down(button);
+    settlePresses(button);
+    up(button);
+    expect(clicks()).toBe(0);
+  });
+});
