@@ -5,8 +5,10 @@
 import { describe, expect, it } from 'vitest';
 import { SimEventKind, Weather, type SimEvent } from '@core/index';
 import { RoundAnnouncer } from '../hud/round-announcer';
+import { PlayOnce } from '../net/play-once';
 import { ClashFx } from './clash-fx';
 import { BREAK_WORD, DefenceFx, PARRY_WORD } from './defence-fx';
+import { EventFx } from './event-fx';
 import { TerrainFx } from './terrain-fx';
 import { WeatherFx } from './weather-fx';
 
@@ -72,5 +74,62 @@ describe('an event a rollback hands on late is still shown, once', () => {
     round.consume([ended(1)]);
     round.consume([ended(1)]);
     expect(banners.slice(1)).toEqual(['YOU WIN ROUND 1', 'YOU LOSE ROUND 1']);
+  });
+});
+
+describe('a correction that gives the same hit to another hero', () => {
+  // Under rollback a tag or a trade can change who was hit while the event keeps its id; `PlayOnce` passes that on.
+  const hit = (attacker: number, target: number): SimEvent => ev(SimEventKind.hitConfirmed, 104, 0, { attacker, target, strength: 1, amount: 7 });
+  const flashed = (log: readonly string[]): number[] => log.filter((l) => l.startsWith('flash ')).map((l) => (JSON.parse(l.slice(6)) as number[])[0] as number);
+
+  it('shows the hit on the hero it landed on, once', () => {
+    const { sink, log } = recorder();
+    const fx = new EventFx(sink, { reducedMotion: () => false, arcade: true });
+    const playOnce = new PlayOnce();
+    fx.consume(playOnce.fresh([hit(0, 1)]));
+    fx.consume(playOnce.fresh([hit(0, 2)]));
+    fx.consume(playOnce.fresh([hit(0, 2)]));
+    expect(flashed(log)).toEqual([1, 2]);
+  });
+
+  it('PARRY given to another hero', () => {
+    const { sink, log } = recorder();
+    const fx = new DefenceFx(sink, { reducedMotion: () => false, teamOf: (id) => id });
+    fx.consume([ev(SimEventKind.parried, 101, 0, { target: 1 })]);
+    fx.consume([ev(SimEventKind.parried, 101, 0, { target: 2 })]);
+    expect(words(log)).toEqual([PARRY_WORD, PARRY_WORD]);
+  });
+});
+
+describe('a hit stop that a rollback hands on before its hit', () => {
+  // A predicted guarded hit that turns out clean keeps its stop (same id and content, not sent again); `hitConfirmed` follows.
+  const stop = (tick: number, seq = 2): SimEvent => ev(SimEventKind.hitStop, tick, seq, { ticks: 8, cause: 0 });
+  const hit = (tick: number): SimEvent => ev(SimEventKind.hitConfirmed, tick, 1, { attacker: 0, target: 1, strength: 2, amount: 30 });
+  const felt = (log: readonly string[]): string[] => log.filter((l) => l.startsWith('shake ') || l.startsWith('jitter ')).map((l) => l.split(' ')[0] as string);
+  const view = () => {
+    const { sink, log } = recorder();
+    return { log, fx: new EventFx(sink, { reducedMotion: () => false, arcade: true }), playOnce: new PlayOnce() };
+  };
+
+  it('shakes and jitters once the hit arrives', () => {
+    const { fx, log, playOnce } = view();
+    fx.consume(playOnce.fresh([stop(104)]));
+    fx.consume(playOnce.fresh([hit(104)]));
+    fx.consume(playOnce.fresh([hit(104), stop(104)]));
+    expect(felt(log)).toEqual(['jitter', 'shake']);
+  });
+
+  it('does so when the hit moved a few ticks and its own stop was taken for the one already passed on', () => {
+    const { fx, log, playOnce } = view();
+    fx.consume(playOnce.fresh([stop(101)]));
+    fx.consume(playOnce.fresh([hit(104), stop(104, 3)], [stop(101)]));
+    expect(felt(log)).toEqual(['jitter', 'shake']);
+  });
+
+  it('does nothing for a stop whose hit is long past', () => {
+    const { fx, log } = view();
+    fx.consume([stop(40)]);
+    fx.consume([hit(104)]);
+    expect(felt(log)).toEqual([]);
   });
 });
