@@ -1,11 +1,13 @@
 /**
  * World Tour clear counter: a won run adds one to `save.tourClears` (schema v2), and the victory card shows the
  * title it earns. Never throws: a failed load or save skips the update (the counter is a nicety).
+ * In tester mode with "Keep cheat progress" off, the win is counted in the throwaway slot.
  */
 import type { SaveV2 } from '@core/menu-index';
 import { el } from '@ui/dom';
 import { titleForTourClears } from '@ui/screens/titles';
 import { createSaveStore } from '../platform/storage/create-save-store';
+import { createTesterStore, tester } from '../platform/tester/session';
 import { readStoredJson, safeLocalStorage } from '../platform/storage/local-save-store';
 import { isRecord, type Rebase, type SaveStore, type StorageAdapter } from '../platform/storage/save-store';
 import { forgetStored, heldText, writeOrHold } from './held-storage';
@@ -13,6 +15,21 @@ import { forgetStored, heldText, writeOrHold } from './held-storage';
 /** The player's real save (IndexedDB, mirrored to localStorage), as the rest of the app uses it. */
 function defaultStore(): SaveStore {
   return createSaveStore(() => Date.now());
+}
+
+/** The save in use now: the tester's throwaway slot while it is on, else the real one. */
+function activeStore(): SaveStore {
+  return createTesterStore(defaultStore(), tester, () => Date.now());
+}
+
+/** A cheated win: nothing is noted, so it can never be added to the real save later. */
+async function countThrowaway(): Promise<number | null> {
+  const slot = activeStore();
+  const add: Rebase = (latest) => ({ ...latest, tourClears: latest.tourClears + 1 });
+  const loaded = await slot.load();
+  if (!loaded.ok) return null;
+  const saved = await slot.save(add(loaded.value), add);
+  return saved.ok ? saved.value.tourClears : null;
 }
 
 /**
@@ -81,6 +98,7 @@ async function writeWins(store: SaveStore, marks: Marks, loaded: SaveV2, wins: n
 
 /** Adds one clear to the saved counter; resolves to the new count, or null when the save could not be read or written. */
 export async function recordTourClear(store: SaveStore = defaultStore(), marks: Marks = safeLocalStorage()): Promise<number | null> {
+  if (tester.usesThrowawaySlot()) return countThrowaway();
   const noted = readNote(marks);
   const earlier = noted?.refused ? noted : undefined; // owed wins are written with this one
   const mine: Note = { from: null, wins: (earlier?.wins ?? 0) + 1, game: earlier?.game };
@@ -121,7 +139,7 @@ export function finishPendingTourClear(store: SaveStore = defaultStore(), marks:
 
 async function loadTourClears(): Promise<number | null> {
   try {
-    const res = await defaultStore().load();
+    const res = await activeStore().load();
     return res.ok ? res.value.tourClears : null;
   } catch {
     return null;
