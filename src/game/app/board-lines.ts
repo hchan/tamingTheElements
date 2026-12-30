@@ -10,7 +10,8 @@ export type BoardLineEvent =
   | { readonly kind: 'contest'; readonly attacker: string; readonly defender: string; readonly band: BoardBand }
   | { readonly kind: 'reach'; readonly hero: string; readonly squares: number; readonly contests: number }
   | { readonly kind: 'pass' }
-  | { readonly kind: 'nexus-hold'; readonly turns: number }
+  | { readonly kind: 'nexus-hold'; readonly turns: number; readonly by?: 0 | 1 }
+  | { readonly kind: 'no-move'; readonly hero?: string; readonly theirs?: boolean }
   | { readonly kind: 'power-point'; readonly element: BoardElement; readonly hero: string }
   | { readonly kind: 'tie' }
   | { readonly kind: 'fight-won'; readonly winner: string; readonly loser: string; readonly health: number }
@@ -65,8 +66,13 @@ export function boardLine(e: BoardLineEvent): string {
         : `${heroName(e.hero)} can reach ${plural(e.squares, 'square')}, ${String(e.contests)} with a fight.`;
     case 'pass':
       return 'Turn passed.';
-    case 'nexus-hold':
-      return `Nexus held for ${plural(e.turns, 'turn')} of ${String(NEXUS_HOLD_TURNS)}.`;
+    case 'nexus-hold': {
+      const count = `${plural(e.turns, 'turn')} of ${String(NEXUS_HOLD_TURNS)}`;
+      return e.by === undefined ? `Nexus held for ${count}.` : `${sideName(e.by)} ${e.by === 0 ? 'have' : 'has'} held the Nexus for ${count}.`;
+    }
+    case 'no-move':
+      if (e.hero !== undefined) return `${heroName(e.hero)} cannot move there.`;
+      return e.theirs === true ? 'That is a computer hero.' : 'No hero here.';
     case 'power-point': {
       const held = `${heroName(e.hero)} holds ${e.element === 'air' || e.element === 'earth' ? 'an' : 'a'} ${e.element} power point`;
       return e.element === 'fire' || e.element === 'air' ? `${held}, plus 1 reach.` : `${held} and heals.`;

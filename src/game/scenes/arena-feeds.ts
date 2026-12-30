@@ -1,4 +1,4 @@
-import { ALL_ABILITIES, ARCADE_SNAG_SLOT, CHARACTERS, EntityFlag, SNAG_ABILITY, SimEventKind, World, assistRowFor, flagBit, type Element, type RenderView, type SimEvent, type SimWorld } from '@core/index';
+import { ALL_ABILITIES, ARCADE_SNAG_SLOT, CHARACTERS, EntityFlag, RoundPhase, SNAG_ABILITY, SimEventKind, World, assistRowFor, flagBit, type Element, type RenderView, type SimEvent, type SimWorld } from '@core/index';
 import { playSfx } from '../audio/sfx';
 import { heroName } from '../hud/tag-fx';
 import { cleanseClockOf } from '../hud/cleanse-clock';
@@ -85,7 +85,10 @@ export function playCasts(casts: CastDetector, audioOf: ArenaAudio | undefined, 
   }
   // Ready-again chimes (the Arcade synth layer is absent in Classic, where this is a no-op; it respects mute and volume).
   const chime = (audio as RefusalAudio).abilityReady;
-  for (const team of casts.ready.detect(view)) chime?.(team);
+  const due = casts.ready.detect(view); // read every tick, so a slot turning ready after the round is spent, not kept
+  const phase = view.arcade()?.phase;
+  if (phase === RoundPhase.ko || phase === RoundPhase.roundEnd || phase === RoundPhase.over) return;
+  for (const team of due) chime?.(team);
 }
 
 /** Feeds the screen-reader live region with match events. */
