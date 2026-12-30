@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { firstRunHint } from './first-run-hint';
 import { memory } from './first-run-hint-kit';
 import { DEFAULT_BINDINGS } from '../platform/input/bindings';
+import { P2_BINDINGS } from '../input/local-two';
 import { notePadUsed, resetPadUsed } from '../platform/input/pad-used';
 
 /** The "First blood" card of a two-player fight names one player's controls, so it has to say whose. */
@@ -28,5 +29,45 @@ describe('the first fight card with two players', () => {
 
   it('names no player in a fight against the computer', () => {
     expect(line(card(false, undefined))).not.toContain('Player');
+  });
+});
+
+/** Player 2's hands on the keyboard or their pad must not take away the card Player 1 is reading. */
+describe('the first fight card while Player 2 presses', () => {
+  const before = Object.getOwnPropertyDescriptor(navigator, 'getGamepads');
+  afterEach(() => {
+    vi.useRealTimers();
+    if (before) Object.defineProperty(navigator, 'getGamepads', before);
+    else delete (navigator as { getGamepads?: unknown }).getGamepads;
+  });
+  const faded = (c: HTMLElement): boolean => c.classList.contains('firstRunFade');
+  const press = (code: string): void => { window.dispatchEvent(new KeyboardEvent('keydown', { code })); };
+  const shown = (keys: typeof DEFAULT_BINDINGS | undefined): HTMLElement => {
+    const c = card(true, keys) as HTMLElement;
+    document.body.append(c);
+    return c;
+  };
+
+  it.each([['keys', DEFAULT_BINDINGS], ['a pad', undefined]])('stays at Player 2\'s keys when Player 1 came by %s', (_by, keys) => {
+    const c = shown(keys);
+    for (const code of Object.values(P2_BINDINGS).flat()) press(code);
+    expect(faded(c)).toBe(false);
+  });
+
+  it('leaves at Player 1\'s own key', () => {
+    const c = shown(DEFAULT_BINDINGS);
+    press('KeyW');
+    expect(faded(c)).toBe(true);
+  });
+
+  it('stays at a pad press while Player 1 plays by keys, the pad being the other player\'s', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
+    let down = false;
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [{ index: 0, connected: true, axes: [0, 0], buttons: [{ pressed: down, value: down ? 1 : 0 }] }] });
+    const c = shown(DEFAULT_BINDINGS);
+    vi.advanceTimersByTime(100);
+    down = true;
+    vi.advanceTimersByTime(100);
+    expect(faded(c)).toBe(false);
   });
 });
