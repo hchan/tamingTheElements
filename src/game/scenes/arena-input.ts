@@ -8,6 +8,7 @@ import { ASSIST_OWNER_KEY, type AssistOwner } from '../hud/assist-owner';
 import { labelsFromBindings, shortLabels, type KeyLabels } from '../hud/action-bar';
 import { screenBox } from '../hud/screen-box';
 import { createPadSettle } from '../platform/input/pad-hand';
+import { createLeaveClose } from '../platform/input/pad-leave-close';
 import { createPinnedPad, type PadSeats, type PadSnapshot } from '../platform/input/pad-select';
 import { KeyboardAgent } from '../input/keyboard-agent';
 import { P2_BINDINGS, playerOneForLocalTwo } from '../input/local-two';
@@ -111,6 +112,7 @@ function createSeat(n: number, fight: FightPads, arcade: boolean, local2: boolea
   const { seats, held } = fight;
   const pin = followSeat(createPinnedPad(n, seats), fight);
   const settle = createPadSettle();
+  const unclosed = createLeaveClose();
   // A player alone may take up any pad; two players' seats never move on a button.
   const claim = n === 0 && !local2 ? createPlayerOneClaim(pin) : undefined;
   // Before their first press: a player who worked the menus with a pad (or joined with one), and still holds one, reads pad names.
@@ -126,7 +128,7 @@ function createSeat(n: number, fight: FightPads, arcade: boolean, local2: boolea
   function pad(): PadSnapshot | null {
     const pads = readPads();
     claim?.(pads);
-    const own = settle(pads, pin(pads));
+    const own = unclosed(pads, settle(pads, pin(pads)));
     const p = n === 0 ? playerOnePad(own, keyHeld()) : own;
     const active = p !== null && inUse(p);
     if (n === 0) notePlayerOnePad(active);

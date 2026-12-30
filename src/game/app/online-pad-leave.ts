@@ -2,6 +2,7 @@ import { el } from '@ui/dom';
 import '@ui/styles/online-leave.css';
 import { getPadOverrides, padButtonFor, padButtonLabel } from '../platform/input/pad-bindings';
 import { createPadPress } from '../platform/input/pad-hand';
+import { LEAVE_PROMPT_ID } from '../platform/input/pad-leave-close';
 import { firstPad, type PadSnapshot } from '../platform/input/pad-select';
 import { screenCovered } from '../platform/input/screen-cover';
 
@@ -16,7 +17,7 @@ export interface PadLeave {
   watch(live: boolean): void;
 }
 
-export const LEAVE_PROMPT_ID = 'onlineLeavePrompt';
+export { LEAVE_PROMPT_ID };
 
 function listPads(): ArrayLike<PadSnapshot | null> {
   try {
