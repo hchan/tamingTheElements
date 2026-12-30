@@ -53,6 +53,8 @@ export const FULL_CHEAT_OPTIONS: TesterOptions = {
 
 export const TESTER_STORAGE_KEY = 'tte.tester';
 
+export const CHEATS_USED_NOTE = 'Not saved: cheats were used.';
+
 type Mem = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 type Records = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -116,6 +118,8 @@ export class TesterSession {
   private readonly slot: Mem;
   /** Browser records a tester run has written, over the real ones; page memory only. */
   private readonly records = new Map<string, string>();
+  /** Counts the changes that left cheats on, so a watch sees cheats that came and went. */
+  private cheatEpoch = 0;
 
   constructor(
     _session: Mem | undefined,
@@ -127,6 +131,7 @@ export class TesterSession {
 
   /** Cheat settings are never stored: a reload always starts with tester mode off. */
   private persist(): void {
+    if (this.usesThrowawaySlot()) this.cheatEpoch++;
     for (const fn of [...this.listeners]) fn();
   }
 
@@ -158,6 +163,26 @@ export class TesterSession {
       getItem: (key) => this.records.get(key) ?? real.getItem(key),
       setItem: (key, value) => void this.records.set(key, value),
     };
+  }
+
+  /** Watches from now: true once cheats have been on since, never while "Keep cheat progress" is on. */
+  cheatWatch(): () => boolean {
+    const from = this.usesThrowawaySlot() ? -1 : this.cheatEpoch;
+    return () => !this.state.options.keepProgress && from !== this.cheatEpoch;
+  }
+
+  /**
+   * True when a run that used cheats would now reach the player's real records, so nothing is written. While cheats are
+   * still on it is false: those writes go to the throwaway slot and page memory.
+   */
+  barsRecords(cheated: boolean | undefined): boolean {
+    return cheated === true && !this.usesThrowawaySlot() && !this.state.options.keepProgress;
+  }
+
+  /** `recordStorage` for a run: one that used cheats reads the real store and writes nowhere once cheats are off. */
+  runRecordStorage(real: Mem | undefined, cheated: boolean | undefined): Mem | undefined {
+    if (!real || !this.barsRecords(cheated)) return real;
+    return { getItem: (key) => real.getItem(key), setItem: () => undefined, removeItem: () => undefined };
   }
 
   /** The throwaway slot as a StorageAdapter (same key as the real save, different storage). */

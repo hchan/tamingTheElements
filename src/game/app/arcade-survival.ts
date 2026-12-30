@@ -1,6 +1,7 @@
 import type { CharacterId } from '@core/index';
 import type { UiFlags } from '../platform/flags';
 import { recordSurvivalWins, survivalBest } from '../platform/survival-best';
+import { CHEATS_USED_NOTE, tester } from '../platform/tester/session';
 import { arcadeRacesFor, type ArcadePick } from './arcade-pick';
 import type { ArcadeResult } from './arcade-setup';
 import { reasonFirst } from './gave-up-note';
@@ -23,6 +24,8 @@ export interface SurvivalCtx {
   readonly run: SurvivalRun;
   /** The best streak from before this run (the stored best moves while the run is on). */
   readonly prevBest?: number;
+  /** Watches the run for cheats since it began. */
+  readonly cheated?: () => boolean;
 }
 export const SURVIVAL_LINEUP = 200;
 
@@ -51,17 +54,19 @@ export const survivalRound = (deps: SurvivalDeps, ctx: SurvivalCtx): SurvivalCtx
 
 /** At the knockout of a won round (the player may leave before `survivalStep`): the streak counts it. A defeat adds nothing. */
 export function survivalWonRound(deps: SurvivalDeps, ctx: SurvivalCtx): void {
-  recordSurvivalWins(survivalAdvance(ctx.run, true).wins, deps.survivalStore);
+  if (!barred(ctx)) recordSurvivalWins(survivalAdvance(ctx.run, true).wins, deps.survivalStore);
 }
+
+const barred = (ctx: SurvivalCtx): boolean => tester.barsRecords(ctx.cheated?.());
 
 /** After a Survival round: the next round on a win, else the finished run's share line. The best streak is stored after every round, so leaving mid-run keeps it. */
 export function survivalStep(deps: SurvivalDeps, ctx: SurvivalCtx, r: ArcadeResult): { next?: SurvivalCtx; line: string; note?: string } {
   const run = survivalAdvance(ctx.run, r.outcome === 'win', r.lifePm);
   const prevBest = ctx.prevBest ?? survivalBest(deps.survivalStore);
-  recordSurvivalWins(run.wins, deps.survivalStore);
+  if (!barred(ctx)) recordSurvivalWins(run.wins, deps.survivalStore);
   if (!run.over) return { next: { ...ctx, run, prevBest }, line: '' };
   const stored = survivalBest(deps.survivalStore); // another tab may have stored a longer streak during the run
   // Blocked or full storage: the streak is gone with the page, so no record is claimed.
-  const note = reasonFirst(r, run.wins > stored ? 'Not saved: this browser blocks storage.' : survivalBestNote(run.wins, stored > run.wins ? stored : prevBest));
+  const note = reasonFirst(r, barred(ctx) ? CHEATS_USED_NOTE : run.wins > stored ? 'Not saved: this browser blocks storage.' : survivalBestNote(run.wins, stored > run.wins ? stored : prevBest));
   return { line: survivalShareLine(run.wins), ...(note === undefined ? {} : { note }) };
 }
