@@ -54,6 +54,7 @@ export const FULL_CHEAT_OPTIONS: TesterOptions = {
 export const TESTER_STORAGE_KEY = 'tte.tester';
 
 type Mem = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+type Records = Pick<Storage, 'getItem' | 'setItem'>;
 
 /** What the running Arena offers the tester panel; registered while a battle is up. */
 export interface ArenaBridge {
@@ -113,6 +114,8 @@ export class TesterSession {
   private bridge: ArenaBridge | undefined;
   /** Holds the throwaway save; in-memory when sessionStorage is unavailable. */
   private readonly slot: Mem;
+  /** Browser records a tester run has written, over the real ones; page memory only. */
+  private readonly records = new Map<string, string>();
 
   constructor(
     _session: Mem | undefined,
@@ -145,6 +148,18 @@ export class TesterSession {
     return this.usesThrowawaySlot() ? this.slot : real;
   }
 
+  /**
+   * Where the records kept outside the save (Survival, Daily, Ladder, Bonus Stage) are read and written. While cheating,
+   * writes stay in page memory and reads see them over the real store.
+   */
+  recordStorage(real: Records | undefined): Records | undefined {
+    if (!real || !this.usesThrowawaySlot()) return real;
+    return {
+      getItem: (key) => this.records.get(key) ?? real.getItem(key),
+      setItem: (key, value) => void this.records.set(key, value),
+    };
+  }
+
   /** The throwaway slot as a StorageAdapter (same key as the real save, different storage). */
   slotStorage(): StorageAdapter {
     return this.slot;
@@ -152,6 +167,7 @@ export class TesterSession {
 
   /** Copies the real save into the throwaway slot (a missing real save clears the slot). */
   reseed(): void {
+    this.records.clear();
     const text = this.real?.getItem(SAVE_KEY) ?? null;
     if (text === null) this.slot.removeItem(SAVE_KEY);
     else this.slot.setItem(SAVE_KEY, text);
@@ -174,6 +190,7 @@ export class TesterSession {
   disable(): void {
     this.state = { enabled: false, options: DEFAULT_TESTER_OPTIONS };
     this.slot.removeItem(SAVE_KEY);
+    this.records.clear();
     this.bridge = undefined;
     this.persist();
   }

@@ -67,6 +67,8 @@ On the save (applies to the active slot, usually the throwaway one):
 - It never changes the Classic rules. Cheats are state edits applied outside the simulation step (`src/core/tester/`), plus the
   recorded `testerCapture` sim flag, which is off in normal play (Classic hashes and golden replays are unchanged).
 - It never writes your real save unless you turn on **Keep cheat progress**.
+- With Keep off, the Survival best, Daily Challenge best, Ladder rung and Bonus Stage medals a tester run earns are held in
+  page memory only: the screens show them until tester mode is turned off or the page reloads.
 - No replay is recorded in tester mode, even with "Record Versus playtests" on. A replay with `cheats: true` in its header (kept
   by an earlier build, or made by hand) is left out of the viewer's recent list, and the viewer, `pnpm replay:verify`, the golden
   recorder and the balance gates refuse it.
