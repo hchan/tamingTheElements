@@ -123,6 +123,7 @@ describe('createArenaAudio', () => {
       const target = fakeTarget();
       const started = vi.fn();
       const ctx = { ...fakeCtx(), createBufferSource: () => ({ buffer: null as unknown, connect: vi.fn(), start: started }) };
+      ctx.resume = () => { Object.assign(ctx, { state: 'running' }); return Promise.resolve(); };
       const a = createArenaAudio({ ctx, buffer: (id) => (id === 'damage' ? {} : undefined), gestures: target, storage: store(saved) });
       const ev = { tick: 1, sourceId: 1, kind: SimEventKind.damage, seq: 0 };
       a?.audio.consume([ev]);
