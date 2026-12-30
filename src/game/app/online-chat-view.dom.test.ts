@@ -173,6 +173,18 @@ describe('online chat view', () => {
     expect(document.activeElement).not.toBe(input);
   });
 
+  it('leaves the Escape that drops an input method conversion to the input method', () => {
+    const v = make();
+    q('chatToggle').click();
+    const input = q<HTMLInputElement>('chatInput');
+    input.focus();
+    for (const init of [{ isComposing: true }, { keyCode: 229 }]) {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, ...init }));
+      expect(v.isOpen()).toBe(true);
+      expect(document.activeElement).toBe(input);
+    }
+  });
+
   it('stops keydown and keypress inside the dock from reaching the window', () => {
     make();
     q('chatToggle').click();
