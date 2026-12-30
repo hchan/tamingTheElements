@@ -50,6 +50,9 @@ const ISSUES: Record<LobbyIssue, string> = {
   'room-full': 'That game is already full. Pick another.',
 };
 
+/** Characters that draw nothing (marks with no letter, blank Braille included): another player's client can send only these. */
+const DRAWS_NOTHING = /^[\p{White_Space}\p{Default_Ignorable_Code_Point}\p{M}\p{Cc}\u2800]*$/u;
+
 /** From this many rows the panel is "long": on short windows CSS drops the Find an opponent subline (online-lobby.css). */
 export const LOBBY_LONG_ROWS = 3;
 
@@ -71,7 +74,8 @@ export function noteFor(s: LobbyState): string {
 function lobbyRow(s: LobbyState, r: LobbyState['rows'][number], nowMs: number | undefined, join: (code: string) => void): HTMLLIElement {
   const old = nowMs !== undefined && isAgingRow(s, r, nowMs);
   const li = el('li', ['onlineLobbyRow', s.joining === r.code ? 'onlineLobbyJoining' : '', old ? 'onlineLobbyOld' : ''].filter((x) => x !== '').join(' '));
-  const who = maskRude(nameText(r.name));
+  const sent = nameText(r.name);
+  const who = DRAWS_NOTHING.test(sent) ? 'Unnamed player' : maskRude(sent);
   const ping = pingWord(r.pingHint);
   li.append(
     asWritten(el('span', 'onlineLobbyName', who)),
