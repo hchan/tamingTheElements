@@ -206,6 +206,27 @@ describe('Board scene fight in the Arena', () => {
     other.scene.shutdown();
   });
 
+  it('says on the contest card and aloud that a drawn fight kept the square for the defender, and only then', async () => {
+    const why = 'The fight was a draw, so the defender keeps the square.';
+    const m = onArena(newBoardRun(1));
+    playerAttacks(m);
+    const launch = await m.launched();
+    seeHealth(launch, 40, 40);
+    launch.onEnd?.({ winner: -1 } as never);
+    await flush();
+    expect(cardOf(m.addText)).toContain(why);
+    await vi.waitFor(() => { expect(document.querySelector('#liveRegion')?.textContent).toContain(why); }, 3000);
+    m.scene.shutdown();
+    const other = onArena(newBoardRun(1));
+    playerAttacks(other);
+    const fought = await other.launched();
+    seeHealth(fought, 33, 0);
+    fought.onEnd?.({ winner: 0 } as never);
+    await flush();
+    expect(cardOf(other.addText)).not.toContain('draw');
+    other.scene.shutdown();
+  });
+
   it('leaves the contest unresolved when the game is closed mid-fight', async () => {
     const m = onArena(newBoardRun(1));
     playerAttacks(m);

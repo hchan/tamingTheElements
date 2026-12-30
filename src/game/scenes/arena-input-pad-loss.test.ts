@@ -177,6 +177,21 @@ describe('a pad unplugged mid-fight', () => {
     teardown();
   });
 
+  it.each([false, true])('pauses again for a pad that came back under another index and went before a press (two players: %s)', (local2) => {
+    plugged = [0, 1];
+    const { togglePause, teardown } = mount(local2);
+    plugged = [1];
+    poll();
+    unplug(0);
+    plugged = [1, 3];
+    poll();
+    plugged = [1];
+    poll();
+    unplug(3);
+    expect(togglePause).toHaveBeenCalledTimes(2);
+    teardown();
+  });
+
   it('leaves a paused fight paused, and stops listening at teardown', () => {
     const { togglePause, teardown } = mount(false);
     dialog.isOpen = true;

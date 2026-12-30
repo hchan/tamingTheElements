@@ -6,8 +6,8 @@ import { REMATCH_OFFER_TIMEOUT_MS, RematchWire, rematchLine, requeueNote, type R
 export interface QuickRematchOptions {
   readonly now: () => number;
   readonly after: (ms: number, fn: () => void) => () => void;
-  /** The line for the ended state ("Waiting for your opponent..."). */
-  readonly say: (text: string) => void;
+  /** The line for the ended state ("Waiting for your opponent..."); `gone`: the opponent can no longer be reached. */
+  readonly say: (text: string, gone?: boolean) => void;
   /** The same-opponent path is over: run the normal queue, with `note` (why) in front of its line. */
   readonly requeue: (note: string) => void;
 }
@@ -41,7 +41,7 @@ export function createQuickRematch(o: QuickRematchOptions): QuickRematch {
         if (s.phase !== 'requeue') { o.say(rematchLine(s)); return; }
         disarm();
         // Only a player who pressed Play again is searched for again; anyone else keeps the result screen and its buttons.
-        if (pressed) o.requeue(requeueNote(s.reason)); else o.say(OPPONENT_LEFT_TEXT);
+        if (pressed) o.requeue(requeueNote(s.reason)); else o.say(OPPONENT_LEFT_TEXT, true);
       };
       // An offer (byte 1 set) waits for the service to have both results; a withdraw goes at once.
       const send = (f: Uint8Array): boolean => (f[1] === 1 ? c.sendFrameAfterResult(f, REMATCH_OFFER_TIMEOUT_MS) : c.sendFrame(f));
