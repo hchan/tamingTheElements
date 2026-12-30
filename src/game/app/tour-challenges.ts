@@ -15,6 +15,7 @@ import { CLIMB_RUNGS, climbFoes, climbMove, climbSeason, climbTier, climbYouUp }
 import { DAILY_KEY } from '../platform/daily-challenge-record';
 import { SURVIVAL_KEY } from '../platform/survival-best';
 import { CLIMB_KEY, climbRung, recordClimbRung } from '../platform/climb-record';
+import { CHEATS_USED_NOTE, tester } from '../platform/tester/session';
 import { watchStoredKey } from '../platform/storage/watch-stored-key';
 import { fnv1a } from './daily-challenge';
 import { dailyTwist } from './daily-twist';
@@ -39,7 +40,7 @@ export function dailyFight(lead: CharacterId, date: string): { readonly pick: Ar
 export function beginTourSurvival(lead: CharacterId, seed: number): SurvivalCtx {
   const races = ARCADE_RACES;
   const foes = survivalFoes(seed, races.map((_, i) => i), races.indexOf(lead), SURVIVAL_LINEUP);
-  return { player: lead, stage: undefined, races, foes, run: { round: 1, wins: 0, over: false } };
+  return { player: lead, stage: undefined, races, foes, run: { round: 1, wins: 0, over: false }, cheated: tester.cheatWatch() };
 }
 
 /** The sim seed of a Survival round: the run seed offset per round, so each fight differs and the run replays the same way. */
@@ -71,6 +72,16 @@ export class LadderClimb {
     return this.unkept?.season === season ? this.unkept.rung : climbRung(season, this.store);
   }
 
+  /** One fight's move, made once; a fight that used cheats leaves the real rung alone. */
+  fight(season: string): (outcome: ArcadeResult['outcome']) => LadderMove {
+    const cheated = tester.cheatWatch();
+    return storedOnce((outcome) => {
+      if (!tester.barsRecords(cheated())) return this.move(season, outcome === 'win');
+      const rung = this.rung(season);
+      return { from: rung, to: rung, saved: false, barred: true };
+    });
+  }
+
   /** One fight's move, from the rung as it is now: another tab may have climbed since the fight began. */
   move(season: string, won: boolean): LadderMove {
     const from = this.rung(season);
@@ -87,10 +98,13 @@ interface LadderMove {
   readonly to: number;
   /** False when the browser would not keep the new rung. */
   readonly saved: boolean;
+  /** Cheats were used, so no rung moved. */
+  readonly barred?: true;
 }
 
 /** Beside a Ladder result: which way the rung went, that it was not kept when it was not, and the season it counted for when `now` is another. */
-export function ladderNote(won: boolean, { from, to, saved }: LadderMove, season: string, now: string): string {
+export function ladderNote(won: boolean, { from, to, saved, barred }: LadderMove, season: string, now: string): string {
+  if (barred) return CHEATS_USED_NOTE;
   const moved = won ? (to > from ? 'Up a rung!' : 'Top of the ladder!') : to < from ? 'Down a rung.' : 'No rung lost: this is the lowest rung of your tier.';
   const counted = now === season ? '' : ` The season changed during the fight: this counted for ${season}.`;
   return `${moved}${saved ? '' : ` ${NOT_SAVED_NOTE}`}${counted}`;

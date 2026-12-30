@@ -114,6 +114,8 @@ export interface TourRun {
   readonly bonusOwed?: true;
   /** The lost fight was a draw, which counts as a loss: the card says so. */
   readonly drawn?: true;
+  /** Cheats were used in one of its fights (absent in older saves): nothing it wins goes to the real records. */
+  readonly cheated?: true;
 }
 
 export const startRun = (hero: readonly CharacterId[], seed: number): TourRun => ({
@@ -131,6 +133,9 @@ export function advance(run: TourRun, win: boolean, drawn = false): TourRun {
   if (!win) return { ...run, status: 'lost', ...(drawn ? { drawn } : {}) };
   return run.stage >= TOUR_STAGES - 1 ? { ...run, status: 'won' } : { ...run, stage: run.stage + 1, retries: 0 };
 }
+
+/** The run after a fight, noting that cheats were used in it. */
+export const markCheated = (run: TourRun, used: boolean): TourRun => (used ? { ...run, cheated: true } : run);
 
 /** A won fight: `advance`, noting a Bonus Stage owed. The ninth win has no next fight, so the ending holds that one. */
 export function winFight(run: TourRun): TourRun {
@@ -190,6 +195,7 @@ export function parseRun(raw: string | null | undefined): TourRun | undefined {
     ...(retries === undefined ? {} : { retries }),
     ...(owed ? { bonusOwed: true as const } : {}),
     ...(r.drawn === true && status === 'lost' ? { drawn: true as const } : {}),
+    ...(r.cheated === true ? { cheated: true as const } : {}),
   };
   const roster = r.roster;
   // A version 1 run has no roster, and saving it again writes version 2 still without one.

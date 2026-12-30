@@ -4,12 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Result, SaveStore } from '../platform/storage/save-store';
 import { createLocalSaveStore, browserStorage } from '../platform/storage/local-save-store';
 import { DEFAULT_UI_FLAGS } from '../platform/flags';
+import { tester } from '../platform/tester/session';
 import { ARCADE_RACES } from './arcade-pick';
 import { bonusStageStart, type BonusStageState } from './bonus-stage-model';
 import { TOUR_KEY } from './tour-store';
 import { TOUR_STAGES, serializeRun, startRun } from './tour-model';
 import { tourScreen } from './tour';
-import { appendTourClearTitle, finishPendingTourClear, recordTourClear } from './tour-clears';
+import { appendTourClearTitle, dropPendingTourClear, finishPendingTourClear, recordTourClear } from './tour-clears';
 import { TOUR_NOTE_ID, TOUR_TITLE_NOT_SAVED } from './tour-save-note';
 
 const h = vi.hoisted(() => ({
@@ -198,5 +199,43 @@ describe('World Tour clear through the Bonus Stage', () => {
       full.mockRestore();
       screen.unmount();
     }
+  });
+});
+
+describe('World Tour in tester mode', () => {
+  beforeEach(() => { localStorage.clear(); dropPendingTourClear(); }); // an earlier test's refused win is held by the page
+  afterEach(() => { tester.disable(); localStorage.clear(); document.body.replaceChildren(); });
+
+  it('counts the win in the throwaway slot, never in the real save', async () => {
+    const [A, B, C] = ARCADE_RACES;
+    if (!A || !B || !C) throw new Error('need three arcade races');
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList,
+    );
+    const real = createLocalSaveStore(browserStorage() ?? localStorage, () => 0);
+    await real.save({ ...newEmptyState(), tourClears: 2 });
+    tester.enable();
+    h.onResult = undefined;
+    const data = new Map([[TOUR_KEY, serializeRun({ ...startRun([A, B, C], 7), stage: TOUR_STAGES - 1 })]]);
+    const host = document.createElement('div');
+    document.body.append(host);
+    const screen = tourScreen({
+      flags: { ...DEFAULT_UI_FLAGS },
+      navigate: vi.fn(),
+      storage: { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v), removeItem: (k) => void data.delete(k) },
+      randomSeed: () => 1,
+    });
+    screen.mount(host);
+    document.getElementById('tourResumeRun')?.click();
+    document.getElementById('tourFight')?.click();
+    await vi.waitFor(() => { expect(h.onResult).toBeDefined(); });
+    (h.onResult as unknown as (r: { outcome: string }) => void)({ outcome: 'win' });
+    h.onDone?.(bonusStageStart('ice'));
+    document.getElementById('bonusContinue')?.click();
+    // The title is read from the slot that was counted: 2 + 1 clears.
+    await vi.waitFor(() => { expect(host.querySelector('#tourClearTitle')?.textContent).toBe('Tour: Tour Veteran'); });
+    const stored = await real.load();
+    expect(stored.ok && stored.value.tourClears).toBe(2);
+    screen.unmount();
   });
 });

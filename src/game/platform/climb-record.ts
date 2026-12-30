@@ -1,5 +1,6 @@
 /** Ladder climb position: local only (localStorage, synchronous), its own key, a fresh start each season. Never touches the save's Online `ladder` (Elo) field. */
 import { safeLocalStorage } from './storage/local-save-store';
+import { tester } from './tester/session';
 export const CLIMB_KEY = 'tte.climb';
 
 export const CLIMB_RUNGS = 20;
@@ -24,7 +25,7 @@ function record(v: unknown): ClimbRecord | undefined {
 /** The season last written (the top level of the record), then the older ones under `others`. */
 function read(store: Store | undefined): ClimbRecord[] {
   try {
-    const v: unknown = JSON.parse(store?.getItem(CLIMB_KEY) ?? 'null');
+    const v: unknown = JSON.parse(tester.recordStorage(store)?.getItem(CLIMB_KEY) ?? 'null');
     const others = typeof v === 'object' && v !== null ? (v as Record<string, unknown>).others : undefined;
     return [v, ...(Array.isArray(others) ? (others as unknown[]) : [])].map(record).filter((r) => r !== undefined);
   } catch {
@@ -42,7 +43,7 @@ export function recordClimbRung(season: string, rung: number, store: Store | und
   if (!Number.isInteger(rung) || rung < 1 || season === '') return;
   const others = read(store).filter((r) => r.season !== season).slice(0, SEASONS_KEPT - 1);
   try {
-    store?.setItem(CLIMB_KEY, JSON.stringify(others.length > 0 ? { season, rung, others } : { season, rung }));
+    tester.recordStorage(store)?.setItem(CLIMB_KEY, JSON.stringify(others.length > 0 ? { season, rung, others } : { season, rung }));
   } catch {
     /* storage unavailable: the climb just does not persist */
   }
