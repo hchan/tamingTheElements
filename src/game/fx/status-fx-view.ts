@@ -96,6 +96,7 @@ export function mountStatusFxView(arena: Phaser.Scene, view: RenderView, reduceM
     view.forEachCharacter((c: RenderCharacter) => {
       const body = visualBox(c.x, c.y, c.w, c.h, view.arcade() ? arcadeBodyScale(c.sprite, c.h) : 1, { x: 0, y: 0, w: 0, h: 0 }, view.arcade() ? arcadePlayfield().w : undefined);
       lastBody.set(c.id, body);
+      if ((c.flags & EntityFlag.benched) !== 0) tracker.forget(c.id); // tagged out: nothing ended
       if ((c.flags & BENCHED_OR_DEAD) !== 0) return;
       view.forEachStatus(c.id, (st) => {
         if (!lookOf(st.id)) return;

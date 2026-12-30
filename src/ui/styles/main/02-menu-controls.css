@@ -283,13 +283,13 @@ a.menuLink {
   cursor: pointer;
   position: relative;
 }
-.readyToEnterPortal,
-.readyToEnterBattleground {
+#enterPortalContainer.readyToEnterPortal,
+:is(#enterBattlegroundContainer, #enterPracticeContainer).readyToEnterBattleground {
   background: var(--color-ready);
   color: white !important;
 }
-.readyToEnterPortal:hover,
-.readyToEnterBattleground:hover {
+#enterPortalContainer.readyToEnterPortal:hover,
+:is(#enterBattlegroundContainer, #enterPracticeContainer).readyToEnterBattleground:hover {
   background: var(--color-ready-hover);
   box-shadow: 2px 2px 2px 2px #999;
 }

@@ -116,7 +116,7 @@ export function lobbyStep(s: LobbyState, e: LobbyEvent, cfg: LobbyConfig): Lobby
     case 'leave': {
       if (!s.hosted && !s.opening) return { state: s, send: [] };
       const stale = s.opening && !s.hosted ? s.staleCreates + 1 : s.staleCreates;
-      return { state: { ...s, hosted: undefined, opening: false, openingPrivate: false, staleCreates: stale, expired: false, closedCode: s.hosted?.code ?? s.closedCode }, send: [encodeRoomLeave()] };
+      return { state: { ...closed(s, s.hosted?.code), hosted: undefined, opening: false, openingPrivate: false, staleCreates: stale, expired: false }, send: [encodeRoomLeave()] };
     }
     case 'unlinked': return { state: { ...s, connected: false, joining: undefined }, send: [] };
     case 'relinked': return relinked(s, cfg);
@@ -127,6 +127,11 @@ export function lobbyStep(s: LobbyState, e: LobbyEvent, cfg: LobbyConfig): Lobby
       return { state: { ...s, joining: code, joiningAtMs: e.nowMs, issue: undefined, expired: false }, send: [f] };
     }
   }
+}
+
+/** My game `code` is gone: its row leaves the list now, and `closedCode` hides it from a list reply still on the way. */
+function closed(s: LobbyState, code: string | undefined): LobbyState {
+  return code === undefined ? s : { ...s, closedCode: code, rows: s.rows.filter((r) => r.code !== code) };
 }
 
 function host(s: LobbyState, h: HostRequest, cfg: LobbyConfig): LobbyStep {
@@ -151,7 +156,7 @@ function renamed(s: LobbyState, name: string, nowMs: number, cfg: LobbyConfig): 
 function relinked(s: LobbyState, cfg: LobbyConfig): LobbyStep {
   const listed = (s.opening && !s.openingPrivate) || s.hosted?.private === false;
   const hadPrivate = s.hosted?.private === true || (s.opening && s.openingPrivate);
-  const st: LobbyState = { ...s, connected: true, hosted: undefined, opening: false, openingPrivate: false, staleCreates: 0, joining: undefined, closedCode: s.hosted?.code ?? s.closedCode, expired: s.expired || hadPrivate };
+  const st: LobbyState = { ...closed(s, s.hosted?.code), connected: true, hosted: undefined, opening: false, openingPrivate: false, staleCreates: 0, joining: undefined, expired: s.expired || hadPrivate };
   return listed && s.lastHost ? host(st, s.lastHost, cfg) : { state: st, send: [] };
 }
 
@@ -182,7 +187,7 @@ function onFrame(s: LobbyState, b: Uint8Array, nowMs: number, cfg: LobbyConfig):
       if (l.ver !== cfg.protocol) return none({ ...s, mismatch: 'protocol' });
       return none({ ...s, connected: true, supported: lobbySupported(l.caps) });
     case 'room-created':
-      if (s.staleCreates > 0) return none({ ...s, staleCreates: s.staleCreates - 1, closedCode: l.code });
+      if (s.staleCreates > 0) return none({ ...closed(s, l.code), staleCreates: s.staleCreates - 1 });
       if (!s.opening) return none(s); // Unasked (a repeat): it must not reopen a cancelled game or reset the one up.
       return none({ ...s, opening: false, openingPrivate: false, expired: false, hosted: { code: l.code, expiresMs: nowMs + l.ttlSec * 1000, peerJoined: false, private: s.openingPrivate } });
     case 'room-peer': return none(s.hosted ? { ...s, hosted: { ...s.hosted, peerJoined: l.joined } } : s);
