@@ -113,7 +113,7 @@ test.describe('axe-core audit of every DOM screen', () => {
     const [own] = await characters(page, 0);
     await page.evaluate(`window.__TTE__.arena.setHp(${String(own?.id)}, 0); window.__TTE__.arena.step(1)`);
     await waitForRoute(page, '#victory');
-    await page.locator('#menu .menuPage h1.defeat').waitFor();
+    await page.getByRole('heading', { name: 'Defeat', exact: true }).waitFor();
     await audit(page, 'defeat');
   });
 
