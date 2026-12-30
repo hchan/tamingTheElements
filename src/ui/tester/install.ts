@@ -29,7 +29,10 @@ function editable(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t?.isContentEditable === true;
 }
 
-function refresh(): void {
+function refresh(session: TesterSession): void {
+  // Settings shows nothing the cheats edit, and drawing it again drops the choices not yet saved. Turning tester mode off
+  // still redraws it, so its button reads Cheats again.
+  if (session.enabled && window.location.hash === '#settings') return;
   const held = document.activeElement;
   window.dispatchEvent(new HashChangeEvent('hashchange'));
   // The router gave the keyboard to the page it drew again; with the panel open it stays in the panel.
@@ -43,7 +46,9 @@ function refresh(): void {
 export function installTesterUi(deps: TesterUiDeps): () => void {
   const { session, store, now } = deps;
   const open = (fullCheat = false): void => {
-    openTesterPanel({ session, store, now, confirm: (m) => window.confirm(m), refresh, fullCheat });
+    openTesterPanel({ session, store, now, confirm: (m) => window.confirm(m), refresh: () => {
+      refresh(session);
+    }, fullCheat });
   };
   opener = open;
   const offBadge = mountTesterBadge(session, () => {
@@ -60,7 +65,7 @@ export function installTesterUi(deps: TesterUiDeps): () => void {
     if (progress === KONAMI.length) {
       progress = 0;
       session.enable();
-      refresh();
+      refresh(session);
     }
   };
   window.addEventListener('keydown', onKey);
