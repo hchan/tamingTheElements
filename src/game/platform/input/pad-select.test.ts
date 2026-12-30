@@ -140,4 +140,16 @@ describe('createPinnedPad when a pad comes back under another index', () => {
     expect(two([null, null, ip(2, 'y')])?.index).toBe(2);
     expect(one([null, null, ip(2, 'y'), ip(3, 'x')])?.index).toBe(3);
   });
+
+  it('with both pads lost, one that returns on the other side\'s index still goes to the side of its model', () => {
+    const [one, two] = both();
+    for (const side of [one, two]) side([ip(0, 'x'), ip(1, 'y')]);
+    for (const side of [one, two]) expect(side([])).toBeNull();
+    // A browser gives a returning pad the lowest free number.
+    expect(one([ip(0, 'y')])).toBeNull();
+    expect(two([ip(0, 'y')])?.index).toBe(0);
+    expect(one([ip(0, 'y')])).toBeNull();
+    expect(one([ip(0, 'y'), ip(1, 'x')])?.index).toBe(1);
+    expect(two([ip(0, 'y'), ip(1, 'x')])?.index).toBe(0);
+  });
 });
