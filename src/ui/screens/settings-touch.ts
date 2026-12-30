@@ -62,3 +62,12 @@ export function readTouchForm(form: HTMLFormElement): TouchLayout {
     haptics: data.get('touchHaptics') !== null,
   };
 }
+
+/** The stored layout with only what the player changed on this screen: another tab may have saved since it was drawn. */
+export function touchChanges(opened: TouchLayout, now: TouchLayout, stored: TouchLayout): TouchLayout {
+  return {
+    size: now.size === opened.size ? stored.size : now.size,
+    side: now.side === opened.side ? stored.side : now.side,
+    haptics: now.haptics === opened.haptics ? stored.haptics : now.haptics,
+  };
+}

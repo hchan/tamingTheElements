@@ -30,7 +30,7 @@ import {
   startOverControls,
   transferControls,
 } from './settings-sections';
-import { hasTouchScreen, readTouchForm, touchGroup } from './settings-touch';
+import { hasTouchScreen, readTouchForm, touchChanges, touchGroup } from './settings-touch';
 import { createSaveStore } from '../../game/platform/storage/create-save-store';
 import { describeError } from '../../game/platform/storage/export-import';
 import { tester } from '../../game/platform/tester/session';
@@ -260,6 +260,7 @@ function submitHandler(
 ): (e: Event) => void {
   let inFlight = false;
   const opened = readForm(form);
+  const openedTouch = readTouchForm(form);
   // The line is at the top of the form and Save is in a bar that follows the player down.
   const failed = (words: string): void => {
     status.textContent = words;
@@ -270,7 +271,7 @@ function submitHandler(
     if (inFlight) return;
     inFlight = true;
     const values = changedOnly(opened, readForm(form));
-    const touch = touchShown ? readTouchForm(form) : readTouchLayout();
+    const touch = touchShown ? touchChanges(openedTouch, readTouchForm(form), readTouchLayout()) : readTouchLayout();
     // Apply onto the freshest stored save (an import or another tab may have changed it) and never
     // write when it could not be read: that would replace real progress with an empty save.
     void store
