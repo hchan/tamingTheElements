@@ -26,6 +26,8 @@ interface RosterOptions {
   readonly sides: readonly [readonly string[], readonly string[]];
   /** Called after the model wrote the selects (dispatches the form's change event). */
   readonly changed: () => void;
+  /** A pick that changed nothing (team full, hero already on it), with the reason, so the screen can show it. */
+  readonly refused?: (reason: string) => void;
   /** Starts the match (the Fight! button or key). */
   readonly fight: () => void;
   /** A picker built again: the selects whose hero the player had chosen (the rest start as suggestions). */
@@ -220,8 +222,10 @@ function refresh(c: Ctx): void {
 
 /** Applies a model result: writes the selects and announces it. */
 function applied(c: Ctx, s: SideIx, r: model.LockResult, id: string): boolean {
-  announce(c, r.ok ? `${sideName(c, s)} picked ${shortName(id)} for slot ${String(r.index + 1)}.` : r.message.replace(id, shortName(id)));
+  const msg = r.ok ? `${sideName(c, s)} picked ${shortName(id)} for slot ${String(r.index + 1)}.` : r.message.replace(id, shortName(id));
+  announce(c, msg);
   if (r.ok) writeBack(c);
+  else c.o.refused?.(msg);
   refresh(c);
   return r.ok;
 }

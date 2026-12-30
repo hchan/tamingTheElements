@@ -7,6 +7,7 @@ import { maskRude } from '../net/ws/chat-filter';
 import { formatRoomCode } from '../net/ws/lobby-private';
 import { pingBucket } from './lobby-ping';
 import { CONNECTING_TEXT } from './online-quick-model';
+import { settlePresses } from './settle-presses';
 import { isAgingRow, openGames, type LobbyIssue, type LobbyState } from '../net/ws/lobby-state';
 
 /** DOM ids of the open-games list and the Host button. */
@@ -127,7 +128,7 @@ function actionButton(id: string, cls: string, text: string, onClick: () => void
   const b = el('button', cls, text);
   b.type = 'button';
   b.id = id;
-  b.addEventListener('click', onClick);
+  b.addEventListener('click', (e) => { if (e.detail <= 1) onClick(); }); // Host and Cancel take each other's place
   return b;
 }
 
@@ -148,6 +149,7 @@ export function createLobbyView(h: LobbyHandlers): LobbyView {
   const hostBtn = actionButton(LOBBY_HOST_ID, 'menuButton onlineBig', 'Host a game', h.host);
   const mine = el('p', 'onlineChip');
   mine.id = 'lobbyMine';
+  mine.setAttribute('role', 'status');
   const cancelBtn = actionButton(LOBBY_CANCEL_ID, 'menuButton onlineBig onlineQuiet', 'Cancel my game', h.cancel);
   const code = el('p', 'onlineLobbyCode');
   code.id = 'lobbyCode';
@@ -191,13 +193,17 @@ export function createLobbyView(h: LobbyHandlers): LobbyView {
       const hadCancel = root.contains(document.activeElement) && document.activeElement === cancelBtn;
       cancelBtn.hidden = !hosting;
       hostBtn.hidden = !usable || hosting;
+      /** Keys handed to another button: a second press of the key that moved them is not for it. */
+      const handTo = (b: HTMLElement): void => { if (b !== document.activeElement) settlePresses(b); b.focus(); };
       if (focusedCode !== undefined) {
         const next = [...list.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.dataset['code'] === focusedCode && !b.disabled);
         const fallback = [hostBtn, cancelBtn].find((b) => !b.hidden && !b.disabled);
-        (next ?? fallback ?? root).focus();
+        if (next) next.focus();
+        else if (fallback) handTo(fallback);
+        else root.focus();
       }
-      if (hadHost && hostBtn.hidden && !cancelBtn.hidden) cancelBtn.focus();
-      else if (hadCancel && cancelBtn.hidden && !hostBtn.hidden) hostBtn.focus();
+      if (hadHost && hostBtn.hidden && !cancelBtn.hidden) handTo(cancelBtn);
+      else if (hadCancel && cancelBtn.hidden && !hostBtn.hidden) handTo(hostBtn);
       else if (hadHost && hostBtn.hidden) root.focus();
     },
   };

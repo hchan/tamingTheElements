@@ -146,7 +146,7 @@ describe('helpScreen (DOM)', () => {
     btns[1]?.click();
     expect(scrolled).toBe(1);
     expect(det.hasAttribute('open')).toBe(true);
-    expect(document.activeElement).toBe(target);
+    expect(document.activeElement).toBe(target.closest('summary'));
     expect(root.querySelector('nav.helpJump a')).toBeNull();
   });
 
