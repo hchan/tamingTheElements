@@ -38,7 +38,7 @@ function sound(v: unknown): KeptPick | undefined {
     values: only(v['values'], isText),
     mine: (v['mine'] as unknown[]).filter(isText),
     ...(isRecord(assist) ? { assist: only(assist, isVariant) } : {}),
-    ...(isText(soloSize) ? { soloSize } : {}),
+    ...(isText(soloSize) && ['1', '2', '3'].includes(soloSize) ? { soloSize } : {}),
     ...(typeof board === 'boolean' ? { board } : {}),
   };
 }

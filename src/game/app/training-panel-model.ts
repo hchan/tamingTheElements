@@ -45,6 +45,8 @@ export const DEFAULT_TRAINING_PANEL: TrainingPanelState = {
 /** The player's own calendar day of an instant (`YYYY-MM-DD`, always Gregorian). U+2011 non-breaking hyphens keep the date whole when the panel button wraps. */
 function localDay(ms: number): string {
   const d = new Date(ms);
+  // Beyond what a date holds (damaged storage): no date rather than "NaN".
+  if (Number.isNaN(d.getTime())) return '';
   return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('\u2011');
 }
 
@@ -55,7 +57,8 @@ export function ghostReplayLabel(replays: readonly ReplayChoice[], id: number | 
   if (!hit) return '';
   const date = localDay(hit.savedAt);
   const place = i <= 0 ? 'Newest' : `Replay ${String(i + 1)} of ${String(replays.length)}`;
-  return `${place}${hit.who ? `, ${hit.who}` : ''} (${date}${hit.mark ? `, ${hit.mark}` : ''})`;
+  const about = [date, hit.mark].filter(Boolean).join(', ');
+  return `${place}${hit.who ? `, ${hit.who}` : ''}${about ? ` (${about})` : ''}`;
 }
 
 /** The one Ghost row's value: Off, or the picked replay (default newest) and the side it replays. */
