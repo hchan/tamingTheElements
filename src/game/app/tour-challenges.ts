@@ -10,7 +10,7 @@ import { dailyPick, nextDailyStartMs } from './daily-pick';
 import { settlePresses } from './settle-presses';
 import { seedForStage } from './tour-match';
 import { SURVIVAL_LINEUP, survivalBestCaption, type SurvivalCtx } from './arcade-survival';
-import { survivalFoes } from './survival-run';
+import { loopingFoes, survivalFoes } from './survival-run';
 import { CLIMB_RUNGS, climbFoes, climbMove, climbSeason, climbTier, climbYouUp } from './climb-model';
 import { DAILY_KEY } from '../platform/daily-challenge-record';
 import { SURVIVAL_KEY } from '../platform/survival-best';
@@ -39,7 +39,7 @@ export function dailyFight(lead: CharacterId, date: string): { readonly pick: Ar
 /** A Survival run for the lead hero over every hero on offer, the foe chain fixed by `seed`. */
 export function beginTourSurvival(lead: CharacterId, seed: number): SurvivalCtx {
   const races = ARCADE_RACES;
-  const foes = survivalFoes(seed, races.map((_, i) => i), races.indexOf(lead), SURVIVAL_LINEUP);
+  const foes = loopingFoes(survivalFoes(seed, races.map((_, i) => i), races.indexOf(lead), SURVIVAL_LINEUP));
   return { player: lead, stage: undefined, races, foes, run: { round: 1, wins: 0, over: false }, cheated: tester.cheatWatch() };
 }
 
