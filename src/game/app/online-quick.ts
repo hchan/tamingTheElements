@@ -307,7 +307,7 @@ class QuickScreen implements Screen, QuickHost {
       onAsk: () => { this.liveWanted = true; this.startLive(); this.checkBuild(); },
       name: this.nameNow,
       dock: () => this.dock,
-      outdated: this.outdated,
+      outdated: this.outdated, rest: this.failWith,
       adopt: (c, e) => {
         if (g !== this.gen) { c.close(); return; }
         this.live = undefined;

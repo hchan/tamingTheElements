@@ -85,7 +85,7 @@ describe('one dropped request for a part that loads late', () => {
     vi.doMock('./training-setup', () => ({
       trainingSession: (_run: unknown, _seed: number, _o: unknown, onScene: (a: unknown, v: unknown, al: unknown) => void) => {
         onScene({ events }, {}, 1);
-        return { setMode: () => undefined, setClip: () => undefined, setGhost: () => undefined, setInfiniteMeter: () => undefined, reset: () => undefined, start: () => undefined };
+        return { setMode: () => undefined, setClip: () => undefined, setGhost: () => undefined, setInfiniteMeter: () => undefined, reset: () => undefined, start: () => undefined, dispose: () => undefined };
       },
     }));
     dropOnce('../fx/hitbox-overlay', () => ({ mountHitboxOverlay: part('hitboxes') }));

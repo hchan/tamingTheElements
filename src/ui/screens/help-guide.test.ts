@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS, codeLabel } from '../../game/platform/input/bindings';
-import { KEY_WORDS, LESSONS, MODES_COPY, PICKER_STEPS, actionBarKeys } from './help-guide';
+import { KEY_WORDS, LESSONS, MODES_COPY, pickerSteps, actionBarKeys } from './help-guide';
 
 describe('help guide data', () => {
   it('lesson text has no phone or touch wording (owner dropped phone work)', () => {
@@ -66,7 +66,7 @@ describe('help guide data', () => {
   it('covers every lesson the idea names and the picker remove paths, without banned words', () => {
     const titles = LESSONS.map((l) => l.title).join(' ');
     for (const w of ['Move', 'Attack', 'Dash', 'Guard', 'Charge', 'Weather', 'Super', 'Tag']) expect(titles).toContain(w);
-    const picker = PICKER_STEPS.join(' ');
+    const picker = pickerSteps().join(' ');
     expect(picker).toMatch(/marked Remove/);
     expect(picker).toMatch(/Delete/);
     expect(picker).toMatch(/last pick/);

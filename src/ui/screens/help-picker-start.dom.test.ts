@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CharacterId } from '@core/index';
-import { PICKER_STEPS } from './help-guide';
+import { pickerSteps } from './help-guide';
 import { tourPickView } from './tour';
 
 afterEach(() => {
@@ -15,7 +15,7 @@ describe('Help "Choosing your heroes" matches the picker', () => {
     document.body.append(tourPickView({ races, current: ['sindarosa', 'rokcore', 'lavax'], onStart }));
     expect(onStart).not.toHaveBeenCalled();
     const button = document.getElementById('tourStart') as HTMLButtonElement;
-    const help = PICKER_STEPS.join(' ');
+    const help = pickerSteps().join(' ');
     expect(help).not.toMatch(/fight starts once/i);
     expect(help).toContain(button.textContent);
     expect(help).toContain('press Fight!');
