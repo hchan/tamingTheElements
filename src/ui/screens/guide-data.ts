@@ -139,7 +139,7 @@ export function commonAbilities(
   flags: SignatureFlags = REAL_SIGNATURE_FLAGS,
   delayedHyper: boolean = DELAYED_HYPER_ENABLED,
   assist: boolean = ASSIST_ENABLED,
-  assistKey: string = assistKeyFree(b) ? 'G / right stick flick' : 'right stick flick (gamepad)',
+  assistKey: string = assistKeyFree(b) ? `${codeLabel('KeyG')} / right stick flick` : 'right stick flick (gamepad)',
   magic: boolean = MAGIC_ENABLED,
 ): readonly AbilityCard[] {
   return [
