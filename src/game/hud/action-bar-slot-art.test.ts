@@ -195,12 +195,14 @@ describe('ActionBarSlotArt', () => {
     t['setText'] = (v: string): Fake => {
       t.text = v;
       t.width = 9 * Math.max(...v.split('\n').map((l) => l.length));
+      t.height = 18 * v.split('\n').length;
       return t;
     };
     for (const [note, shown] of [['Rime Urchin 0/2', '0/2'], ['Ashen Maw 11s', '11s'], ['Weather 39%', '39%'], ['Super 71%', 'Super\n71%'], ['Super 0%', 'Super\n0%'], ['Run Away', 'Run\nAway'], ['Needs 2 orbs', 'Needs\n2 orbs']] as const) {
       a.label(0, { ...box, note });
       expect(t.text).toBe(`M\n${shown}`);
       expect(t.scaleX).toBeGreaterThanOrEqual(0.8);
+      expect(t.y + t.height * t.scaleX).toBeLessThanOrEqual(box.y + box.size); // three lines stay inside the box
     }
     // Player 1's own bar keeps the full words.
     const own = new Art(rig().scene, false, false);

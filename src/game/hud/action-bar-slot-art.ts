@@ -205,7 +205,9 @@ export abstract class ActionBarSlotArt {
     const line = note === '' ? s.label : `${s.label}\n${note}`;
     if (t.text !== line) t.setText(line);
     // A note wider than its slot ("Trap 0/2", "Ember 12s") is squeezed to fit, so it never runs into the next slot's key or note.
-    const fit = fitTextScale(t.width, s.size);
+    // Player 2's stacked key and two words are three lines, taller than the 52 px box: squeeze the height too.
+    const tall = this.mirror ? (s.size - 2) / Math.max(1, t.height) : 1;
+    const fit = Math.min(fitTextScale(t.width, s.size), tall);
     t.setVisible(true).setPosition(this.wx(s.x + (this.styled ? 5 : 2)), this.wy(s.y + (this.styled ? 2 : 0))).setScale(this.box.scale * fit);
   }
 }
