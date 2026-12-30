@@ -23,8 +23,10 @@ export const swapSeconds = (ticks: number): string => (Number.isFinite(ticks) ? 
 /**
  * The refusal line for a swap press from the sim's `SwapBlock` bits, hardest reason first; undefined when only `busy` (or
  * nothing) refuses it. `cooldownTicks`: game ticks left on the team's swap cooldown.
+ * `downedPick`: the slot pressed holds a knocked-out partner while another one is alive.
  */
-export function swapRefusalLine(bits: number, cooldownTicks: number): string | undefined {
+export function swapRefusalLine(bits: number, cooldownTicks: number, downedPick = false): string | undefined {
+  if (downedPick && (bits & SwapBlock.noTarget) !== 0) return "Can't swap: that partner is knocked out";
   if ((bits & (SwapBlock.noTarget | SwapBlock.noActive)) !== 0) return "Can't swap: no partner to tag in";
   if ((bits & SwapBlock.wait) !== 0) return "Can't swap: round not started";
   if ((bits & SwapBlock.frozen) !== 0) return "Can't swap: frozen";

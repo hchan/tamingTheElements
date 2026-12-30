@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { Cmd, RoundPhase, type RenderArcade, type RenderView } from '../../core';
+import { Cmd, RoundPhase, SwapBlock, type RenderArcade, type RenderView } from '../../core';
 import type { Announcer } from '../a11y/announcer';
 import { NOTICE_SPOT, SWAP_BUSY_LINE, SWAP_BUSY_TICKS, SwapNotice, busySwapDue, cleanseNotice, elementalNotice, playerLine, swapRefusalLine, swapSlotOf, twoPlayerSpot, type NoticeSpot } from '../hud/swap-notice';
 import { readoutTop } from '../hud/bar-groups';
@@ -138,7 +138,11 @@ export class SwapFeedback {
       if (this.pendingSwap[side] < 0) this.pendingSwap[side] = arcade.gameTick;
       return;
     }
-    const line = swapRefusalLine(arcade.swapBlock(side, swapSlotOf(swaps)), bar.swapReadyTick - bar.tick);
+    const slot = swapSlotOf(swaps);
+    // 3v3: the box pressed is a knocked-out partner while the other one can still come in.
+    const bits = arcade.swapBlock(side, slot);
+    const downed = (bits & SwapBlock.noTarget) !== 0 && bar.swaps[slot]?.dead === true && bar.swaps.some((w) => !w.dead);
+    const line = swapRefusalLine(bits, bar.swapReadyTick - bar.tick, downed);
     if (line !== undefined) {
       this.show(line, side);
       this.refuseSound();
