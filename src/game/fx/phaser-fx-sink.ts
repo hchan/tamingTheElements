@@ -56,7 +56,7 @@ export function createPhaserFxSink(
   at: (id: number) => FxPoint | undefined,
   paused: () => boolean,
   viewTick: () => number,
-  numberAt?: (x: number, y: number, amount: number, scaled: boolean, counter: boolean) => void,
+  numberAt?: (x: number, y: number, amount: number, scaled: boolean, counter: boolean, target: number) => void,
   highContrast: () => boolean = () => false,
   heroOf: (id: number) => string | undefined = () => undefined,
   reducedMotion: () => boolean = () => false,
@@ -106,7 +106,7 @@ export function createPhaserFxSink(
     },
     superHit(target, amount, fraction, flash, reduced): void {
       const p = centre(target);
-      if (p) shock.superHit(p.x, p.y - p.h / 2 - 34, amount, fraction, flash, reduced);
+      if (p) shock.superHit(p.x, p.y - p.h / 2 - 34, amount, fraction, flash, reduced, target);
     },
     spark(target, color, element, attacker): void {
       const p = centre(target);
@@ -143,11 +143,11 @@ export function createPhaserFxSink(
     },
     pop(target, amount, size): void {
       const p = centre(target);
-      if (p && size > 0) shock.pop(p.x, headTop(target, p) - 34, amount, size);
+      if (p && size > 0) shock.pop(p.x, headTop(target, p) - 34, amount, size, target);
     },
     number(target, amount, scaled, counter): void {
       const p = centre(target);
-      if (p && numberAt) numberAt(p.x, headTop(target, p), amount, scaled, counter);
+      if (p && numberAt) numberAt(p.x, headTop(target, p), amount, scaled, counter, target);
     },
     banner(text): void {
       hyperBanner.show(text, reducedMotion());

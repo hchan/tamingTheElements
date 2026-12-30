@@ -72,8 +72,8 @@ describe('createArenaFx', () => {
     h.sinkArgs.length = 0;
     const spawn = vi.fn();
     createArenaFx(deps({ hud: { spawn } as unknown as ArenaFxDeps['hud'] }));
-    sinkFn(5)(1, 2, 9, true, false);
-    expect(spawn).toHaveBeenCalledWith(1, 2, 9, true, false);
+    sinkFn(5)(1, 2, 9, true, false, 3);
+    expect(spawn).toHaveBeenCalledWith(1, 2, 9, true, false, 3);
   });
 
   it('reads accessibility prefs live on every call', () => {

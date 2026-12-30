@@ -20,9 +20,9 @@ interface ShockLayer {
   /** Plays a ring at (x, y) in `color`; `weight` 2 heavy, 3 super, 4 KO. */
   ring(x: number, y: number, color: number, weight: number): void;
   /** Super hit: a gold number at (x, y) sized by `fraction` of the victim's life, and (when `flash`) one pale screen pulse. Reduced motion: still number, no pulse. */
-  superHit(x: number, y: number, amount: number, fraction: number, flash: boolean, reduced: boolean): void;
+  superHit(x: number, y: number, amount: number, fraction: number, flash: boolean, reduced: boolean, owner?: number): void;
   /** Plain-hit damage pop: `amount` punched in large at (x, y) at `size` px, settling and fading in a quarter second (reduced motion: callers skip it). */
-  pop(x: number, y: number, amount: number, size: number): void;
+  pop(x: number, y: number, amount: number, size: number, owner?: number): void;
   seek(ms: number): void;
   state(): ShockState;
 }
@@ -111,9 +111,9 @@ export function createShockLayer(scene: Phaser.Scene, paused: () => boolean): Sh
       rings.push({ x, y, color, weight, age: 0 });
       attach();
     },
-    superHit(x, y, amount, fraction, flash, reduced): void {
+    superHit(x, y, amount, fraction, flash, reduced, owner): void {
       if (cutUpNow()) {
-        held.push(() => { layer.superHit(x, y, amount, fraction, flash, reduced); });
+        held.push(() => { layer.superHit(x, y, amount, fraction, flash, reduced, owner); });
         attach();
         return;
       }
@@ -122,14 +122,14 @@ export function createShockLayer(scene: Phaser.Scene, paused: () => boolean): Sh
         flashAge = 0;
         attach(); // the pulse has to fade out even when no number starts (damage numbers off)
       }
-      const r = numbers.superHit(x, y, amount, fraction, reduced);
+      const r = numbers.superHit(x, y, amount, fraction, reduced, owner);
       if (r === 'started') {
         attach();
         step(0);
       }
     },
-    pop(x, y, amount, size): void {
-      const r = numbers.pop(x, y, amount, size);
+    pop(x, y, amount, size, owner): void {
+      const r = numbers.pop(x, y, amount, size, owner);
       if (r === 'started') attach();
       if (r !== 'none') step(0);
     },

@@ -21,8 +21,8 @@ interface NumberPool {
   /** A held sim under the super cut-in still shows the plain-pop fade. */
   holdFade(): void;
   /** 'merged' into a young number, 'started' a new one, or 'none' when there was no slot or damage numbers are off. */
-  superHit(x: number, y: number, amount: number, fraction: number, reduced: boolean): 'merged' | 'started' | 'none';
-  pop(x: number, y: number, amount: number, size: number): 'merged' | 'started' | 'none';
+  superHit(x: number, y: number, amount: number, fraction: number, reduced: boolean, owner?: number): 'merged' | 'started' | 'none';
+  pop(x: number, y: number, amount: number, size: number, owner?: number): 'merged' | 'started' | 'none';
   seek(ms: number): void;
   /** Forgets every number (the scene is going away). */
   drop(): void;
@@ -128,18 +128,18 @@ export function createNumberPool(scene: Phaser.Scene): NumberPool {
     holdFade(): void {
       for (const p of pops) if (p.live) p.text.setAlpha((popFrame(p.age)?.alpha ?? 0) * popCutFade(p));
     },
-    superHit(x, y, amount, fraction, reduced) {
+    superHit(x, y, amount, fraction, reduced, owner) {
       if (!show) return 'none';
-      if (mergeSuper(nums, x, y, amount, fraction)) {
+      if (mergeSuper(nums, x, y, amount, fraction, owner)) {
         publish();
         return 'merged';
       }
-      return startSuper(scene, nums, numCursor, x, y, amount, fraction, reduced, spaceGold) ? 'started' : 'none';
+      return startSuper(scene, nums, numCursor, x, y, amount, fraction, reduced, spaceGold, owner) ? 'started' : 'none';
     },
-    pop(x, y, amount, size) {
+    pop(x, y, amount, size, owner) {
       if (!show) return 'none';
-      if (mergePop(pops, x, y, amount, size)) return 'merged';
-      return startPop(scene, pops, popCursor, x, y, amount, size) ? 'started' : 'none';
+      if (mergePop(pops, x, y, amount, size, owner)) return 'merged';
+      return startPop(scene, pops, popCursor, x, y, amount, size, owner) ? 'started' : 'none';
     },
     seek(ms): void {
       for (const n of nums) if (n.live) n.age = ms;

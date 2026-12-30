@@ -6,15 +6,17 @@ import { wearAiIcon } from './ability-icon-art';
 import { HUD_FONT } from './hud-ctx';
 import { HUD_EDGE_DIM } from './hud-math';
 import { SLOT_LABEL_BOOST_MAX } from './action-bar-layout';
+import { RUN_BREAK_NOTE } from './run-break';
 import { ACTION_SHEET, COOLDOWN_COLOR, ICON_FRAME, ICON_PAD, READY_FLASH_COLOR, SHEET_CELL, SHEET_COLS, SLOT_SIDE, fitIcon, fitTextScale, gradedTexture, slotParts, slotWord, type ActionSlot, type CooldownLook, type GroupHeader } from './action-bar';
 
 /** Longest note Player 2's small mirrored box draws by name; a longer one with a number drops to the number. */
 const MIRROR_NOTE_MAX = 9;
 /** Player 2's note: a long one drops to its count, timer or percent ("Rime Urchin 0/2" -> "0/2"), and two words stack
- *  ("Run Away"), so the key and note are not shrunk to a smear. Player 1's bar keeps one line. */
+ *  ("Run Away"), a refusal keeps only its reason ("stunned"), so the key and note are not shrunk to a smear. Player 1's bar keeps one line. */
 const mirrorNote = (note: string): string => {
+  if (note === RUN_BREAK_NOTE) return 'Break\nfree';
   const last = note.slice(note.lastIndexOf(' ') + 1);
-  if (note.length > MIRROR_NOTE_MAX && (/\d/.test(last) || last === 'full')) return last;
+  if (note.startsWith("Can't ") || (note.length > MIRROR_NOTE_MAX && (/\d/.test(last) || last === 'full'))) return last;
   return note.replace(' ', '\n');
 };
 
