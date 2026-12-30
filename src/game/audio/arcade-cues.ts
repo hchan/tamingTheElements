@@ -34,6 +34,7 @@ export const KIND_CUES: Readonly<Partial<Record<number, CueName>>> = {
   73: 'elemental', 88: 'eclipse', 76: 'hazardWarn', 77: 'hazardStrike', 79: 'ccDaze', 81: 'ccResist', 93: 'chimeRipple',
 };
 export const ROUND_STARTED: Kinds['roundStarted'] = 53;
+export const TIME_OVER: Kinds['timeOver'] = 56;
 const DASHED: Kinds['dashed'] = 46;
 const HIT: Kinds['hitConfirmed'] = 41;
 const WEATHER: Kinds['weatherChanged'] = 59;
