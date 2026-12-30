@@ -21,7 +21,7 @@ import { focusCardAction, focusPlayed, settleStageFight, tourBonus } from './tou
 import { appendEarnedTitle } from './tour-summary';
 import { lostCard, overCard, pickCard, resumeCard, splashView, stageCard, victoryCard } from './tour-cards';
 import { appendTourClearTitle, finishPendingTourClear, recordTourClear } from './tour-clears';
-import { LadderClimb, beginTourSurvival, challengesCard, dailyFight, focusMoved, ladderFight, ladderNote, ladderSeason, leadHero, storedOnce, survivalRoundSeed } from './tour-challenges';
+import { LadderClimb, beginTourSurvival, challengesCard, dailyFight, focusMoved, followRecords, ladderFight, ladderNote, ladderSeason, leadHero, storedOnce, survivalRoundSeed } from './tour-challenges';
 import { climbShareLine } from './climb-model';
 import type { climbRung } from '../platform/climb-record';
 import { dailyResultNote, saveDailyResult } from './daily-best-line';
@@ -91,7 +91,6 @@ class TourController {
     this.showPick();
   };
 
-  /** Saves the run after a transition and shows the card it lands on. */
   private readonly set = (next: TourRun): void => {
     this.keep(next);
     this.showRun();
@@ -111,8 +110,8 @@ class TourController {
   private clearCounted: Promise<unknown> = Promise.resolve();
 
   /** A win saves the next stage first, then, after every third win, runs a Bonus Stage before the next card. */
-  private afterFight(r: TourRun, win: boolean): void {
-    this.keep(win ? winFight(r) : advance(r, false));
+  private afterFight(r: TourRun, win: boolean, drawn: boolean): void {
+    this.keep(win ? winFight(r) : advance(r, false, drawn));
     if (win && !this.saves.stale() && bonusStageDue(r.stage + 1)) this.showBonus(r.stage + 1);
     else this.showRun();
     settleStageFight(this.view); // Space and Enter attack
@@ -142,14 +141,14 @@ class TourController {
   private showResume(saved: TourRun): void {
     // New tour only opens the picker: the run in progress stays saved until Start tour replaces it.
     // With no continues left the tour is over, so "See results" goes straight to the summary.
-    this.show(resumeCard(saved, () => { this.set(saved.continues === 0 ? gameOver(saved) : saved); }, () => { this.showPick(); }, () => { this.showChallenges(saved.hero[0], () => { this.showResume(saved); }); }));
+    this.show(resumeCard(saved, () => { this.set(saved.continues === 0 ? gameOver(saved) : saved); }, () => { this.showPick(); }, () => { this.showChallenges(saved.hero[0], () => { if (this.saves.stale()) this.land(); else this.showResume(saved); }); }));
   }
 
   /** The Challenges card; `back` returns to the card it was opened from. `result` is the share line of the fight just played. */
   private showChallenges(lead: CharacterId | undefined, back: () => void, result?: string, resultNote?: string, moved?: 'day' | 'season'): void {
     const date = this.today();
-    const season = ladderSeason(date);
-    const card = challengesCard({
+    const season = ladderSeason(date); // drawn again when another tab writes a record
+    const draw = (): HTMLElement => challengesCard({
       lead, date, store: this.deps.dailyStore, result, resultNote, moved,
       survivalBest: survivalBest(this.deps.survivalStore),
       season, ladderRung: this.ladder.rung(season),
@@ -163,13 +162,13 @@ class TourController {
       },
       onBack: back,
     });
-    this.show(card);
+    const card = draw();
+    this.show(card); // `show` runs the last card's `offSplash`
+    this.offSplash = followRecords(card, draw);
     focusMoved(card);
   }
 
-  private today(): string {
-    return todayUtc((this.deps.now ?? Date.now)());
-  }
+  private today(): string { return todayUtc((this.deps.now ?? Date.now)()); }
 
   /** One Survival round on the lead hero: a win starts the next round (life carried), the first loss ends the run and shows the share line and the best. Never recorded as a replay. */
   private startSurvivalRound(lead: CharacterId, back: () => void, seed: number, ctx: SurvivalCtx, gaveUp?: boolean): void {
@@ -422,11 +421,11 @@ class TourController {
       buttons,
       // The fight is stored at the knockout, so leaving before the result screen keeps it: a win, or a defeat (a draw is one).
       onDecided: (outcome) => {
-        if (this.epoch === mine) this.keep(outcome === 'win' ? winFight(r) : advance(r, false));
+        if (this.epoch === mine) this.keep(outcome === 'win' ? winFight(r) : advance(r, false, outcome === 'draw'));
       },
       onResult: (res) => {
         if (this.epoch !== mine) return;
-        this.afterFight(r, res.outcome === 'win');
+        this.afterFight(r, res.outcome === 'win', res.outcome === 'draw');
         showReason(this.view, res);
       },
     });

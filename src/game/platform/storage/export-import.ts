@@ -41,7 +41,7 @@ export function describeError(error: StoreError | SaveError): string {
     case 'future-version':
       return `This save was made by a newer version of the game (schema ${String(error.version)}) and cannot be imported.`;
     case 'invalid': {
-      const shown = error.issues.slice(0, 3).join('; ');
+      const shown = error.issues.slice(0, 3).map((i) => cut(i, ISSUE_ECHO_MAX)).join('; ');
       const more = error.issues.length > 3 ? ` (+${String(error.issues.length - 3)} more)` : '';
       return `The save file is invalid: ${shown}${more}`;
     }
@@ -53,13 +53,18 @@ export function describeError(error: StoreError | SaveError): string {
 }
 
 const FORMAT_ECHO_MAX = 40;
+/** The validator quotes the value it refused, however long it is. */
+const ISSUE_ECHO_MAX = 60;
+
+function cut(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max)}...` : text;
+}
 const NOT_A_SAVE = 'This file is not a Taming the Elements save.';
 
 /** Error for a wrong `format` value: echoes only a string, cut short, so a huge or odd value cannot flood the screen. */
 function describeFormat(format: unknown): string {
   if (typeof format !== 'string') return NOT_A_SAVE;
-  const shown = format.length > FORMAT_ECHO_MAX ? `${format.slice(0, FORMAT_ECHO_MAX)}...` : format;
-  return `Unrecognised file format "${shown}".`;
+  return `Unrecognised file format "${cut(format, FORMAT_ECHO_MAX)}".`;
 }
 
 /**
