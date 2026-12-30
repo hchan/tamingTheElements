@@ -17,4 +17,4 @@ With Settings open, turning on the system's reduce motion or high contrast and t
 
 ## Outcome
 
-Save stores reduce motion and high contrast only for a box the player changed. Test: `src/ui/screens/settings-a11y-os-flip.dom.test.ts` (failed before the fix). The open screen still shows the old box state until it is opened again.
+Save stores reduce motion and high contrast only for a box the player changed. Test: `src/ui/screens/settings-a11y-os-flip.dom.test.ts` (failed before the fix).
