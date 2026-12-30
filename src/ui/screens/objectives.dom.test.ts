@@ -253,7 +253,7 @@ describe('objectives screen in the DOM', () => {
         const s = store({ ok: true, value: save(2, 0) });
         arrange(s);
         const h = await mountRaw(s);
-        expect(h.querySelector('#loadStatus')?.textContent).toBe('Could not load your progress. Try again.');
+        await vi.waitFor(() => { expect(h.querySelector('#loadStatus')?.textContent).toBe('Could not load your progress. Try again.'); });
         expect(h.querySelector('.objectiveLine')).toBeNull();
         expect(h.querySelector('#captureNotice')).toBeNull();
         expect(h.querySelector('#playerTitle')).toBeNull();

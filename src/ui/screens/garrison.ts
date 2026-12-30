@@ -1,6 +1,6 @@
 import { seedSfc32 } from '@core/menu-index';
 import type { SaveV2 } from '@core/menu-index';
-import { backLink, el, navigateHash } from '../dom';
+import { announceLater, backLink, el, navigateHash, statusEl } from '../dom';
 import { showNotice } from '../in-page-dialog';
 import { focusHeading } from '../keyboard';
 import { createSaveStore } from '../../game/platform/storage/create-save-store';
@@ -198,9 +198,9 @@ export function garrisonScreen(deps?: GarrisonDeps): ScreenFactory {
             loading.remove();
             page.setAttribute('aria-busy', 'false');
             if (save !== null && 'loadFailed' in save) {
-              const status = el('div', undefined, 'Could not load your heroes. Try again.');
+              const status = statusEl('div');
+              announceLater(status, 'Could not load your heroes. Try again.');
               status.id = 'loadStatus';
-              status.setAttribute('role', 'status');
               const retry = el('button', undefined, 'Retry');
               retry.type = 'button';
               retry.addEventListener('click', () => {

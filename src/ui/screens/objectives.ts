@@ -5,7 +5,7 @@ import { getPadOverrides, padButtonFor, padButtonLabel } from '../../game/platfo
 import { padUsed } from '../../game/platform/input/pad-used';
 import { createSaveStore } from '../../game/platform/storage/create-save-store';
 import type { Result, SaveStore } from '../../game/platform/storage/save-store';
-import { backLink, el, navigateHash } from '../dom';
+import { announceLater, backLink, el, navigateHash, statusEl } from '../dom';
 import { focusHeading } from '../keyboard';
 import { settlePresses } from '../settle-presses';
 import { followSave, focusAgain } from './follow-save';
@@ -216,9 +216,9 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
           }
           // An unreadable save is not an empty one: say so instead of showing a fresh game.
           page.setAttribute('aria-busy', 'false');
-          const status = el('div', undefined, 'Could not load your progress. Try again.');
+          const status = statusEl('div');
+          announceLater(status, 'Could not load your progress. Try again.');
           status.id = 'loadStatus';
-          status.setAttribute('role', 'status');
           const retry = el('button', undefined, 'Retry');
           retry.type = 'button';
           retry.addEventListener('click', () => {

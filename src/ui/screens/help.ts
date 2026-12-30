@@ -1,5 +1,5 @@
 import { FIRE_BLAST_FALLOFF, FIRE_BLAST_NAME, SNAG_NAME } from '@core/menu-index';
-import { asWritten, el } from '../dom';
+import { announceLater, asWritten, el, statusEl } from '../dom';
 import { installTabWrap } from '../tab-wrap';
 import { SNAG_WORDS } from '../../game/platform/cleanse-info';
 import { getPrefs } from '../../game/platform/a11y/prefs';
@@ -264,7 +264,11 @@ function boardSection(): HTMLElement {
   const body = el('div');
   void retryLoad(() => import('./help-board')).then(
     (m) => { body.append(...m.helpBoardBody()); },
-    () => { body.append(el('p', undefined, reloadAdvice('This part could not load. Reload the page.')), reloadButton()); },
+    () => {
+      const failed = statusEl('p');
+      announceLater(failed, reloadAdvice('This part could not load. Reload the page.'));
+      body.append(failed, reloadButton());
+    },
   );
   return collapsible('helpPanel helpBoard', 'helpBoardHeading', 'The Board', false, [body]);
 }
