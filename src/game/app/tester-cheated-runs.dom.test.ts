@@ -74,8 +74,11 @@ async function stageFight(): Promise<ArenaLaunch> {
 }
 const matchEnd = (winner: 0 | 1) => ({ winner, activeSlot: 0, capturedIndices: [] });
 const win = (launch: ArenaLaunch): void => { launch.onDecided?.(matchEnd(0)); launch.onEnd?.(matchEnd(0)); };
-function finishBonus(): void {
+function smashBonus(): void {
   for (const b of document.querySelectorAll<HTMLButtonElement>('#bonusStage .bonusTarget')) b.click();
+}
+function finishBonus(): void {
+  smashBonus();
   $('#bonusContinue').click();
 }
 async function winTheVoid(): Promise<void> {
@@ -132,6 +135,31 @@ describe('a cheated World Tour run', () => {
     expect(data.has(BONUS_KEY)).toBe(false);
   });
 
+  it('says on the Bonus result card that the medal is not saved', async () => {
+    storeRun(2);
+    open();
+    tester.enable();
+    const fight = await stageFight();
+    tester.disable();
+    win(fight);
+    smashBonus();
+    expect($('.bonusMedals').textContent).toBe(
+      'Gold medal earned. Not saved: cheats were used. Saved medals: 0 gold, 0 silver, 0 bronze.',
+    );
+    expect(data.has(BONUS_KEY)).toBe(false);
+  });
+
+  it('stores no medal when tester mode is turned off during the Bonus Stage', async () => {
+    storeRun(2);
+    tester.enable();
+    open();
+    win(await stageFight());
+    tester.disable();
+    smashBonus();
+    expect($('.bonusMedals').textContent).toContain('Not saved: cheats were used.');
+    expect(data.has(BONUS_KEY)).toBe(false);
+  });
+
   it('records with "Keep cheat progress" on', async () => {
     storeRun(TOUR_STAGES - 2);
     tester.enable();
@@ -152,6 +180,14 @@ describe('a cheated World Tour run', () => {
     await winTheVoid();
     await vi.waitFor(async () => { expect(await clears()).toBe(1); });
     expect(data.has(BONUS_KEY)).toBe(true);
+  });
+
+  it('keeps the usual medal words for a clean run', async () => {
+    storeRun(2);
+    open();
+    win(await stageFight());
+    smashBonus();
+    expect($('.bonusMedals').textContent).toBe('Gold medal earned. Medals so far: 1 gold, 0 silver, 0 bronze.');
   });
 });
 

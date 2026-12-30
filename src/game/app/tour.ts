@@ -119,11 +119,11 @@ class TourController {
   }
 
   private showBonus(wins: number): void {
-    const stage = tourBonus(wins, tester.runRecordStorage(this.deps.storage, this.run?.cheated), {
+    const stage = tourBonus(wins, this.deps.storage, {
       show: this.show,
       ended: () => { if (this.run?.bonusOwed) this.keep(bonusPlayed(this.run)); },
       next: () => { this.showRun(); settleStageFight(this.view); },
-    }, this.run?.seed);
+    }, this.run?.seed, this.run?.cheated);
     this.show(stage.view);
     // Focus starts on a target, as on the stage card's Fight: Enter smashes at once.
     stage.view.querySelector<HTMLElement>('.bonusTarget')?.focus();
