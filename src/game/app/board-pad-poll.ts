@@ -1,6 +1,7 @@
 import type { PadSnapshot } from '../input/gamepad';
 import { createPadMemory } from '../platform/input/pad-hand';
 import { nthPad } from '../platform/input/pad-select';
+import { createCoverWatch } from '../platform/input/screen-cover';
 import { dirFromPad, type BoardDir } from './board-cursor';
 import type { FrameInput } from './board-frame';
 
@@ -36,17 +37,20 @@ interface BoardPadSeen {
  * The Board's pad from one frame to the next, each pad on its own: what a second pad already holds when the first is pulled out is
  * not a new press, and its resting direction does not steer until it changes. The same goes for a pad's first reading (a new
  * Board, after a sleep, plugged in or back): the button that wakes it must not leave the Board or confirm a move, and an axis
- * that rests off centre must not drift the cursor.
+ * that rests off centre must not drift the cursor. After a covering notice every reading is a first one again.
  */
 export function createBoardPad(): (pads: ArrayLike<PadSnapshot | null> | null | undefined) => FrameInput['pad'] {
   let index: number | undefined;
   let resting: BoardDir | undefined;
-  const read = createPadMemory<BoardPadSeen>((p, was) => {
+  const remember = () => createPadMemory<BoardPadSeen>((p, was) => {
     const polled = padFrameInput(p, was?.polled.down);
     const [ax = 0, ay = 0] = polled.pad?.axes ?? [];
     return { polled, dir: dirFromPad(ax, ay), before: was?.dir, first: was === undefined };
   });
+  const covered = createCoverWatch();
+  let read = remember();
   return (pads) => {
+    if (covered()) read = remember();
     const pad = nthPad(pads, 0);
     const seen = read(pads, pad);
     if (pad === null || seen === undefined) return undefined;
