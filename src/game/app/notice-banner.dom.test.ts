@@ -143,6 +143,35 @@ describe('a notice that asks for a reload', () => {
   });
 });
 
+describe('a notice raised offline, once the connection returns', () => {
+  it('stops saying the connection is down and keeps Reload', () => {
+    const online = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    const reload = vi.fn();
+    const off = mountNoticeBanner(document, reload);
+    notify('Versus could not load. Reload the page.');
+    online.mockReturnValue(true);
+    window.dispatchEvent(new Event('online'));
+    expect(banner().querySelector('span')?.textContent).toBe('Versus could not load. Reload the page.');
+    [...banner().querySelectorAll('button')].find((b) => b.textContent === 'Reload page')?.click();
+    expect(reload).toHaveBeenCalledTimes(1);
+    off();
+    vi.restoreAllMocks();
+  });
+
+  it('stays hidden after Dismiss', () => {
+    const online = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    const off = mountNoticeBanner(document, vi.fn());
+    notify('Versus could not load. Reload the page.');
+    banner().querySelector<HTMLButtonElement>('[aria-label="Dismiss notice"]')?.click();
+    online.mockReturnValue(true);
+    window.dispatchEvent(new Event('online'));
+    expect(banner().hidden).toBe(true);
+    expect(banner().querySelector('span')?.textContent).toBe('');
+    off();
+    vi.restoreAllMocks();
+  });
+});
+
 describe('a notice that is no longer true', () => {
   it('leaves the other lines, and hides the banner with the last one', () => {
     const { off } = mount();
