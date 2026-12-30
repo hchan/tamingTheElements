@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FORBIDDEN_WORDS_RE } from '@ui/forbidden-words-testkit';
 import { ABOUT_LINES } from './about';
+import { MODES_COPY } from './help-guide';
 import { MENU_ITEMS } from './main-menu';
 
 describe('main menu and about player-facing words', () => {
@@ -12,6 +13,15 @@ describe('main menu and about player-facing words', () => {
     for (const i of MENU_ITEMS) {
       expect(i.label).not.toMatch(FORBIDDEN_WORDS_RE);
       expect(i.sub).not.toMatch(FORBIDDEN_WORDS_RE);
+    }
+  });
+
+  it('the Online line offers a found opponent as well as a friend, as Help does', () => {
+    const sub = MENU_ITEMS.find((i) => i.label === 'Online')?.sub ?? '';
+    const help = MODES_COPY.find((t) => t.startsWith('Online:')) ?? '';
+    for (const way of [/find an opponent/i, /play a friend/i]) {
+      expect(help).toMatch(way);
+      expect(sub).toMatch(way);
     }
   });
 
