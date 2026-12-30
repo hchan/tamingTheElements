@@ -243,10 +243,12 @@ function drawTimerAndPips(c: Ctx, parts: RoundParts, ar: NonNullable<ReturnType<
     for (const t of parts.pipLabels) t.setVisible(!final);
   }
   parts.timer.setScale(timerPulse(c.view.tick, final, c.prefs().reduceMotion));
-  if (ar.roundsWon[0] !== c.shownWon[0] || ar.roundsWon[1] !== c.shownWon[1]) {
+  const { highContrast } = c.prefs();
+  if (ar.roundsWon[0] !== c.shownWon[0] || ar.roundsWon[1] !== c.shownWon[1] || highContrast !== c.shownHighContrast) {
     c.shownWon[0] = ar.roundsWon[0];
     c.shownWon[1] = ar.roundsWon[1];
-    drawPips(parts.pips, c.shownWon, c.prefs().highContrast);
+    c.shownHighContrast = highContrast;
+    drawPips(parts.pips, c.shownWon, highContrast);
   }
 }
 
