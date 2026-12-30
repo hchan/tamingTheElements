@@ -44,6 +44,9 @@ export { RETRY_SAVE_ID, resultsScreen } from './flow-results';
 /** DOM id of the story-mode cinematic mount node. */
 export const CINEMATIC_ID = 'cinematic';
 
+/** Not the same as no save: the screens offer Retry instead of an empty roster. */
+const LOAD_FAILED = { loadFailed: true } as const;
+
 /** The screen table AppFlow registers with the router. */
 export function flowScreens(ctx: FlowCtx): ScreenTable {
   const base = defaultScreens();
@@ -64,15 +67,15 @@ export function flowScreens(ctx: FlowCtx): ScreenTable {
     character: characterDetailsScreen({
       load: () =>
         ctx.deps.store.load().then(
-          (r) => (r.ok ? r.value : null),
-          () => null,
+          (r) => (r.ok ? r.value : LOAD_FAILED),
+          () => LOAD_FAILED,
         ),
     }),
     garrison: garrisonScreen({
       load: () =>
         ctx.deps.store.load().then(
-          (r) => (r.ok ? r.value : null),
-          () => null,
+          (r) => (r.ok ? r.value : LOAD_FAILED),
+          () => LOAD_FAILED,
         ),
       testerTeam: () => ctx.session.enabled && ctx.session.options.bigTeam,
       navigate,
@@ -255,10 +258,10 @@ async function startBattle(
     if (flags.failSetup) throw new Error('injected setup failure');
     const session = ctx.session;
     const setup = toCoreSetup(pending.ui, r.value, pending.seed, session.simFlags({ ...DEFAULT_SIM_FLAGS, walkAboveActionBar: true, walkSwapInPlace: true }));
-    // Tester mode: the replay is kept but flagged `cheats` in its header, and verifiers refuse it.
+    // Tester mode: nothing is recorded, as the viewer and the verifiers refuse such a replay.
     const { PlaytestRecorder } = await retryLoad(() => import('../replay/playtest-recorder'));
     if (life.isDisposed()) return;
-    const recorder = ctx.recording() ? new PlaytestRecorder(setup, session.enabled) : undefined;
+    const recorder = ctx.recording() && !session.enabled ? new PlaytestRecorder(setup) : undefined;
     const enemy = await enemyAgent(setup);
     if (life.isDisposed()) return;
     ctx.state.lastReplay = undefined;

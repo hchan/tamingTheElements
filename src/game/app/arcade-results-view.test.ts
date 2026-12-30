@@ -93,6 +93,21 @@ describe('resultsScreenView', () => {
     expect(view(result('win')).querySelectorAll('.matchEndStats li')).toHaveLength(0);
   });
 
+  it('local mirror: each card says whose it is, whichever side Player 2 is on', () => {
+    const names = (o: ArcadeResult['outcome']): (string | null)[] =>
+      [...view(result(o, { local: true, enemy: FIARA })).querySelectorAll('.matchEndName')].map((n) => n.textContent);
+    expect(names('win')).toEqual([`P1: ${raceLabel(FIARA)}`, `P2: ${raceLabel(FIARA)}`]);
+    expect(names('lose')).toEqual([`P2: ${raceLabel(FIARA)}`, `P1: ${raceLabel(FIARA)}`]);
+    expect(names('draw')).toEqual([`P1: ${raceLabel(FIARA)}`, `P2: ${raceLabel(FIARA)}`]);
+    // Different heroes tell themselves apart; against the computer nothing changes.
+    expect(text(view(result('lose', { local: true })), '.matchEndName')).toBe(raceLabel(ROCK));
+    expect(text(view(result('win', { enemy: FIARA })), '.matchEndName')).toBe(raceLabel(FIARA));
+  });
+
+  it('local: the round score names both players', () => {
+    expect(text(view(result('lose', { local: true }, { rounds: [0, 2] })), '.matchEndStats li')).toBe('Rounds: P1 0, P2 2');
+  });
+
   it('offers Download replay only with a replay, and wires rematch and change', () => {
     expect(view(result('win')).querySelector('#downloadReplay')).toBeNull();
     const withReplay = result('win', {}, { replay: {} as NonNullable<ArcadeResult['replay']> });

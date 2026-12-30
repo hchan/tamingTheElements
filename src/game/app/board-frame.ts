@@ -64,11 +64,11 @@ export function swallowHeldDir(model: BoardFrameModel, input: Pick<FrameInput, '
   model.repeat.update(heldDir(input), input.nowMs);
 }
 
-function toggleReach(model: BoardFrameModel): string | undefined {
+function toggleReach(model: BoardFrameModel, points: FrameInput['points']): string | undefined {
   model.showReach = !model.showReach;
   const piece = model.showReach ? pieceAt(model.run.state, model.cursor.x, model.cursor.y) : undefined;
   if (piece === undefined) return undefined;
-  const reach = reachSquares(model.run.state, piece.x, piece.y);
+  const reach = reachSquares(model.run.state, piece.x, piece.y, points);
   return boardLine({ kind: 'reach', hero: piece.hero.id, squares: reach.length, contests: reach.filter((q) => q.contest).length });
 }
 
@@ -90,7 +90,7 @@ function pressActions(model: BoardFrameModel, input: FrameInput): { actions: Con
       continue;
     }
     model.concedeAskedAt = undefined;
-    if (a === 'reach') reachLine = toggleReach(model);
+    if (a === 'reach') reachLine = toggleReach(model, input.points);
     else actions.push({ kind: a });
   }
   return { actions, ...(reachLine !== undefined && { reachLine }), ...(askLine !== undefined && { askLine }) };
@@ -117,7 +117,7 @@ export function frameStep(model: BoardFrameModel, input: FrameInput): FrameResul
   if (asking) lines.push(askLine);
   // A dropped question must not stay in the caption; Escape may have let a hero go in the same press.
   else if (askedBefore !== undefined && model.concedeAskedAt === undefined && (lines.length === 0 || actions.some((a) => a.kind === 'cancel'))) lines.unshift(boardLine({ kind: 'concede-drop' }));
-  const items = boardDrawList(screenBoard(input.width, input.height, model.cursor), { pieces: model.run.state.pieces, points: input.points, reach: model.showReach ? reachSquares(model.run.state, model.cursor.x, model.cursor.y) : undefined });
+  const items = boardDrawList(screenBoard(input.width, input.height, model.cursor), { pieces: model.run.state.pieces, points: input.points, reach: model.showReach ? reachSquares(model.run.state, model.cursor.x, model.cursor.y, input.points) : undefined });
   const line = lines.length > 0 ? lines.join(' ') : undefined;
   const held = heldText(input.points, model.run.state.pieces);
   return { items, ...(held !== undefined && { held }), ...(line !== undefined && { line }), ...(lines.length > 1 && { parts: lines }), ...(fight !== undefined && { fight, pending }), ...(asking && { urgent: true }) };

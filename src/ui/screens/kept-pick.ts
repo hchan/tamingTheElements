@@ -12,6 +12,8 @@ export interface KeptPick {
   readonly mine: readonly string[];
   /** The partner assist variant chosen per hero id (Versus only). */
   readonly assist?: Readonly<Record<string, number>>;
+  /** The computer fight's Team size, held while two players' 3v3 default replaces it (Versus only). */
+  readonly soloSize?: string;
   /** The Board tick (Versus only). */
   readonly board?: boolean;
 }

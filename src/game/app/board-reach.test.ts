@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { pieceAt, reachOf } from '../../core';
+import { applyMove, legalMoves, pieceAt, reachOf } from '../../core';
+import { newCursor } from './board-cursor';
+import { enableDemoPowerPoints } from './board-demo-points';
+import { frameStep, newBoardFrameModel } from './board-frame';
 import { reachSquares } from './board-reach';
 import { newBoardRun } from './board-run';
 
@@ -31,5 +34,28 @@ describe('reachSquares', () => {
     if (!p) throw new Error('no piece');
     state.endedBy = 'wipe';
     expect(reachSquares(state, p.x, p.y)).toEqual([]);
+  });
+});
+
+describe('R on the computer\'s hero with power points', () => {
+  it('shows the reach it will have on its turn, from the points it holds now', () => {
+    const run = newBoardRun(1);
+    const points = enableDemoPowerPoints(run);
+    const [holder, other] = run.state.pieces.filter((p) => p.side === 1);
+    const point = points.find((p) => p.element === 'air' || p.element === 'fire');
+    if (!holder || !other || !point) throw new Error('setup');
+    holder.x = point.x;
+    holder.y = point.y;
+
+    const model = newBoardFrameModel(run, newCursor(other.x, other.y));
+    const { items } = frameStep(model, { held: [], pressed: ['KeyR'], nowMs: 0, width: 800, height: 600, points });
+    const shown = items.filter((i) => i.kind === 'reach').length;
+
+    // The player steps aside; the computer's turn then starts and its perks apply.
+    const step = legalMoves(run.state).find((m) => m.targetId === -1 && !points.some((p) => p.x === m.x && p.y === m.y));
+    if (!step) throw new Error('no step');
+    applyMove(run.state, step);
+    expect(run.state.reachBonus?.[1]).toBe(1);
+    expect(shown).toBe(legalMoves(run.state).filter((m) => m.pieceId === other.id).length);
   });
 });

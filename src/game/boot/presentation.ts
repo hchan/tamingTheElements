@@ -27,20 +27,34 @@ function leaveFullscreen(page: Element): void {
 }
 
 /**
+ * The newest game's mark. Phaser destroys the old game a frame late, so on Restart or a friend joining in the next fight
+ * may already exist; if its chunks are still resolving, only its `#battle` page does (`nextFightWaiting`).
+ */
+let newest: symbol | undefined;
+
+/** Another fight's page is up: the one holding `host` is being replaced, not left. */
+function nextFightWaiting(host: HTMLElement): boolean {
+  return [...document.querySelectorAll('#battle')].some((page) => !page.contains(host));
+}
+
+/**
  * DOM chrome around the Phaser canvas: fullscreen toggle (button and F key, both user gestures) Everything is removed when the game is destroyed.
  */
 export function installPresentation(game: Phaser.Game, host: HTMLElement): void {
   const cleanups: (() => void)[] = [];
   // Not `counted`: this lives with the game (removed on destroy), not with a scene, so scene-teardown leak checks ignore it.
   const win = window;
+  const mine = Symbol();
+  newest = mine;
 
   if (game.scale.fullscreen.available) {
     // The whole page, not Phaser's default wrapper around the canvas alone: the layers over a fight are DOM
     // (pause dialog, this button, keys hint, join-in box, help cards) and would not be shown at all.
     const page = document.documentElement;
     game.scale.fullscreenTarget = page;
-    // Leaving the fight leaves fullscreen. Asked of the document: Phaser's ScaleManager is already destroyed here.
-    cleanups.push(() => { leaveFullscreen(page); });
+    // Leaving the fight leaves fullscreen; a fight replaced by the next one does not. Asked of the document: Phaser's
+    // ScaleManager is already destroyed here.
+    cleanups.push(() => { if (newest === mine && !nextFightWaiting(host)) leaveFullscreen(page); });
     const fs = button('fullscreenToggle', 'Toggle fullscreen', '⛶');
     const toggle = (): void => {
       game.scale.toggleFullscreen();

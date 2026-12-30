@@ -187,6 +187,15 @@ describe('What the card says (challenges leftovers)', () => {
 });
 
 describe('Ladder', () => {
+  it('leaves the focus on Ladder after a fight, so Enter does not start the Daily Challenge', async () => {
+    openChallenges();
+    finish(await start('#tourLadder'), 0);
+    expect(document.activeElement?.id).toBe('tourLadder');
+    const press = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+    $('#tourLadder').dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
+  });
+
   it('with storage blocked still climbs for as long as the page is open', async () => {
     stores.climb = blocked();
     openChallenges();

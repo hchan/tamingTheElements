@@ -69,6 +69,8 @@ export type LobbyEvent =
   | { readonly t: 'host'; readonly nowMs: number; readonly name: string; readonly element: number; readonly pingHint: number }
   | { readonly t: 'rehost'; readonly nowMs: number }
   | { readonly t: 'leave'; readonly nowMs: number }
+  /** The socket dropped and is being dialled again: nothing listed can be joined until `relinked`. */
+  | { readonly t: 'unlinked'; readonly nowMs: number }
   /** The socket was replaced with nothing resumed: the relay dropped my game and any pending join with the old one. */
   | { readonly t: 'relinked'; readonly nowMs: number }
   | { readonly t: 'join'; readonly nowMs: number; readonly code: string };
@@ -113,6 +115,7 @@ export function lobbyStep(s: LobbyState, e: LobbyEvent, cfg: LobbyConfig): Lobby
       const stale = s.opening && !s.hosted ? s.staleCreates + 1 : s.staleCreates;
       return { state: { ...s, hosted: undefined, opening: false, openingPrivate: false, staleCreates: stale, expired: false, closedCode: s.hosted?.code ?? s.closedCode }, send: [encodeRoomLeave()] };
     }
+    case 'unlinked': return { state: { ...s, connected: false, joining: undefined }, send: [] };
     case 'relinked': return relinked(s, cfg);
     default: {
       const code = e.code.toUpperCase();
@@ -133,7 +136,7 @@ function host(s: LobbyState, h: HostRequest, cfg: LobbyConfig): LobbyStep {
 function relinked(s: LobbyState, cfg: LobbyConfig): LobbyStep {
   const listed = (s.opening && !s.openingPrivate) || s.hosted?.private === false;
   const hadPrivate = s.hosted?.private === true || (s.opening && s.openingPrivate);
-  const st: LobbyState = { ...s, hosted: undefined, opening: false, openingPrivate: false, staleCreates: 0, joining: undefined, closedCode: s.hosted?.code ?? s.closedCode, expired: s.expired || hadPrivate };
+  const st: LobbyState = { ...s, connected: true, hosted: undefined, opening: false, openingPrivate: false, staleCreates: 0, joining: undefined, closedCode: s.hosted?.code ?? s.closedCode, expired: s.expired || hadPrivate };
   return listed && s.lastHost ? host(st, s.lastHost, cfg) : { state: st, send: [] };
 }
 

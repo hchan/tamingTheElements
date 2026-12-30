@@ -45,22 +45,22 @@ export function isMeleeRace(race: CharacterId): boolean {
 }
 
 /**
- * Ready state in words (never colour alone) for a button, from the render view of team 0; '' when the view does not expose it
+ * Ready state in words (never colour alone) for a button, from the render view of team `side` (an online guest is 1); '' when the view does not expose it
  * (no arcade read-outs, or no active hero). Super and Weather read their fill, Tag its swap cooldown, Dash and Charge their cooldown
  * in seconds ('ready' when up; Charge reads '' for a ranged hero, which has none), Guard its meter (a guard that is up reads 'guarding').
  */
-export function touchStatus(label: TouchLabel, view: RenderView): string {
+export function touchStatus(label: TouchLabel, view: RenderView, side: 0 | 1 = 0): string {
   const ar = view.arcade();
-  if (label === 'Super') return fill(ar?.meter[0] ?? 0, METER_BAR);
-  if (label === 'Weather') return fill(ar?.weatherCharge[0] ?? 0, WEATHER_CHARGE_FULL);
+  if (label === 'Super') return fill(ar?.meter[side] ?? 0, METER_BAR);
+  if (label === 'Weather') return fill(ar?.weatherCharge[side] ?? 0, WEATHER_CHARGE_FULL);
   if (label === 'Tag' || label === 'Tag2') {
-    const bar = view.actionBar(0);
+    const bar = view.actionBar(side);
     if (!bar) return '';
     const left = Math.max(0, bar.swapReadyTick - bar.tick);
     return left === 0 ? 'ready' : cdText(left);
   }
   if (label === 'Dash' || label === 'Guard' || label === 'Charge') {
-    const id = ar?.active(0) ?? -1;
+    const id = ar?.active(side) ?? -1;
     if (ar === undefined || id < 0) return '';
     if (label === 'Guard') return ar.guarding(id) ? 'guarding' : fill(ar.guard(id), GUARD_MAX);
     const left = label === 'Dash' ? ar.dashIn(id) : ar.chargeIn(id);
@@ -68,31 +68,31 @@ export function touchStatus(label: TouchLabel, view: RenderView): string {
   }
   if (label === 'Element') {
     // 'on' while the buff runs, then seconds left or 'ready' (short: the square never overflows); '' for a hero with none.
-    const bar = view.actionBar(0);
+    const bar = view.actionBar(side);
     const e = bar?.elemental;
     if (!bar || !e) return '';
     const left = Math.max(0, e.readyTick - bar.tick);
     return bar.tick < e.activeUntil ? 'on' : left > 0 ? cdText(left) : 'ready';
   }
   if (label === 'Cleanse') {
-    const bar = view.actionBar(0);
-    const id = ar?.active(0) ?? -1;
+    const bar = view.actionBar(side);
+    const id = ar?.active(side) ?? -1;
     if (!bar || id < 0) return '';
     const left = cleanseClockOf(view).leftIn(id, bar.tick);
     return left > 0 ? cdText(left) : 'ready';
   }
   if (label === 'Run') {
     // 'on' while the run lasts, then seconds left or 'ready' (short: the square never overflows).
-    const bar = view.actionBar(0);
+    const bar = view.actionBar(side);
     const r = bar?.run;
     if (!bar || !r) return '';
     const left = Math.max(0, r.readyTick - bar.tick);
     return bar.tick < r.activeUntil ? 'on' : left > 0 ? cdText(left) : 'ready';
   }
   // Trap
-  const t = view.actionBar(0)?.trap;
+  const t = view.actionBar(side)?.trap;
   if (!t) return '';
-  const left = Math.max(0, t.readyTick - (view.actionBar(0)?.tick ?? 0));
+  const left = Math.max(0, t.readyTick - (view.actionBar(side)?.tick ?? 0));
   return left > 0 ? cdText(left) : t.count >= t.max ? 'full' : 'ready';
 }
 
@@ -123,7 +123,7 @@ export function inVisualOrder(buttons: readonly HTMLButtonElement[]): HTMLButton
 }
 
 /** Refreshes the state words of `buttons` four times a second off `view`; stops once they leave the page. */
-export function watchTouch(buttons: readonly HTMLButtonElement[], view: RenderView): void {
+export function watchTouch(buttons: readonly HTMLButtonElement[], view: RenderView, side: 0 | 1 = 0): void {
   const timer = setInterval(() => {
     // A button removed mid-hold gets no blur or pointerup: let go of its key here, so it is never stuck down.
     for (const b of buttons) if (!b.isConnected) releaseTouch(b);
@@ -133,7 +133,7 @@ export function watchTouch(buttons: readonly HTMLButtonElement[], view: RenderVi
     }
     for (const b of buttons) {
       const label = TOUCH.find((l) => b.id === `arcade${l}`);
-      if (label) setTouchText(b, label, touchStatus(label, view), label === 'Run' ? view.actionBar(0)?.run?.away : undefined);
+      if (label) setTouchText(b, label, touchStatus(label, view, side), label === 'Run' ? view.actionBar(side)?.run?.away : undefined);
     }
   }, 250);
 }

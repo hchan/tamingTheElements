@@ -477,7 +477,9 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
       wireCopyText(shareParts, status, current);
       openInitial(ctx, open);
 
-      void deps.replays?.list().then((entries) => {
+      void deps.replays?.list().then((saved) => {
+        // Kept by an earlier build with Cheats on: opening it is only ever refused.
+        const entries = saved.filter((e) => e.replay.header.cheats !== true);
         if (life.disposed || entries.length === 0) return;
         bar.append(recentList(entries, (r) => { safeOpen(status, open, r); }));
       }, () => undefined);

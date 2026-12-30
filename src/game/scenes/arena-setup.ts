@@ -32,13 +32,37 @@ export function mountStage(scene: Phaser.Scene, view: RenderView, arcade: boolea
 
 /** Sounds Phaser already decoded, played through the AudioManager (Ctrl-M mute, unlock on the first gesture). */
 export function createSceneAudio(scene: Phaser.Scene): ArenaAudio | undefined {
-  const mgr = scene.sound as unknown as { context?: AudioContextLike };
-  return createArenaAudio({
+  const mgr = scene.sound as unknown as { context?: HeldContext };
+  const arena = createArenaAudio({
     ctx: mgr.context,
     buffer: (id): unknown => scene.cache.audio.get(`snd:${id}`) as unknown,
     gestures: counted(window),
     storage: safeLocalStorage(),
   });
+  return arena && mgr.context ? holdUntilFocus(arena, mgr.context) : arena;
+}
+
+type HeldContext = AudioContextLike & { suspend?(): Promise<void> };
+
+/**
+ * Phaser holds the sound on blur, but a fight that opens in a window already out of focus (an online match found, a
+ * rematch) gets no blur: hold it here until the focus comes.
+ */
+function holdUntilFocus(arena: ArenaAudio, ctx: HeldContext): ArenaAudio {
+  if (typeof document === 'undefined' || document.hasFocus()) return arena;
+  const target = counted(window);
+  let listening = true;
+  const off = (): void => {
+    if (listening) target.removeEventListener('focus', release);
+    listening = false;
+  };
+  const release = (): void => {
+    off();
+    void ctx.resume().catch(() => undefined); // refused without a gesture: the next one unlocks
+  };
+  target.addEventListener('focus', release);
+  void ctx.suspend?.().catch(() => undefined);
+  return { audio: arena.audio, dispose: () => { off(); arena.dispose(); } };
 }
 
 /**

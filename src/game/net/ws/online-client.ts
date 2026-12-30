@@ -100,6 +100,11 @@ export class OnlineClient {
   welcomeFrame(): Uint8Array | undefined { return this.welcome; }
   /** Sends a ready-made lobby frame (0x24-0x27); false when the socket is down. */
   sendFrame(b: Uint8Array): boolean { return this.sendLobby(Array.from(b)); }
+  /**
+   * As `sendFrame`, but while our RESULT is unanswered the frame waits for ACK 0/2, at most `waitMs`: until both results are in the
+   * service counts the match as running and refuses a rematch offer. A queue or room action replaces a waiting frame.
+   */
+  sendFrameAfterResult(b: Uint8Array, waitMs: number): boolean { return this.result.defer(() => this.sendFrame(b), undefined, waitMs); }
 
   joinQueue(): boolean { return this.lobbyAction([0x10, 0]); }
   leaveQueue(): boolean { return this.sendLobby([0x11]); }

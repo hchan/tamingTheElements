@@ -13,7 +13,7 @@ import {
   type restStore, type QuickState,
 } from './online-quick-model';
 import type { QuickDeps } from './online-quick-deps';
-import { applyArenaStatus, arenaOptions, concedes, createFreezeLine, errorShown, peerAction, reconnectAction, sayLeaving, startLinkRefresh, type MatchEvent, type Session } from './online-quick-logic';
+import { applyArenaStatus, arenaOptions, concedes, createFreezeLine, errorShown, peerAction, PICKING, reconnectAction, sayLeaving, startLinkRefresh, type MatchEvent, type Session } from './online-quick-logic';
 import type { createQuickRematch } from './online-quick-rematch';
 import type { OnlineChat } from './online-chat';
 import type { QuickView } from './online-quick-view';
@@ -33,6 +33,8 @@ export interface QuickHost {
   dropPending: boolean;
   restAfter: boolean;
   peerAway: boolean;
+  /** Set when we rejoined with the opponent marked away: their 'back' may have gone to our dead socket, so a packet past this count says it. */
+  awayHeard: number | undefined;
   /** Our own link: 'resumed' is back on the match with no input from the opponent seen yet. */
   ownLink: 'up' | 'down' | 'resumed';
   current: MatchEvent | undefined;
@@ -54,9 +56,8 @@ export interface QuickHost {
   dropMatch(): void;
   closeClient(): void;
   onMatch(e: MatchEvent, g: number, sameOpponent: boolean): void;
+  searchAnew(): void;
   failWith(f: OnlineFailure): void;
-  /** Search on a new connection, keeping the words in front of the queue line. */
-  searchAfresh(): void;
   showRest(): void;
   rank(g: number, m: MatchEvent, winner: number | null): void;
 }
@@ -128,6 +129,7 @@ export async function startQuickArena(h: QuickHost, g: number, s: MatchSetup | u
       if (g !== h.gen || h.current !== m) return;
       const first = h.session === undefined;
       h.session = sess;
+      if (h.peerAway && h.awayHeard !== undefined && sess.stats.packetsReceived > h.awayHeard) peerBack(h);
       if (first && (h.peerAway || h.ownLink !== 'up')) sess.setPeerAway(true);
       else if (h.ownLink === 'resumed' && st === 'running') {
         h.ownLink = 'up';
@@ -179,6 +181,20 @@ export function opponentLeft(h: QuickHost): void {
   h.set('ended', OPPONENT_LEFT_TEXT);
 }
 
+/** Our own dropped-link line comes down; an opponent still away keeps theirs. */
+export function sayResumed(h: QuickHost): void {
+  h.view?.say(h.peerAway && h.state === 'playing' ? OPPONENT_AWAY_TEXT : h.base);
+}
+
+/** The opponent's input arrived although no notice said they are back. */
+function peerBack(h: QuickHost): void {
+  h.awayHeard = undefined;
+  h.peerAway = false;
+  h.session?.setPeerAway(false);
+  h.chat?.peerAway(false);
+  h.view?.unsay(OPPONENT_AWAY_TEXT);
+}
+
 /** The opponent's link state changed: show away/back, or end the match when they left. */
 function applyPeer(h: QuickHost, e: Extract<OnlineEvent, { t: 'peer' }>): void {
   const act = peerAction(e, h.current, h.state, h.stoppedMatch);
@@ -187,6 +203,7 @@ function applyPeer(h: QuickHost, e: Extract<OnlineEvent, { t: 'peer' }>): void {
   // Their concede is here but the fight has not run since (a tab in the background): the session reads it and ends it as theirs.
   if (act === 'left' && h.state === 'playing' && h.client?.transport.peerConceded === true) return;
   if (act === 'away') {
+    h.awayHeard = undefined;
     h.peerAway = true;
     h.session?.setPeerAway(true);
     h.view?.say(OPPONENT_AWAY_TEXT);
@@ -250,7 +267,12 @@ export function handleQuickEvent(h: QuickHost, e: OnlineEvent, c: OnlineClient, 
       h.chat?.reconnected();
       h.ownLink = 'resumed'; // the opponent may be cut too, and the service does not say: keep waiting until their input shows
       switch (reconnectAction(e, h.state, h.current !== undefined)) {
-        case 'note': h.view?.say(h.base); break;
+        case 'note':
+          // On the hero pick nothing of theirs need arrive, so the mark goes now; if they are still away, "gone" follows.
+          if (h.peerAway && PICKING.has(h.state)) peerBack(h);
+          else if (h.peerAway) h.awayHeard = h.session?.stats.packetsReceived ?? 0;
+          sayResumed(h);
+          break;
         case 'rejoin': h.queueConfirmed = false; c.joinQueue(); h.view?.say(h.base); break;
         case 'lost': h.failWith({ kind: 'match-lost' }); break;
         default: break;
@@ -262,9 +284,14 @@ export function handleQuickEvent(h: QuickHost, e: OnlineEvent, c: OnlineClient, 
       else h.showRest();
       break;
     case 'error':
-      // "Busy" to Play again: the service still holds the last match (their result is not in), so this connection cannot queue.
-      if (h.dropPending && h.state === 'queued' && e.failure.kind === 'server' && e.failure.code === ERR_BUSY) h.searchAfresh();
-      else if (errorShown(e, h.state, h.queueConfirmed)) h.failWith(e.failure);
+      if (!errorShown(e, h.state, h.queueConfirmed)) break;
+      if (h.dropPending && e.failure.kind === 'server' && e.failure.code === ERR_BUSY) {
+        h.searchAnew();
+        break;
+      }
+      // On the hero pick the link can stay up and the service then says nothing to the opponent: leave, so they are told.
+      if (PICKING.has(h.state)) leaveBrokenMatch(h);
+      h.failWith(e.failure);
       break;
     case 'closed':
       h.connected = false;

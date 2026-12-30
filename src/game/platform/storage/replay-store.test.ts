@@ -99,6 +99,61 @@ describe('a replay that cannot be saved', () => {
   });
 });
 
+describe('full storage', () => {
+  /** A disk with no room: a new record fits only in a transaction that has first dropped one. */
+  function full(fitsAfterDrop: boolean): () => void {
+    const freed = new WeakSet<IDBTransaction>();
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- only ever called with .call
+    const realDelete = IDBObjectStore.prototype.delete;
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- only ever called with .call
+    const realAdd = IDBObjectStore.prototype.add;
+    const del = vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(function (this: IDBObjectStore, k) {
+      freed.add(this.transaction);
+      return realDelete.call(this, k);
+    });
+    const add = vi.spyOn(IDBObjectStore.prototype, 'add').mockImplementation(function (this: IDBObjectStore, v, k) {
+      if (!fitsAfterDrop || !freed.has(this.transaction)) throw new DOMException('full', 'QuotaExceededError');
+      return realAdd.call(this, v, k);
+    });
+    return () => {
+      del.mockRestore();
+      add.mockRestore();
+    };
+  }
+  const hashes = async (name: string): Promise<number[]> => (await createReplayStore(() => 1, 5, name).list()).map((e) => e.replay.finalHash);
+  const filled = async (name: string, n: number): Promise<ReturnType<typeof createReplayStore>> => {
+    const store = createReplayStore(() => 1, 5, name);
+    for (let i = 1; i <= n; i++) await store.add(fake(i));
+    return store;
+  };
+
+  it.each([
+    ['at the cap', 5, [6, 5, 4, 3, 2]],
+    ['under the cap', 3, [4, 3, 2]],
+  ])('%s: the oldest makes room for the new replay', async (_label, n, kept) => {
+    const name = `rs-full-${String(n)}`;
+    const store = await filled(name, n);
+    const restore = full(true);
+    try {
+      await store.add(fake(n + 1));
+    } finally {
+      restore();
+    }
+    expect(await hashes(name)).toEqual(kept);
+  });
+
+  it('loses no old replay when the new one cannot be saved at all', async () => {
+    const store = await filled('rs-never', 5);
+    const restore = full(false);
+    try {
+      await expect(store.add(fake(6))).rejects.toThrow();
+    } finally {
+      restore();
+    }
+    expect(await hashes('rs-never')).toEqual([5, 4, 3, 2, 1]);
+  });
+});
+
 describe('record setting', () => {
   it('defaults off and persists', () => {
     const m = new Map<string, string>();

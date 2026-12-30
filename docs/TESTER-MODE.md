@@ -45,7 +45,7 @@ Options (checkboxes, each on its own):
 - **Arcade: full hyper meter** and **Arcade: no cooldowns** (a separate group, shown only while an Arcade battle is running):
   every tick, before `step`, team 0's meter is set to full and its ability, dash and weather cooldowns are zeroed. Plain state
   edits like God mode: no sim change, no `SIM_VERSION` bump, goldens unchanged; a Classic match has no Arcade block, so they do
-  nothing there. The replay is flagged `cheats` like any tester match.
+  nothing there.
 - **Keep cheat progress**: off by default. Off means every save goes to a throwaway slot in memory (copied from your real save
   when tester mode started) and your real save is never written. On copies the tester slot over your real save (after a confirm)
   and writes there from then on. Turning it off again re-copies your real save.
@@ -67,8 +67,9 @@ On the save (applies to the active slot, usually the throwaway one):
 - It never changes the Classic rules. Cheats are state edits applied outside the simulation step (`src/core/tester/`), plus the
   recorded `testerCapture` sim flag, which is off in normal play (Classic hashes and golden replays are unchanged).
 - It never writes your real save unless you turn on **Keep cheat progress**.
-- A replay recorded in tester mode (with "Record Versus playtests" on) has `cheats: true` in its header. The replay viewer, `pnpm
-  replay:verify`, the golden recorder and the balance gates refuse it.
+- No replay is recorded in tester mode, even with "Record Versus playtests" on. A replay with `cheats: true` in its header (kept
+  by an earlier build, or made by hand) is left out of the viewer's recent list, and the viewer, `pnpm replay:verify`, the golden
+  recorder and the balance gates refuse it.
 
 ## 5-minute playtest checklist
 

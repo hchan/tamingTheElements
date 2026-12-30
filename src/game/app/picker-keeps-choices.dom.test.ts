@@ -87,6 +87,24 @@ const click = (id: string): void => {
 };
 
 describe('Versus keeps the picker as it was left', () => {
+  it("Two players' 3v3 default does not stay on the computer fight, also after leaving in between", () => {
+    openVersus();
+    setSel('arcadeSize', '2');
+    setSel('arcadeMode', 'local');
+    expect(value('arcadeSize')).toBe('3');
+    leaveAndReturn();
+    setSel('arcadeMode', 'ai');
+    expect(value('arcadeSize')).toBe('2');
+  });
+
+  it('a Team size chosen while two play stays when the computer takes over', () => {
+    openVersus();
+    setSel('arcadeMode', 'local');
+    setSel('arcadeSize', '2');
+    setSel('arcadeMode', 'ai');
+    expect(value('arcadeSize')).toBe('2');
+  });
+
   it('a hero the player picked, and one only suggested, come back as they were', () => {
     openVersus();
     setSel('arcadeSize', '1');

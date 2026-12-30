@@ -124,7 +124,41 @@ function extraSlot(backdrop: HTMLElement, box: HTMLElement) {
   };
 }
 
+/** The key list: column headings, then one row per action (its name first). */
+export interface PauseKeys {
+  readonly heads: readonly string[];
+  readonly rows: readonly (readonly string[])[];
+}
+
+/** Rebuilds the key table from `keys` as they are now (rebinds, a tag to another hero, a pad taken up). */
+function dressKeys(box: HTMLElement, keys: PauseKeys | undefined): void {
+  const table = box.querySelector<HTMLTableElement>('#pauseKeys');
+  if (!table) return;
+  table.hidden = !keys;
+  table.replaceChildren();
+  if (!keys) return;
+  table.createCaption().textContent = 'Your controls';
+  const head = table.createTHead().insertRow();
+  for (const text of keys.heads) {
+    const th = document.createElement('th');
+    th.scope = 'col';
+    th.textContent = text;
+    head.append(th);
+  }
+  const body = table.createTBody();
+  for (const [action, ...cells] of keys.rows) {
+    const row = body.insertRow();
+    const th = document.createElement('th');
+    th.scope = 'row';
+    th.textContent = action ?? '';
+    row.append(th);
+    for (const text of cells) row.insertCell().textContent = text;
+  }
+}
+
 export interface PauseDialogOptions {
+  /** A fight's key list, read each time the dialog opens. */
+  readonly keys?: () => PauseKeys | undefined;
   readonly onResume: () => void;
   /** Tester mode only: adds a "Tester options" button that opens the tester panel. */
   readonly onTester?: () => void;
@@ -226,8 +260,21 @@ function buildDialogDom(opts: PauseDialogOptions): { backdrop: HTMLElement; box:
   exit.className = 'menuButton';
   exit.href = '#main';
   exit.textContent = 'Quit to menu';
-  box.append(title, hint, resume);
-  if (opts.onRestart) box.append(menuButton('pauseRestart', 'Restart', opts.onRestart));
+  box.append(title, hint);
+  // With a key list the buttons stand beside it, so both fit a 720 px high window.
+  let actions = box;
+  if (opts.keys) {
+    box.classList.add('pauseDialogKeys');
+    const columns = document.createElement('div');
+    columns.className = 'pauseColumns';
+    actions = document.createElement('div');
+    const table = document.createElement('table');
+    table.id = 'pauseKeys';
+    columns.append(actions, table);
+    box.append(columns);
+  }
+  actions.append(resume);
+  if (opts.onRestart) actions.append(menuButton('pauseRestart', 'Restart', opts.onRestart));
   if (opts.onConcede) {
     // Polite live region (visually hidden) so screen readers hear the confirm step; the button text swap alone is silent.
     const status = document.createElement('div');
@@ -235,10 +282,10 @@ function buildDialogDom(opts: PauseDialogOptions): { backdrop: HTMLElement; box:
     status.className = 'srOnly';
     status.setAttribute('role', 'status');
     status.setAttribute('aria-live', 'polite');
-    box.append(...giveUpButtons(opts.onConcede, opts.twoPlayers === true, status), status);
+    actions.append(...giveUpButtons(opts.onConcede, opts.twoPlayers === true, status), status);
   }
-  if (opts.onTester) box.append(menuButton('pauseTester', 'Tester options', opts.onTester));
-  box.append(exit);
+  if (opts.onTester) actions.append(menuButton('pauseTester', 'Tester options', opts.onTester));
+  actions.append(exit);
   backdrop.append(box);
   // A click back into the window beside the buttons must not move focus to <body>, where Enter and Space do nothing.
   backdrop.addEventListener('mousedown', (e) => {
@@ -322,6 +369,7 @@ export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
       returnTo = document.activeElement;
       disarmGiveUp(box);
       slot.dress();
+      dressKeys(box, opts.keys?.());
       backdrop.hidden = false;
       resume.focus();
       tellPause(true);

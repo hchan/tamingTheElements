@@ -171,7 +171,7 @@ export interface ArcadeLaunchOptions {
   readonly onResult: (r: ArcadeResult) => void;
   /** The pause menu's Restart: start the same fight again. */
   readonly onRestart?: () => void;
-  /** Tester mode is on: the recorded replay is flagged `cheats` (verifiers refuse it). */
+  /** Tester mode is on: nothing is recorded, as the viewer and the verifiers refuse such a replay. */
   readonly cheats?: boolean;
   /** Crowd control on (`?ff=cc`, dev and test builds; sim flag withCrowdControl). */
   readonly cc?: boolean;
@@ -220,7 +220,7 @@ function leadLifePm(view: RenderView | undefined): number | undefined {
 export function arcadeLaunch(pick: ArcadePick, seed: number, o: ArcadeLaunchOptions): ArenaLaunch {
   const setup = arcadeSetup(pick, seed, o.cc === true);
   const local = pick.local === true;
-  const recorder = o.record ? new PlaytestRecorder(setup, o.cheats === true) : undefined;
+  const recorder = o.record && o.cheats !== true ? new PlaytestRecorder(setup) : undefined;
   let view: RenderView | undefined;
   /** 2v2 and 3v3: every hero as they stand now, whichever way the match ends. */
   const team = (): { heroes?: ArcadeHero[] } => (pick.partner && view ? { heroes: heroesOf(view, setup) } : {});

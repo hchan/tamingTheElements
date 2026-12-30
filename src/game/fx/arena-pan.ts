@@ -98,6 +98,11 @@ export function viewBox(scene: Phaser.Scene, z = 1, px = LOGICAL_WIDTH / 2, py =
   return { x: cx - LOGICAL_WIDTH / 2 / total, y: cy - viewHeight(scene) / 2 / total, scale: 1 / total };
 }
 
+interface Page { readonly document?: { getElementById(id: string): { readonly hidden: unknown } | null } }
+
+/** True while the pause menu shows. By its id: the dialog module needs DOM types, which the Node type-check lacks. */
+const menuUp = (): boolean => (globalThis as Page).document?.getElementById('pauseOverlay')?.hidden === false;
+
 /**
  * Mounts the pan camera in the Arena `scene` (Arcade); it removes itself when the scene shuts down. It also turns on the wide
  * view (QA r19): a wide phone shows more of the world instead of side bars, and the pan keeps that wider view inside the walls.
@@ -120,7 +125,8 @@ export function mountArenaPan(scene: Phaser.Scene, view: RenderView, alpha: () =
   /** Advances the KO punch-in clock and returns its zoom multiplier (1 when none runs). */
   const punchZoom = (delta: number): number => {
     if (s.punchAge < 0) return 1;
-    s.punchAge += delta;
+    // The pause menu holds it, as the KO wash and banner are held. Not the sim's own hold: the match-ending K.O. still plays.
+    if (!menuUp()) s.punchAge += delta;
     if (s.punchAge >= KO_PUNCH_MS) {
       s.punchAge = -1;
       s.punchAt = null;

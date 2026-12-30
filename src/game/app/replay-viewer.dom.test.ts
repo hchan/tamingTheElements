@@ -53,6 +53,13 @@ describe('replay viewer screen', () => {
     noteRouteChange('main', 'replay');
   });
 
+  it('opened from the results screen with "Watch replay", Back returns to the results', () => {
+    noteRouteChange('victory', 'replay');
+    mount();
+    expect([...host.querySelectorAll('a')].find((a) => a.textContent === 'Back')?.getAttribute('href')).toBe('#victory');
+    noteRouteChange('main', 'replay');
+  });
+
   it('with nothing open, playback buttons start nothing and say to open a replay', async () => {
     mount();
     const errors: unknown[] = [];

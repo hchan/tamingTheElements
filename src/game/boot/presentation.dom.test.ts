@@ -82,6 +82,43 @@ describe('installPresentation', () => {
       Reflect.deleteProperty(document, 'fullscreenElement');
     }
   });
+  it('stays in fullscreen when Restart builds the next fight before the old game is gone', () => {
+    const exit = vi.fn(() => Promise.resolve());
+    Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: exit });
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => document.documentElement });
+    try {
+      const old = fakeGame(true);
+      installPresentation(old.game, document.body);
+      // Phaser destroys on its next frame, by which time Restart has already created the new game.
+      const next = fakeGame(true);
+      installPresentation(next.game, document.body);
+      old.destroy();
+      expect(exit).not.toHaveBeenCalled();
+      next.destroy();
+      expect(exit).toHaveBeenCalledTimes(1);
+    } finally {
+      Reflect.deleteProperty(document, 'exitFullscreen');
+      Reflect.deleteProperty(document, 'fullscreenElement');
+    }
+  });
+  it('stays in fullscreen when the old game goes while the next fight is still loading', () => {
+    const exit = vi.fn(() => Promise.resolve());
+    Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: exit });
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => document.documentElement });
+    try {
+      const [oldPage, nextPage] = [document.createElement('div'), document.createElement('div')];
+      oldPage.id = nextPage.id = 'battle';
+      document.body.append(oldPage);
+      const old = fakeGame(true);
+      installPresentation(old.game, oldPage);
+      document.body.append(nextPage);
+      old.destroy();
+      expect(exit).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(document, 'exitFullscreen');
+      Reflect.deleteProperty(document, 'fullscreenElement');
+    }
+  });
   it('leaves fullscreen on Safari before 16.4, which only has the webkit names', () => {
     const exit = vi.fn();
     Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => undefined });
