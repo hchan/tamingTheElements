@@ -162,3 +162,35 @@ test.describe('2x and reduced motion', () => {
     });
   }
 });
+
+// The timer arc after hit-stop (status-ring-timer-game-clock-1230): the slowed hero lands hits, which hold the game clock. The arc counts that clock. Long gate (no @smoke): visual, about 1 min.
+test('slow ring timer arc after hit-stop', async ({ page }) => {
+  test.setTimeout(240_000); // many 640 px captures on SwiftShader
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`${START}&ff=arcade#arcade`);
+  await page.getByLabel('Your race').selectOption('rokcore');
+  await page.getByLabel('AI race').selectOption('pax');
+  await page.getByRole('button', { name: 'Fight!' }).click();
+  await waitForArena(page);
+  await expect.poll(async () => (await page.evaluate<unknown>(`window.__TTE__.arena.statusFx()`)) !== undefined, { message: 'status view mounted', timeout: 60_000 }).toBe(true);
+  await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)}, [0, 0])`);
+  const [me, foe] = await page.evaluate<[number, number]>(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 600, 360, 0); a.place(f.id, 700, 360, 4); return [m.id, f.id]; })()`);
+  const foeHp = (): Promise<number> => page.evaluate<number>(`window.__TTE__.arena.characters().find((c) => c.id === ${String(foe)}).hp`);
+  const before = await foeHp();
+  await page.evaluate(`window.__TTE__.arena.grantStatus(${String(me)}, 6, 150)`);
+  await frames(page);
+  await page.evaluate('window.__TTE__.arena.step(14, [0, 0])');
+  await settle(page);
+  await crop(page, 'hitstop-arc-start', me);
+  // 140 more ticks of attacking (154 since the 150-tick grant): on the view tick the arc would be empty, on the game clock it is not.
+  for (let i = 0; i < 14; i++) {
+    await page.evaluate(`window.__TTE__.arena.place(${String(foe)}, 700, 360, 4)`);
+    await page.evaluate(`window.__TTE__.arena.step(1, [${String(1 << 5)}, 0])`);
+    await page.evaluate('window.__TTE__.arena.step(9, [0, 0])');
+  }
+  await frames(page);
+  expect(await foeHp(), 'hits landed, so the game clock was held').toBeLessThan(before);
+  await crop(page, 'hitstop-arc-after', me);
+  expect(errors).toEqual([]);
+});

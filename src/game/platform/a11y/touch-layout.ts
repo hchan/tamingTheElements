@@ -1,4 +1,4 @@
-import { readStoredJson, safeLocalStorage } from '../storage/local-save-store';
+import { orPageStorage, readStoredJson, safeLocalStorage } from '../storage/local-save-store';
 
 /**
  * On-screen action button layout: size (compact row or large column) and side (right or left-handed).
@@ -23,7 +23,7 @@ type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 /** Reads the stored layout; anything unrecognised falls back to the default for that field. */
 export function readTouchLayout(store: Store | undefined = safeLocalStorage()): TouchLayout {
-  const parsed = readStoredJson(store, TOUCH_LAYOUT_KEY);
+  const parsed = readStoredJson(orPageStorage(store), TOUCH_LAYOUT_KEY);
   if (parsed === undefined) return DEFAULT_TOUCH_LAYOUT;
   const o = parsed as Record<string, unknown> | null;
   const size = o?.['size'];
@@ -38,9 +38,9 @@ export function readTouchLayout(store: Store | undefined = safeLocalStorage()): 
 
 export function writeTouchLayout(layout: TouchLayout, store: Store | undefined = safeLocalStorage()): void {
   try {
-    store?.setItem(TOUCH_LAYOUT_KEY, JSON.stringify(layout));
+    orPageStorage(store).setItem(TOUCH_LAYOUT_KEY, JSON.stringify(layout));
   } catch {
-    // Private mode or quota: the choice just lasts until reload.
+    // Private mode or quota: the page holds the choice until reload.
   }
 }
 

@@ -35,7 +35,7 @@ function download(file: { filename: string; text: string }): void {
 
 const LOCAL_ONLY_NOTE =
   'Not in the export: World Tour and Board progress, best scores, volume, game speed, damage numbers, playtest recording, ' +
-  'gamepad buttons and deadzone, on-screen buttons, finished lessons, your Online name and chat settings.';
+  'gamepad buttons and deadzone, on-screen buttons, finished lessons, saved replays, your Online name and chat settings.';
 
 /** A save that has just replaced the old one (import, new save) takes effect now, not at the next reload. */
 export function applySaveChoices(save: SaveV2): void {

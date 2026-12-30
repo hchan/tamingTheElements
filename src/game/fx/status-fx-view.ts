@@ -80,6 +80,7 @@ export function mountStatusFxView(arena: Phaser.Scene, view: RenderView, reduceM
   const draw = (): void => {
     const reduced = reduceMotion();
     const now = view.tick;
+    const clock = view.gameClock?.tick ?? now; // status timers are on the game clock, which hit-stop holds
     const r = view.arcade()?.round ?? 0;
     if (r !== round) { // a new round takes every status away at once: that is no expiry to show or sound
       round = r;
@@ -123,7 +124,7 @@ export function mountStatusFxView(arena: Phaser.Scene, view: RenderView, reduceM
         paintEmbers(glow, embers(cx, cy, b.w * (0.4 + burst.t * 0.9), age * 3, reduced, 14, id * 13 + status), look.color, burst.alpha * 0.7);
       }
       if (LOOP_ELSEWHERE.has(status)) continue;
-      const a = loopAlpha(Number.isFinite(t.born) ? age : 99, t.expire - now, reduced);
+      const a = loopAlpha(Number.isFinite(t.born) ? age : 99, t.expire - clock, reduced);
       if (a <= 0) continue;
       loops.push({ id, status });
       if (!(RING_BODY_QUIET.has(status) && statusRingDrawn(arena)?.has(`${String(id)}:${String(status)}`))) {
