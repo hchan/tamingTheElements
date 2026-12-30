@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ideaMdFiles } from './ideas-folders';
@@ -34,7 +34,7 @@ describe('ideas/ front matter status', () => {
   for (const folder of Object.keys(WANT)) {
     it(`every ${folder} idea has the matching status`, () => {
       const files = ideaMdFiles(dir, folder);
-      if (folder === 'brainstorm') expect(files.length).toBeGreaterThan(0);
+      if (folder === 'brainstorm') expect(existsSync(resolve(dir, folder))).toBe(true); // may be empty; a moved path must not pass
       const bad = files
         .map((f) => [f, statusProblem(folder, readFileSync(resolve(dir, folder, f), 'utf8'))])
         .filter(([, p]) => p !== '')

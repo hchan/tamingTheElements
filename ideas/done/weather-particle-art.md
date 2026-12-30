@@ -30,4 +30,4 @@ Not every slice is shipped; the "merged but idea not moved" note is a false posi
 
 ## Closed 2026-12-10
 
-Evidence: three-layer particles, paused freeze and haze blur filter shipped (src/game/fx/weather-particles*.ts); pan-camera tuning shipped as [weather-band-zoom-and-ambient](../done/weather-band-zoom-and-ambient.md) and [ambient-weather-all-stage-shots](../done/ambient-weather-all-stage-shots.md); painted haze was tried and not adopted. Remaining painted leaf and dust sprites are art generation (tte-art-gpu-server session), carried by [roster24-ability-icons-fx-weather-art](../brainstorm/roster24-ability-icons-fx-weather-art.md).
+Evidence: three-layer particles, paused freeze and haze blur filter shipped (src/game/fx/weather-particles*.ts); pan-camera tuning shipped as [weather-band-zoom-and-ambient](../done/weather-band-zoom-and-ambient.md) and [ambient-weather-all-stage-shots](../done/ambient-weather-all-stage-shots.md); painted haze was tried and not adopted. Remaining painted leaf and dust sprites are art generation (tte-art-gpu-server session), carried by [roster24-ability-icons-fx-weather-art](roster24-ability-icons-fx-weather-art.md).
