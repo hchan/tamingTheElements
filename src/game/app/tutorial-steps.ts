@@ -1,7 +1,7 @@
 import { MAGIC_ENABLED, MAGIC_ORB, MAGIC_SPELLS, MagicSpell } from '@core/index';
 import type { SlotKind } from '../hud/action-bar';
 import { signatureTrapName } from '../hud/kit-names';
-import { actionKeyOrUnbound, DEFAULT_BINDINGS, type Bindings } from '../platform/input/bindings';
+import { actionKeyLabel, DEFAULT_BINDINGS, type Bindings } from '../platform/input/bindings';
 
 /**
  * The how-to-play lessons (lessons 1 to 11: basics, then weather, Cleanse, Guard and the four terrain patches) as data, with the pure rule that moves from one lesson to the next.
@@ -94,7 +94,11 @@ export function patchFirePrompt(burn: boolean): string {
 
 /** Lesson 2 text from the live bindings. The lesson hero's other ability box is a heal and Charge does nothing for her, so it teaches her trap. */
 export function abilityPrompt(b: Bindings): string {
-  return `Now press the highlighted slot, ${signatureTrapName(TUTORIAL_HERO) ?? 'your trap'} on ${actionKeyOrUnbound(b, 'trap')}. It costs a little health, flies at the foe and bursts. If it fades before it arrives, move closer and try again.`;
+  const trap = signatureTrapName(TUTORIAL_HERO) ?? 'your trap';
+  const key = actionKeyLabel(b, 'trap');
+  // The box answers a mouse click, so the lesson can still be finished with every Trap key taken.
+  const how = key === undefined ? `${trap}. No key is set for Trap: click the slot, or set a key in Settings.` : `${trap} on ${key}.`;
+  return `Now press the highlighted slot, ${how} It costs a little health, flies at the foe and bursts. If it fades before it arrives, move closer and try again.`;
 }
 
 /** The lessons with their key-bearing text built from `b`. */
