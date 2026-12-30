@@ -53,4 +53,19 @@ describe('the first-run card under the graphics notice', () => {
     press();
     expect(firstRunSeen(store)).toBe(true);
   });
+
+  it('does not time out under the notice, and gets its whole reading time after it', () => {
+    const store = memory();
+    const card = firstRunHint(store, 1000);
+    document.body.append(card as HTMLElement);
+    vi.advanceTimersByTime(900);
+    const notice = cover();
+    vi.advanceTimersByTime(5000);
+    expect(firstRunSeen(store)).toBe(false);
+    notice.remove();
+    vi.advanceTimersByTime(900);
+    expect(firstRunSeen(store)).toBe(false);
+    vi.advanceTimersByTime(300);
+    expect(firstRunSeen(store)).toBe(true);
+  });
 });

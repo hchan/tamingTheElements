@@ -14,8 +14,8 @@ Under "The graphics stopped." a key, click or pad press took the first-fight car
 ## Outcome
 
 The card takes no press while the notice covers the screen (`app/first-run-hint.ts`, `app/first-run-pad.ts`). Test:
-`src/game/app/first-run-hint-covered.dom.test.ts` (failed first). Not changed: the card's own timed fade still runs under the
-notice. No browser run.
+`src/game/app/first-run-hint-covered.dom.test.ts` (failed first). The card's own timed fade also stands still under the
+notice and starts its full time again afterwards (same test file, failed first). No browser run.
 
 ## Files
 
