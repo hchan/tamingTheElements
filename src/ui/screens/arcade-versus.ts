@@ -30,7 +30,7 @@ function p1Keys(b: Bindings): readonly (readonly [string, string])[] {
   return [
     ['Move', (['up', 'left', 'down', 'right'] as const).map(last).join(' ')], ['Attack', last('slot1')], ['2nd attack', last('slot2')],
     ['Dash', first('dash')], ['Guard', first('guard')], ['Super', first('super')], ['Weather', first('weather')],
-    ['Charge', first('charge')], ['Trap', first('trap')], ['Element', first('elemental')], ['Cleanse', first('cleanse')], ['Run', first('run')], ['Bench Heal', first('benchHeal')],
+    ['Charge', first('charge')], ['Trap', first('trap')], ['Element', first('elemental')], ['Cleanse', key(b.cleanse[0] ?? b.slot5[0])], ['Run', b.run.length === 0 ? 'Tab' : first('run')], ['Bench Heal', first('benchHeal')],
     ['Tag', first('slot3')], ['Tag 2', first('slot4')],
   ];
 }
