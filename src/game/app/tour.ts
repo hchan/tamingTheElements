@@ -149,10 +149,10 @@ class TourController {
   private showChallenges(lead: CharacterId | undefined, back: () => void, result?: string, resultNote?: string, moved?: 'day' | 'season'): void {
     const date = this.today();
     const season = ladderSeason(date);
+    const reread = (): { survivalBest: number; ladderRung: number } => ({ survivalBest: survivalBest(this.deps.survivalStore), ladderRung: this.ladder.rung(season) });
     const card = challengesCard({
       lead, date, store: this.deps.dailyStore, result, resultNote, moved,
-      survivalBest: survivalBest(this.deps.survivalStore),
-      season, ladderRung: this.ladder.rung(season),
+      ...reread(), reread, season,
       clock: { today: () => this.today(), onMoved: (m) => { this.showChallenges(lead, back, undefined, undefined, m); } },
       onLadder: () => { if (lead) this.startLadder(lead, season, back); },
       onDaily: () => { if (lead) this.startDaily(lead, date, back); },

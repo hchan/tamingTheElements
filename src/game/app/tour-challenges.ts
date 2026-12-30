@@ -128,10 +128,32 @@ interface ChallengesOptions {
   readonly moved?: keyof typeof MOVED;
   /** The date now; when it is no longer `date` (or its season), a press calls `onMoved` instead of starting the fight. */
   readonly clock?: { readonly today: () => string; readonly onMoved: (moved: keyof typeof MOVED) => void };
+  /** The stored numbers on the card, read again when another tab writes them. */
+  readonly reread?: () => { readonly survivalBest: number; readonly ladderRung: number };
   readonly onSurvival?: () => void;
   readonly onLadder?: () => void;
   readonly onDaily: () => void;
   readonly onBack: () => void;
+}
+
+/** The records the Challenges card prints. */
+const SHOWN_KEYS: readonly (string | null)[] = ['tte.climb', 'tte.survivalBest', 'tte.dailyChallengeBest'];
+
+/**
+ * A second tab played: rewrites the card's lines in place, so the focus and the result row stay and a Ladder press starts the
+ * rung the card names. The listener drops itself at the first write after the card is gone.
+ */
+function followStored(card: HTMLElement, o: ChallengesOptions): void {
+  const reread = o.reread;
+  if (!reread) return;
+  const changed = (e: StorageEvent): void => {
+    if (!card.isConnected) window.removeEventListener('storage', changed);
+    else if (SHOWN_KEYS.includes(e.key)) {
+      const lines = challengesCard({ ...o, ...reread(), reread: undefined }).querySelectorAll(':scope > p, :scope > .tourPanelCard > p');
+      card.querySelectorAll(':scope > p:not([role]), :scope > .tourPanelCard > p:not([role])').forEach((p, i) => { p.textContent = lines[i]?.textContent ?? p.textContent; });
+    }
+  };
+  window.addEventListener('storage', changed);
 }
 
 export function challengesCard(o: ChallengesOptions): HTMLElement {
@@ -177,5 +199,6 @@ export function challengesCard(o: ChallengesOptions): HTMLElement {
     if (actions) actions.before(row);
     else card.append(row);
   }
+  followStored(card, o);
   return card;
 }
