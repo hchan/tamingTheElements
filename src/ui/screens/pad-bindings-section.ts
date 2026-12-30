@@ -231,6 +231,7 @@ export function padBindingsSection(onCaptureStart?: () => void, onChange?: () =>
     let waited = 0;
     const onKey = (e: KeyboardEvent): void => {
       if (e.code === 'Tab') {
+        status.textContent = 'Cancelled.';
         finish(btn.id);
         return;
       }
@@ -293,7 +294,9 @@ export function padBindingsSection(onCaptureStart?: () => void, onChange?: () =>
   return {
     node,
     cancel() {
-      if (stop !== null) finish(null);
+      if (stop === null) return;
+      status.textContent = 'Cancelled.';
+      finish(null);
     },
     dispose() {
       for (const off of unwatch) off();
