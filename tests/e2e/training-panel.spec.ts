@@ -163,3 +163,19 @@ test('Training Ghost row walks the saved replays once a replay is saved', async 
   expect(await page.locator('#menu').innerText()).not.toMatch(BANNED);
   if (errors.length > 0) throw new Error(errors.join('\n'));
 });
+
+// Long gate (layout, one page load). At 1024x768 the arena is small, the action bar wraps into two rows and has no empty end.
+test('Training at 1024x768 keeps the fullscreen button off the action bar', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto('/?seed=7#training');
+  await waitForRoute(page, '#training');
+  await waitFor(page, 'the action bar is laid out', `(document.querySelector('#trainingArena #game')?.style.getPropertyValue('--bar-lift') ?? '') !== ''`);
+  const gap = await page.evaluate<number>(`(() => {
+    const game = document.querySelector('#trainingArena #game');
+    const barTop = game.querySelector('canvas').getBoundingClientRect().bottom - parseFloat(game.style.getPropertyValue('--bar-lift'));
+    return barTop - document.getElementById('fullscreenToggle').getBoundingClientRect().bottom;
+  })()`);
+  const shotDir = process.env['SHOT_DIR'];
+  if (shotDir) await page.screenshot({ path: `${shotDir}/training-1024x768.png` });
+  expect(gap, 'px between the fullscreen button and the top of the action bar').toBeGreaterThanOrEqual(0);
+});
