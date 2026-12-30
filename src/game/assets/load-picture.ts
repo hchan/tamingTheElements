@@ -32,6 +32,8 @@ function watch(load: Phaser.Loader.LoaderPlugin): () => void {
   const arm = (): void => {
     clearTimeout(timer);
     timer = setTimeout(() => {
+      // A destroyed game nulls the loader's queues; there is nothing left to watch.
+      if (!(load.inflight as unknown)) { timer = undefined; return; }
       endHung(load);
       // Stops by itself once nothing is wanted (also after a scene shutdown, which empties both sets).
       if (load.inflight.size > 0 || load.list.size > 0) arm();

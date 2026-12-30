@@ -68,6 +68,14 @@ describe('a picture that never answers', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('stops watching quietly once the game is destroyed, when Phaser nulls the loader queues', () => {
+    const l = preload();
+    l.hung();
+    Object.assign(l.load, { inflight: null, list: null });
+    expect(() => vi.advanceTimersByTime(15_000)).not.toThrow();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('is not cut off while bytes are still arriving, however long the whole download takes', () => {
     const l = preload();
     const file = l.hung();
