@@ -112,6 +112,8 @@ export interface TourRun {
   readonly status: TourStatus;
   /** The last win earned a Bonus Stage that has not ended yet (absent in older saves): it is played before the next fight, or from the ending. */
   readonly bonusOwed?: true;
+  /** The lost fight was a draw, which counts as a loss: the card says so. */
+  readonly drawn?: true;
 }
 
 export const startRun = (hero: readonly CharacterId[], seed: number): TourRun => ({
@@ -124,9 +126,9 @@ export const startRun = (hero: readonly CharacterId[], seed: number): TourRun =>
 });
 
 /** The fight's result: a win moves to the next stage (or wins the tour after the Void), a loss waits for Continue or Game Over. */
-export function advance(run: TourRun, win: boolean): TourRun {
+export function advance(run: TourRun, win: boolean, drawn = false): TourRun {
   if (run.status !== 'playing') return run;
-  if (!win) return { ...run, status: 'lost' };
+  if (!win) return { ...run, status: 'lost', ...(drawn ? { drawn } : {}) };
   return run.stage >= TOUR_STAGES - 1 ? { ...run, status: 'won' } : { ...run, stage: run.stage + 1, retries: 0 };
 }
 
@@ -144,10 +146,11 @@ export function bonusPlayed(run: TourRun): TourRun {
 }
 
 /** Replays the lost fight, spending one continue; unchanged when not lost or none are left. */
-export const useContinue = (run: TourRun): TourRun =>
-  run.status === 'lost' && run.continues > 0
-    ? { ...run, continues: run.continues - 1, retries: (run.retries ?? 0) + 1, status: 'playing' }
-    : run;
+export function useContinue(run: TourRun): TourRun {
+  if (run.status !== 'lost' || run.continues <= 0) return run;
+  const { drawn, ...rest } = run;
+  return { ...(drawn ? rest : run), continues: run.continues - 1, retries: (run.retries ?? 0) + 1, status: 'playing' };
+}
 
 /** Ends the run after a loss. */
 export const gameOver = (run: TourRun): TourRun => (run.status === 'lost' ? { ...run, status: 'over' } : run);
@@ -186,6 +189,7 @@ export function parseRun(raw: string | null | undefined): TourRun | undefined {
     status,
     ...(retries === undefined ? {} : { retries }),
     ...(owed ? { bonusOwed: true as const } : {}),
+    ...(r.drawn === true && status === 'lost' ? { drawn: true as const } : {}),
   };
   const roster = r.roster;
   // A version 1 run has no roster, and saving it again writes version 2 still without one.

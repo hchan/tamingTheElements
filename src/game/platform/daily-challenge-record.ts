@@ -1,6 +1,6 @@
 /** Best Daily Challenge result per UTC date: local only (localStorage, synchronous), default none. Read and written through daily-best-line. */
 import { safeLocalStorage } from './storage/local-save-store';
-const KEY = 'tte.dailyChallengeBest';
+export const DAILY_KEY = 'tte.dailyChallengeBest';
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -34,7 +34,7 @@ function isResult(v: unknown): v is DailyResult {
 
 function read(store: Store | undefined): Record<string, DailyResult> {
   try {
-    const v: unknown = JSON.parse(store?.getItem(KEY) ?? '{}');
+    const v: unknown = JSON.parse(store?.getItem(DAILY_KEY) ?? '{}');
     if (typeof v !== 'object' || v === null || Array.isArray(v)) return {};
     const out: Record<string, DailyResult> = {};
     for (const [k, r] of Object.entries(v)) if (isResult(r)) out[k] = { won: r.won, timeSec: r.timeSec };
@@ -69,7 +69,7 @@ export function recordDailyResult(
   if (prev && !beatsDaily(result, prev)) return;
   all[dateUtc] = { won: result.won, timeSec: result.timeSec };
   try {
-    store?.setItem(KEY, JSON.stringify(all));
+    store?.setItem(DAILY_KEY, JSON.stringify(all));
   } catch {
     /* storage unavailable: the best result just does not persist */
   }

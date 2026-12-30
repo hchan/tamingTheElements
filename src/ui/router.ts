@@ -3,7 +3,7 @@ import { backLink, el, navigateHash } from './dom';
 import { installDoubleClickGuard } from './double-click';
 import { installTabWrap } from './tab-wrap';
 import { installPadNav } from './pad-nav';
-import { focusHeading, installMenuKeys, noteRouteChange } from './keyboard';
+import { focusHeading, installMenuKeys, noteRouteChange, returnRoute } from './keyboard';
 import { settingsScreen } from './screens/settings';
 import { mainMenuScreen } from './screens/main-menu';
 import type { Screen, ScreenFactory } from './screens/screen';
@@ -224,13 +224,19 @@ export function startRouter(
   };
   const show = (): void => {
     const route = resolveRoute(window.location.hash);
+    // A reload forgets what was opened from where; the history entry still says.
+    const kept = (window.history.state as { openedFrom?: unknown } | null)?.openedFrom;
     if (shown) noteRouteChange(current, route.name);
+    else if (typeof kept === 'string') noteRouteChange(kept, route.name);
     shown = true;
     current = route.name;
     // Old #arcade / #tour links keep working, but the address bar shows the neutral name.
     if (CANONICAL_HASH[route.name] !== undefined && window.location.hash !== routeHash(route.name)) {
       window.history.replaceState(null, '', routeHash(route.name));
     }
+    const openedFrom = returnRoute(route.name, '');
+    if (openedFrom !== '') window.history.replaceState({ openedFrom }, '');
+    else if (window.history.state !== null) window.history.replaceState(null, '');
     leave();
     // Test builds only (statically removed from production): the e2e hook waits on this, as `hashchange` fires before the mount.
     if (import.meta.env.DEV || import.meta.env.MODE === 'test') delete container.dataset.mountedRoute;

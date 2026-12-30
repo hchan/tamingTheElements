@@ -130,7 +130,8 @@ export class SwapFeedback {
     const view = this.ctx.view();
     const arcade = view?.arcade();
     const bar = view?.actionBar(side);
-    if (!view || !arcade || !bar) return;
+    // Once the round is over (K.O., time) the press needs no answer: the result is on screen, and "round not started" is wrong.
+    if (!view || !arcade || !bar || (arcade.phase !== RoundPhase.intro && arcade.phase !== RoundPhase.fight)) return;
     // A hit-stop skips the swap on this tick but the press is sent again (without another noteSwap), so it is not a refusal
     // yet; arm the busy line anyway (the game tick stands still, so the grace only runs once play resumes).
     if (arcade.frozen) {
@@ -152,6 +153,9 @@ export class SwapFeedback {
   checkBusySwap(gameTick: number | undefined): void {
     this.watchOtherTagIn();
     if (gameTick === undefined) return;
+    // A press still waiting when the round ends is about a fight that is over.
+    const phase = this.ctx.view()?.arcade()?.phase;
+    if (phase !== undefined && phase !== RoundPhase.fight) this.pendingSwap.fill(-1);
     for (const team of [0, 1] as const) {
       if (!busySwapDue(this.pendingSwap[team], gameTick, SWAP_BUSY_TICKS + this.ctx.inputDelay())) continue;
       this.pendingSwap[team] = -1;
