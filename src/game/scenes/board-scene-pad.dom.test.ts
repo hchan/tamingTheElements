@@ -24,9 +24,11 @@ describe('Board scene concede input', () => {
   afterEach(() => { vi.unstubAllGlobals(); });
 
   it('pad button 8, pressed, released and pressed again, ends the run for the side to move', () => {
-    stubPad(8);
+    stubPad(-1);
     const { scene, run } = started();
     const side = run.state.turn;
+    scene.update(-16); // the pad's first reading presses nothing
+    stubPad(8);
     scene.update(0);
     scene.update(16); // still held: not a second press
     expect(run.state.endedBy).toBeNull();
