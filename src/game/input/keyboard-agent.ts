@@ -349,11 +349,19 @@ export class KeyboardAgent implements Agent {
 
   /** Listens on a window-like source; returns a detach function. */
   attach(source: KeyEventSource): () => void {
+    // Space and Enter whose first press was the fight's. A key that pressed a control or sent a chat line repeats into
+    // the fight once the focus is gone, and must stay the menu's until let go.
+    const own = new Set<string>();
     const onKey = (type: 'down' | 'up') => (e: Event) => {
       const k = e as KeyboardEvent;
       if (type === 'up' && keptDown.has(k)) return;
+      if (type === 'up' || !k.repeat) own.delete(k.code);
       if (type === 'down' && (k.code === TAB ? !this.isRunTab(k) : pressesControl(k.code, k.target))) return;
       if (type === 'down' && (k.code === TAB || this.keptFromBrowser(k))) k.preventDefault();
+      if (type === 'down' && PRESS_KEYS.has(k.code)) {
+        if (!k.repeat) own.add(k.code);
+        else if (!own.has(k.code)) return;
+      }
       this.handle({ type, code: k.code, shiftKey: k.shiftKey, ctrlKey: k.ctrlKey, altKey: k.altKey, metaKey: k.metaKey, repeat: k.repeat });
     };
     const down = onKey('down');
