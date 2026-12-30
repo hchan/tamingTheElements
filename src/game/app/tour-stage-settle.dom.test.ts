@@ -68,4 +68,29 @@ describe('the stage card after a won World Tour fight', () => {
     press(key, 600);
     expect(document.getElementById('tourStage')).toBeNull();
   });
+
+  it.each(['Enter', ' '])('reached by the defeat card\'s Continue, stays through a quick second %j', async (key) => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const data = new Map<string, string>([[TOUR_KEY, serializeRun(startRun([A, B, C], 5))]]);
+    const screen = tourScreen({
+      flags: { ...DEFAULT_UI_FLAGS, holdSplash: true }, navigate: () => undefined, randomSeed: () => 7,
+      storage: { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v), removeItem: (k) => void data.delete(k) },
+    });
+    screen.mount(host);
+    rigs.push(() => { screen.unmount(); });
+    document.getElementById('tourResumeRun')?.click();
+    document.getElementById('tourFight')?.click();
+    document.getElementById('tourSplash')?.click();
+    await vi.waitFor(() => { expect(m.results).toHaveLength(1); });
+    m.results[0]?.({ outcome: 'lose', pick: {} } as unknown as ArcadeResult);
+    expect(document.activeElement?.id).toBe('tourContinue');
+    press(key, 600);
+    expect(document.activeElement?.id).toBe('tourFight');
+    press(key, 120);
+    press(key, 400);
+    expect(document.getElementById('tourStage')).not.toBeNull();
+    press(key, 600);
+    expect(document.getElementById('tourStage')).toBeNull();
+  });
 });
