@@ -1,8 +1,11 @@
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
-import { Cmd } from '@core/index';
-import { COOLDOWN_COLOR, READY_FLASH_COLOR, slotParts, type ActionSlot, type CooldownLook, type GroupHeader } from './action-bar';
+import {
+  Cmd, DEFAULT_SIM_FLAGS, ROUND_INTRO_TICKS, SIM_VERSION, characterId, createMatch, createRenderView, step, type MatchSetup,
+} from '@core/index';
+import { COOLDOWN_COLOR, READY_FLASH_COLOR, arcadeBarOf, buildSlots, mirrorSlots, slotParts, type ActionSlot, type CooldownLook, type GroupHeader } from './action-bar';
 import { ActionBarSlotArt, IDENTITY, type ScreenBox } from './action-bar-slot-art';
+import { RUN_BREAK_NOTE } from './run-break';
 import { setSavedPrefs } from '../platform/a11y/prefs';
 
 interface Fake {
@@ -208,5 +211,46 @@ describe('ActionBarSlotArt', () => {
     const own = new Art(rig().scene, false, false);
     own.label(0, slot({ note: 'Rime Urchin 0/2' }));
     expect(own.keyObjs[0]?.text).toBe('J\nRime Urchin 0/2');
+  });
+
+  it("names why Player 2's Dash and Charge are refused in a size that can be read, on a real stun", () => {
+    const setup: MatchSetup = {
+      simVersion: SIM_VERSION, seed: 7, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true }, chapter: 1, difficulty: 1,
+      p1: [{ character: characterId('sindarosa'), xp: 1 }],
+      p2: [{ character: characterId('pax'), xp: 1 }],
+    };
+    const world = createMatch(setup);
+    for (let t = 0; t <= ROUND_INTRO_TICKS; t++) step(world, [0, 0]);
+    const s = world.state;
+    s.x[0] = 500; s.x[1] = 580; s.hp[0] = s.hp[1] = 10_000;
+    const view = createRenderView(world);
+    const stunned = (): boolean => view.arcade()?.stunned(view.arcade()?.active(1) ?? -1) === true;
+    for (let t = 0; t < 200 && !stunned(); t++) step(world, [Cmd.primary, 0]);
+    expect(stunned()).toBe(true);
+    const bar = view.actionBar(1);
+    const ar = view.arcade();
+    if (!bar || !ar) throw new Error('no bar');
+    const blocked = mirrorSlots(buildSlots(bar, {}, arcadeBarOf(ar, 1, false))).filter((x) => x.note.startsWith("Can't"));
+    expect(blocked.map((x) => x.kind).sort()).toEqual(['charge', 'dash']);
+    const a = new Art(rig().scene, true, true);
+    blocked.forEach((box, i) => {
+      a.label(i, { ...box, label: 'M', note: '' });
+      const t = a.keyObjs[i] as Fake;
+      t['setText'] = (v: string): Fake => {
+        t.text = v;
+        t.width = 9 * Math.max(...v.split('\n').map((l) => l.length));
+        t.height = 18 * v.split('\n').length;
+        return t;
+      };
+      a.label(i, { ...box, label: 'M' });
+      expect(t.text).toBe('M\nstunned');
+      expect(t.scaleX).toBeGreaterThanOrEqual(0.65);
+    });
+  });
+
+  it("stacks Player 2's break-free call in two short lines", () => {
+    const a = new Art(rig().scene, true, true);
+    a.label(0, slot({ label: 'M', size: 52, note: RUN_BREAK_NOTE }));
+    expect(a.keyObjs[0]?.text).toBe('M\nBreak\nfree');
   });
 });
