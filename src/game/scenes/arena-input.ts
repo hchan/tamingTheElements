@@ -226,6 +226,7 @@ function createPause(ctx: ArenaInputContext, seats: readonly PauseKeysSeat[]): P
     ...(launch.onRestart ? { onRestart: launch.onRestart } : {}),
     ...(launch.onConcede ? { onConcede: launch.onConcede } : {}),
     ...(launch.local2 ? { twoPlayers: true } : {}),
+    ...(launch.quitNote === undefined ? {} : { quitNote: launch.quitNote }),
     ...(tester ? { onTester: tester.openPanel } : {}),
   });
 }
