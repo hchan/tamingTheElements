@@ -55,7 +55,7 @@ describe('pushSlot 23 PC-green fallback', () => {
     const calls: string[][] = [];
     const waited: number[] = [];
     pushSlot(mk(calls, waited), '23', NOW);
-    expect(waited).toEqual([100 * 60_000]);
+    expect(waited).toEqual([100 * 60_000, 40 * 60_000]); // wait-until.sh ends one call at 1 h
     expect(calls.some((c) => c[1] === 'push')).toBe(false);
     expect(readPushStatus(dir)?.pushed).toBe(false);
   });
