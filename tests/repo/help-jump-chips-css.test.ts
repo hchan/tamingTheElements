@@ -10,4 +10,12 @@ describe('help.css Jump to chips', () => {
     expect(m?.[1]).toMatch(/\.helpJump \{\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
     expect(m?.[1]).toMatch(/\.helpJumpBtn \{\s*min-width: 0;/);
   });
+
+  it('wraps the chips for a mouse in a short window, such as browser zoom (a vertical wheel cannot scroll a sideways row)', () => {
+    const css = readFileSync(resolve(import.meta.dirname, '../../src/ui/styles/help.css'), 'utf8');
+    const m = /@media \(max-height: 500px\) and \(orientation: landscape\) and \(pointer: fine\) \{([\s\S]*?)\n\}/.exec(css);
+    expect(m).not.toBeNull();
+    expect(m?.[1]).toMatch(/\.helpJump \{\s*flex-wrap: wrap;/);
+    expect(m?.[1]).toMatch(/\.helpJump::after \{\s*display: none;/);
+  });
 });

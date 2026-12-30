@@ -279,6 +279,17 @@
     display: none;
   }
 }
+/* Desktop browser zoom lands in the short rules above, but a mouse wheel cannot scroll a sideways row with no scrollbar: wrap it. */
+@media (max-height: 500px) and (orientation: landscape) and (pointer: fine) {
+  #menu .helpJump {
+    flex-wrap: wrap;
+    justify-content: center;
+    overflow-x: visible;
+  }
+  #menu .helpJump::after {
+    display: none;
+  }
+}
 /* Two columns of sections on wide screens (WP MENU-D); a single column on phones and short landscape. */
 @media (min-width: 900px) and (min-height: 501px) {
   #menu .helpColumns {
