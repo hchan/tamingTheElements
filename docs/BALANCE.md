@@ -869,7 +869,8 @@ timeouts. The life cut cost Ishimi more than estimated, but every one of the fou
 
 The 1v1 and 2v2 baselines are re-recorded on SIM_VERSION 192: 1v1 41.2 % (quarrak) to 59.2 % (morblass) over 17,664 matches with 8
 stalemates; 2v2 40.2 % (curomo) to 58.2 % (brazgor and lavax) over 2,208 matches, only 8 seeds, so noisier than the 64-seed rates
-above. No timeouts. The Hard and full-roster baselines are not re-recorded.
+above. No timeouts. The Hard and full-roster baselines were re-recorded later: see
+[Hard and full-roster baselines](#hard-and-full-roster-baselines-sim_version-192-2026-12-29).
 
 ### Second step: Quarrak (64 seeds, computer against computer)
 
@@ -938,3 +939,28 @@ Rates below are MEASUREMENT: `tools/sim/balance.ts --ruleset arcade --team-size 
 MEASUREMENT after the re-fit: 44.0 to 55.4 % at 32 seeds and 44.3 to 56.0 % at 16 seeds. At 64 seeds (17,664 matches), which decides the idea: 44.0 % (glimmaw) to 57.1 % (umbrel), every hero inside the band, one stalemate, no timeouts. Match length on SIM_VERSION 192 (`fun:report --ruleset arcade --team-size 3 --seeds 8 --all --roster released`, 2208 matches, 5470 rounds, MEASUREMENT): median round 68.0 s (p10 47.4, p90 99.5), median match 174 s, 3.1 % of rounds end on time, no stalemates.
 
 The recorded 3v3 baseline is `tests/fixtures/balance/arcade-3v3-baseline.json` (`pnpm balance:record --ruleset arcade --team-size 3`: released roster, 16 seeds, seed 1, 4416 matches, 368 games per hero; `pnpm balance:compare --ruleset arcade --team-size 3` reads it). MEASUREMENT: 44.6 % (rokcore) to 56.0 % (quarrak), one stalemate, no timeouts, every hero inside 40 to 60. `tests/repo/balance-gate.test.ts` holds the file to that band. The compare replays the same matches, so unchanged play moves nothing. ESTIMATE of the noise once play changes: a rate has a standard error of about 2.6 points, so two unrelated samples differ by about 3.7 points (one standard deviation) and a hero can pass the 5 point tolerance, or leave the band, by chance (ouroth reads 47.3 here and 52.5 at 64 seeds). Before tuning on such a move, measure again at 64 seeds.
+
+## Hard and full-roster baselines (SIM_VERSION 192, 2026-12-29)
+
+MEASUREMENT (computer against computer, 1v1, 24 heroes, 64 seeds, seed 1, 17,664 matches per file, 1,472 games per hero).
+`arcade-hard-baseline.json` (AI level 5) and `arcade-full-baseline.json` (AI level 3) are re-recorded with their own parameters.
+The old files are from SIM_VERSION 181, so each move below is the sum of every change since, not of one change. No balance number
+changed with this measurement.
+
+| | Hard, SIM 181 | Hard, SIM 192 | Full roster, SIM 181 | Full roster, SIM 192 |
+|---|---|---|---|---|
+| range | 27.9 to 76.4 % | 19.5 % (quarrak) to 73.8 % (curomo) | 40.2 to 59.5 % | 41.2 % (quarrak) to 59.2 % (morblass) |
+| standard deviation over heroes | 10.4 points | 16.6 points | 5.3 points | 5.5 points |
+| heroes outside 40 to 60 % | 8 | 17 | 0 | 0 |
+| melee against ranged | 51.5 % | 75.1 % | 44.3 % | 43.5 % |
+| stalemates, timeouts | 0, 0 | 0, 0 | 8, 0 | 8, 0 |
+
+- Hard, below 40 %: quarrak 19.5, umbrel 26.5, glimmaw 31.7, hyalia 31.9, ishimi 33.5, cyclonius 34.3, rokcore 34.9, zephra 35.1,
+  pax 39.5 %.
+- Hard, above 60 %: ouroth 65.2, wispera 67.2, nykra 68.5, treenoc 68.8, vortigal 69.7, durrok 71.7, abyssor 73.7, curomo 73.8 %.
+- Hard, largest moves in points: nykra +40.6, durrok +40.1, vortigal +32.0, umbrel -27.8, pax -22.8, echo -21.6, treenoc +20.9,
+  abyssor +19.5.
+- Full roster, largest moves in points: ouroth -5.5, treenoc +5.2, brazgor +3.8, quarrak -3.4, morblass +3.3.
+
+The cause of the Hard spread was not measured. The per-hero table is in
+[ideas/done/hard-and-full-baselines-sim192-1229.md](../ideas/done/hard-and-full-baselines-sim192-1229.md).
