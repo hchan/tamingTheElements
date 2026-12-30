@@ -7,6 +7,7 @@ import { showErrorScreen } from '../boot/error-screen';
 import { describeError } from '../platform/storage/export-import';
 import type { Rebase } from '../platform/storage/save-store';
 import { replayButtons } from './results-replay';
+import { settlePresses } from './settle-presses';
 import type { FlowCtx } from './flow-ctx';
 import type { ResultReport } from './garrison-cap';
 import { addOwed, type OwedFight, type WriteOutcome } from './owed-fights';
@@ -163,7 +164,9 @@ function appendRetry(ctx: FlowCtx, page: HTMLElement): void {
       if (outcome === 'otherGame') warn.textContent = OTHER_SAVE;
       else warn.remove();
       retry.remove();
-      page.querySelector<HTMLElement>('a.menuButton')?.focus();
+      const next = page.querySelector<HTMLElement>('a.menuButton');
+      settlePresses(next); // a second press of Retry must not leave the results
+      next?.focus();
     });
   });
   page.append(warn, retry);
