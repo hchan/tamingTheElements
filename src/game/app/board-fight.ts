@@ -1,4 +1,5 @@
 import { bandOf, type Move } from '../../core';
+import { enableDemoPowerPoints } from './board-demo-points';
 import type { BoardLineEvent } from './board-lines';
 import { parseBoardRun, playMove, serializeBoardRun, type BoardRun } from './board-run';
 import { keepBoardRun } from './board-save';
@@ -22,6 +23,8 @@ export function finishFight(run: BoardRun, move: Move, attackerWins: boolean, st
 export function keepDecided(run: BoardRun, move: Move, attackerWins: boolean, storage?: TourStorage): void {
   const copy = parseBoardRun(serializeBoardRun(run));
   if (!copy) return;
+  // The text of a save has no power point hook: without it the copy refuses a move made with extra reach and skips the next side's heals.
+  if (run.state.turnStart) enableDemoPowerPoints(copy);
   playMove(copy, move, attackerWins);
   keepBoardRun(copy, storage);
 }
