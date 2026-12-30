@@ -11,6 +11,7 @@ import {
   type SaveStore,
   type StorageAdapter,
 } from './save-store';
+import { withUniqueHeroIds } from './unique-hero-ids';
 
 export const SAVE_IN_MEMORY_ONLY = 'Not saved: this browser blocks storage, so your progress is lost when you leave this page.';
 export const SAVE_NOT_ANSWERING =
@@ -149,10 +150,10 @@ let clock: () => number;
 /** Best available store: IndexedDB (mirrored to localStorage) when present, else localStorage, else memory. */
 export function createSaveStore(now: () => number): SaveStore {
   const ls = browserStorage();
-  if (!idbAvailable()) return ls ? standIn(ls, now) : inMemory(now);
+  if (!idbAvailable()) return withUniqueHeroIds(ls ? standIn(ls, now) : inMemory(now));
   clock = now;
   if (shared?.idb !== globalThis.indexedDB || shared.mirror !== ls) {
-    shared = { idb: globalThis.indexedDB, mirror: ls, store: idbOrElse(ls, () => clock()) };
+    shared = { idb: globalThis.indexedDB, mirror: ls, store: withUniqueHeroIds(idbOrElse(ls, () => clock())) };
   }
   return shared.store;
 }
