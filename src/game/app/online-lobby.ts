@@ -33,6 +33,8 @@ export interface MountedLobby {
   /** A game of mine is open or opening with no match yet: `stop` would close it. */
   readonly hosting: () => boolean;
   readonly stop: () => void;
+  /** The link dropped and is being dialled again. */
+  readonly unlink: () => void;
   /** The link reconnected with nothing resumed: my game went with the old socket, so open it again. */
   readonly relink: () => void;
 }
@@ -73,6 +75,7 @@ export function mountLobby(container: HTMLElement, d: LobbyDeps): MountedLobby {
   return {
     view,
     hosting,
+    unlink() { if (!isStopped()) push({ t: 'unlinked', nowMs: d.now() }); },
     relink() { if (!isStopped()) push({ t: 'relinked', nowMs: d.now() }); },
     stop() {
       stopped = true;

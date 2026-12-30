@@ -112,6 +112,24 @@ describe('battle screen', () => {
     expect(m.download).toHaveBeenCalledTimes(1);
   });
 
+  it('with Cheats on records nothing, and the results offer no replay', async () => {
+    m.createGame.mockReturnValue(fakeGame());
+    const session = newSession();
+    session.enable();
+    const r = await pendingRig({ record: true }, { tester: session });
+    r.screens.loading(null).mount(r.host);
+    await started();
+    const launch = launchOf();
+    expect(launch.recorder).toBeUndefined();
+    launch.onEnd?.(WIN);
+    await flush();
+    expect(r.replays.add).not.toHaveBeenCalled();
+    const page = document.createElement('div');
+    r.screens.victory(null).mount(page);
+    expect(page.querySelector('#watchReplay')).toBeNull();
+    expect(page.querySelector(`#${DOWNLOAD_REPLAY_ID}`)).toBeNull();
+  });
+
   it('a failed replay write leaves a console.warn trace and still ends the match', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     m.createGame.mockReturnValue(fakeGame());
@@ -126,6 +144,41 @@ describe('battle screen', () => {
     expect(r.replays.add).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(r.navigate).toHaveBeenCalledWith('victory');
+  });
+
+  it('the results screen shown again after the replay has the same fight and records nothing twice', async () => {
+    m.createGame.mockReturnValue(fakeGame());
+    const r = await pendingRig({ record: true });
+    const save = vi.spyOn(r.store, 'save');
+    const battle = r.screens.loading(null);
+    battle.mount(r.host);
+    await started();
+    const launch = launchOf();
+    if (launch.recorder) vi.spyOn(launch.recorder, 'finish').mockReturnValue(FAKE_REPLAY);
+    launch.onEnd?.(WIN);
+    await flush();
+    battle.unmount();
+    const page = document.createElement('div');
+    const first = r.screens.victory(null);
+    first.mount(page);
+    const shown = page.innerHTML;
+    const stored = await r.store.load();
+    page.querySelector<HTMLButtonElement>('#watchReplay')?.click();
+    first.unmount();
+    const viewer = r.screens.replay(null);
+    viewer.mount(r.host);
+    await flush();
+    viewer.unmount();
+    r.screens.victory(null).mount(page);
+    await flush();
+    expect(page.querySelector('h1')?.textContent).toBe('Victory!');
+    expect(page.innerHTML).toBe(shown);
+    expect(await r.store.load()).toEqual(stored);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(r.replays.add).toHaveBeenCalledTimes(1);
+    expect(m.createGame).toHaveBeenCalledTimes(1);
+    // The results can be left and watched again: the replay is still the one of this fight.
+    expect(page.querySelector('#watchReplay')).not.toBeNull();
   });
 
   it('Watch replay on the results screen opens the viewer on the match just played, once', async () => {

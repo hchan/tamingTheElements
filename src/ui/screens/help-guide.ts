@@ -100,7 +100,7 @@ export const PICKER_STEPS: readonly string[] = [
   'Select a hero tile (click or Enter) to fill the next slot.',
   'To take a hero out, select its slot (marked Remove), or focus it and press Delete or Backspace.',
   'B on a gamepad, or Q on the keyboard (Player 2: O), takes out your last pick.',
-  'Fight starts once every slot holds a hero.',
+  'Once every slot holds a hero, press Fight! (in World Tour, Start tour).',
 ];
 
 /** Symbol keys get a word next to their chip, so "-" never reads as a dash or a typo. */
@@ -112,6 +112,7 @@ export const KEY_WORDS: Readonly<Record<string, string>> = {
   '.': 'full stop',
   ',': 'comma',
   '/': 'slash',
+  '\\': 'backslash',
   '`': 'backquote',
   '[': 'left bracket',
   ']': 'right bracket',

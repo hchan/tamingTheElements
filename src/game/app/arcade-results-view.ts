@@ -69,13 +69,23 @@ export function loadResultFx(root: HTMLElement, r: ArcadeResult): void {
 /** The match-end view: headline, summary, hero portraits and the Rematch / Change / Download actions. */
 export function resultsScreenView(r: ArcadeResult, onRematch: () => void, onChange: () => void): HTMLElement {
   const replay = r.replay;
+  const cards = heroesOf(r);
+  // Two players with the same hero: the cards look alike, so each says whose it is (the winner's card is first).
+  if (r.pick.local && r.pick.player === r.pick.enemy) {
+    const [a, b] = r.outcome === 'lose' ? [2, 1] : [1, 2];
+    cards.winner.name = `P${String(a)}: ${cards.winner.name}`;
+    cards.opponent.name = `P${String(b)}: ${cards.opponent.name}`;
+  }
   const view = arcadeResultsView({
     heading: r.pick.local ? LOCAL_HEADINGS[r.outcome] : OUTCOME_HEADINGS[r.outcome],
     summary: resultSummary(r),
-    ...heroesOf(r),
+    ...cards,
     ...(r.pick.local && r.outcome !== 'draw' ? { player: r.outcome === 'win' ? (1 as const) : (2 as const) } : {}),
     tone: r.outcome === 'draw' ? 'draw' : r.outcome === 'win' || r.pick.local ? 'win' : 'loss',
-    stats: r.rounds ? [`Rounds ${String(r.rounds[0])}-${String(r.rounds[1])}`] : [],
+    // Two players: the winner's card is on the left, so a bare "0-2" would read as the left card's 0.
+    stats: r.rounds
+      ? [r.pick.local ? `Rounds: P1 ${String(r.rounds[0])}, P2 ${String(r.rounds[1])}` : `Rounds ${String(r.rounds[0])}-${String(r.rounds[1])}`]
+      : [],
     onRematch,
     onChange,
     ...(replay ? { onDownload: () => downloadReplay(replay) } : {}),

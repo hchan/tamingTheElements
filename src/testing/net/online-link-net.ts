@@ -78,12 +78,12 @@ export class LinkNet {
   private stalls = 0;
   private readonly ctx;
 
-  constructor(seed: number, private readonly link: Conditions) {
+  constructor(seed: number, private readonly link: Conditions, options: { readonly chat?: boolean } = {}) {
     this.rng = seedSfc32(seed, 'links');
     this.core = new RelayCore(new InMemoryStore(() => this.h.clock.ms), {
       send: (id, text) => { this.queue(id, 'down', text); },
       close: (id, code) => { this.queue(id, 'down', undefined, code); },
-    });
+    }, options);
     let lcg = seed;
     this.ctx = { now: () => this.h.clock.ms, randomInt: (n: number) => { lcg = (Math.imul(lcg, 1103515245) + 12345) >>> 0; return lcg % n; } };
     const svc = this.h.svc;

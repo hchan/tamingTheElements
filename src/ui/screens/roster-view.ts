@@ -352,11 +352,13 @@ function bindInput(c: Ctx): void {
   const choose = (s: SideIx, fn: () => void): void => {
     if (!c.locked) on(s, fn);
   };
+  // Against the computer the one player's keys and pad act on the aimed team, as a tile click and the Random button do.
+  const teamFor = (s: SideIx): SideIx => (isLocal(c) ? s : c.aim);
   const handlers: PickInputHandlers = {
     move: (s, dx, dy) => { choose(s, () => { moveCursor(c, s, dx, dy); }); },
-    pick: (s) => { choose(s, () => { pickKey(c, s); }); },
-    cancel: (s) => { choose(s, () => { cancelPick(c, s); }); },
-    random: (s) => { choose(s, () => { randomPick(c, s); }); },
+    pick: (s) => { choose(s, () => { if (teamFor(s) === s) pickKey(c, s); else clickTile(c, c.cursor[s]); }); },
+    cancel: (s) => { choose(s, () => { cancelPick(c, teamFor(s)); }); },
+    random: (s) => { choose(s, () => { randomPick(c, teamFor(s)); }); },
     fight: () => { on(0, () => { c.o.fight(); }); },
     escape: () => undefined,
   };

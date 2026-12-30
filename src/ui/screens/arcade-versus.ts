@@ -79,6 +79,8 @@ interface PickViewOptions {
   readonly mine?: readonly string[];
   /** The partner assist variant chosen before, per hero id. */
   readonly assist?: Readonly<Record<string, number>>;
+  /** The computer fight's Team size from before two players were chosen (`KeptPick.soloSize`). */
+  readonly soloSize?: string;
   /** Called after every change with the picker as it now stands. */
   readonly onKeep?: (pick: KeptPick) => void;
   readonly onStart: (v: PickValues) => void;
@@ -426,14 +428,25 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
     more();
   };
   sync();
+  let soloSize = o.soloSize;
   form.addEventListener('change', (e) => {
     // Two players is a 3v3 duel by default (each brings three heroes); the Team select still offers 1v1 and 2v2.
-    if (e.target === f['mode'] && sel(f, 'mode').value === 'local') sel(f, 'size').value = '3';
+    // The computer fight gets its own size back, unless a size was chosen while two played.
+    if (e.target === f['mode']) {
+      const size = sel(f, 'size');
+      if (sel(f, 'mode').value === 'local') {
+        soloSize = size.value;
+        size.value = '3';
+      } else if (soloSize !== undefined) {
+        size.value = soloSize;
+        soloSize = undefined;
+      }
+    } else if (e.target === f['size']) soloSize = undefined;
     // A hero chosen through its (hidden) pulldown counts as picked.
     if (e.target instanceof HTMLSelectElement && (HERO_NAMES as readonly string[]).includes(e.target.name)) roster.confirm(e.target.name);
     sync();
     const board = isBoardOn(form, o.boardOption);
-    o.onKeep?.({ values: selectValues(form), mine: roster.mine(), assist: roster.assist(), ...(board === undefined ? {} : { board }) });
+    o.onKeep?.({ values: selectValues(form), mine: roster.mine(), assist: roster.assist(), ...(soloSize === undefined ? {} : { soloSize }), ...(board === undefined ? {} : { board }) });
     if (o.boardOption && e.target instanceof HTMLInputElement && e.target.id === o.boardOption.id) roster.announce(boardAnnouncement(o.boardOption, e.target.checked));
   });
   form.addEventListener('submit', (e) => {

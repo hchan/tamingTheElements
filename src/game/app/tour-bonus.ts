@@ -23,6 +23,18 @@ export function focusCardAction(view: HTMLElement): void {
   button?.focus({ preventScroll: true });
 }
 
+/** The card after a Survival run or a Ladder fight: focus on the mode just played, not the main button (Enter there would start the Daily Challenge). */
+export function focusPlayed(view: HTMLElement | undefined, id: 'tourSurvival' | 'tourLadder'): void {
+  const button = view?.querySelector<HTMLElement>(`#${id}`) ?? null;
+  settlePresses(button);
+  button?.focus({ preventScroll: true });
+}
+
+/** A stage card reached by itself from a fight or Bonus Stage: its Fight waits for the attack keys to rest. */
+export function settleStageFight(view: HTMLElement | undefined): void {
+  if (view?.id === 'tourStage') settlePresses(view.querySelector('#tourFight'));
+}
+
 /**
  * The Bonus Stage earned at `wins` tour wins, then its result card with the medal. Returns the stage's view and stop. A run
  * has three of them for four elements, so its `seed` says where the cycle starts.

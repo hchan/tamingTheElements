@@ -115,6 +115,51 @@ a.menuLink {
 .pauseDialog h2 {
   margin-top: 0;
 }
+/* The fight's key list beside the buttons; it goes under them in a narrow window. The width is set here: a shrink-to-fit
+   dialog came out too narrow and stacked the two, taller than a 720 px window. */
+.pauseDialogKeys {
+  width: min(64em, calc(100vw - 16px));
+  padding-block: 0.5em;
+}
+.pauseDialog.pauseDialogKeys > h2,
+.pauseDialog.pauseDialogKeys > p {
+  margin: 0 0 0.3em;
+}
+.pauseColumns {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 1.5em;
+}
+.pauseColumns > div {
+  flex: 0 0 12em;
+}
+#pauseKeys {
+  flex: 0 1 auto;
+  min-width: 0;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.72em;
+  line-height: 1.2;
+}
+@media (max-width: 820px) {
+  .pauseColumns {
+    flex-direction: column;
+    align-items: center;
+  }
+  .pauseColumns > div {
+    flex-basis: auto;
+    width: 14em;
+  }
+}
+#pauseKeys[hidden] {
+  display: none;
+}
+#pauseKeys th,
+#pauseKeys td {
+  padding: 0 0.5em;
+  vertical-align: top;
+}
 /* Short windows (640x360 is 200% zoom): tighter spacing, so less of the dialog is scrolled away at the larger sizes. */
 @media (max-height: 500px) {
   .pauseDialog {

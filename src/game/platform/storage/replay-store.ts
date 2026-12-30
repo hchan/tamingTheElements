@@ -21,7 +21,7 @@ export interface ReplayEntry extends StoredReplay {
 }
 
 export interface ReplayStore {
-  /** Adds a replay and drops the oldest beyond the cap. */
+  /** Adds a replay and drops the oldest beyond the cap, or more of the oldest when storage is full. */
   add(replay: ReplayFile): Promise<void>;
   /** Newest first. */
   list(): Promise<ReplayEntry[]>;
@@ -67,17 +67,43 @@ function connect(name: string): Db {
   return p;
 }
 
+const isQuota = (e: unknown): boolean => (e as { name?: unknown } | null)?.name === 'QuotaExceededError';
+
+/**
+ * Drops the oldest, then adds, in one transaction. While storage is full it drops one more each time; a failed attempt is
+ * rolled back, so a replay that cannot be saved at all costs none of the old ones.
+ */
+async function put(d: Awaited<Db>, record: StoredReplay, max: number): Promise<void> {
+  for (let extra = 0; ; extra++) {
+    const tx = d.transaction('replays', 'readwrite');
+    const done = tx.done;
+    done.catch(() => undefined); // awaited below; an attempt that fails earlier must not leave it unhandled
+    let kept = 0;
+    try {
+      const keys = await tx.store.getAllKeys();
+      const drop = Math.max(0, keys.length + 1 - max) + extra;
+      kept = keys.length - drop;
+      for (const k of keys.slice(0, drop)) await tx.store.delete(k);
+      await tx.store.add(record);
+      await done;
+      return;
+    } catch (e) {
+      try {
+        tx.abort();
+      } catch {
+        // already aborted by the failed request or commit
+      }
+      if (!isQuota(e) || kept <= 0) throw e;
+    }
+  }
+}
+
 /** Local-only IndexedDB store (its own database, so the save database is untouched). Used only when recording is enabled. */
 export function createReplayStore(now: () => number, max: number = MAX_REPLAYS, name: string = REPLAY_DB): ReplayStore {
   return {
     async add(replay) {
       try {
-        const d = await connect(name);
-        const tx = d.transaction('replays', 'readwrite');
-        await tx.store.add({ savedAt: now(), replay });
-        const keys = await tx.store.getAllKeys();
-        for (const k of keys.slice(0, Math.max(0, keys.length - max))) await tx.store.delete(k);
-        await tx.done;
+        await put(await connect(name), { savedAt: now(), replay }, max);
       } catch (e) {
         notify(REPLAY_NOT_SAVED);
         throw e;

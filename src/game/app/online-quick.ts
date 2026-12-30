@@ -29,7 +29,7 @@ import { createQuickRematch } from './online-quick-rematch';
 import type { OnlineChat } from './online-chat';
 import type { LobbyChatDock } from './lobby-chat-dock';
 import type { MountedLobby } from './online-lobby';
-import { handleQuickEvent, opponentLeft, startQuickArena, type QuickHost } from './online-quick-flow';
+import { handleQuickEvent, opponentLeft, sayResumed, startQuickArena, type QuickHost } from './online-quick-flow';
 import { mountQuickExtras } from './online-quick-mount';
 import type { QuickLobby } from './online-lobby-link';
 import { openQuickLive } from './online-quick-live';
@@ -80,6 +80,7 @@ class QuickScreen implements Screen, QuickHost {
   session: Session | undefined;
   /** The relay said the peer is disconnected; applied to the session (now, or on its first status if the arena is not up yet). */
   peerAway = false;
+  awayHeard: number | undefined;
   goneMatch = -1;
   ownLink: QuickHost['ownLink'] = 'up';
   reporter: MatchReporter | undefined;
@@ -240,7 +241,7 @@ class QuickScreen implements Screen, QuickHost {
   readonly onMatch = (e: MatchEvent, g: number, sameOpponent: boolean): void => {
     if (e.resumed || (this.current !== undefined && this.current.matchId === e.matchId)) {
       // The same match again after a reconnect: only the note goes away.
-      if (this.current !== undefined) this.view?.say(this.base);
+      if (this.current !== undefined) sayResumed(this);
       return;
     }
     // A new match: whatever was running (pick or play) is over, and so is a "busy" that overtook this start.
@@ -383,6 +384,13 @@ class QuickScreen implements Screen, QuickHost {
       this.dropMatch();
       this.find();
     }
+  };
+  /** The service refused the search after Play again: it still holds the old match (no result from them). Leave it: new socket. */
+  readonly searchAnew = (): void => {
+    const note = this.queueNote;
+    this.find();
+    this.queueNote = note;
+    if (this.state === 'connecting') this.set('connecting', note + CONNECTING_TEXT);
   };
   /** Same opponent first when the relay offers it (caps bit 2); else, and when that gives up, the normal queue. */
   private readonly again = (): void => { if (!this.rematch.again()) this.requeue(); };

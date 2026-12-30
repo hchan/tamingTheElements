@@ -320,7 +320,9 @@ export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMot
     const tick = view.tick;
     const base = { kind, ...look, mid: x + w / 2, dir, tick, reduced, col, onFighter };
     let alpha: number, drawn: number;
-    if (wasWarn && warnLeft <= 0) strikeTick = tick;
+    // True on the first frame of the strike only: a paused or held tick redraws many times.
+    const struck = wasWarn && warnLeft <= 0;
+    if (struck) strikeTick = tick;
     wasWarn = warnLeft > 0;
     if (warnLeft > 0) {
       warnTotal = Math.max(warnTotal, warnLeft);
@@ -343,7 +345,7 @@ export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMot
     const dust = kind === 3 && warnLeft <= 0 ? dustLook(tick - strikeTick, reduced) : null;
     if (dust) drawDust(g, glow, box, dust);
     rock = kind === 3 && warnLeft <= 0 ? box : undefined;
-    if (kind === 3 && warnLeft <= 0 && tick === strikeTick && !reduced) arena.cameras.main.shake(140, 0.004);
+    if (kind === 3 && struck && !reduced) arena.cameras.main.shake(140, 0.004);
     // The rockfall chip rides the stage-edge band like RIPTIDE and GUST (the clamp), so it never covers the ground marks.
     chip(warnLeft > 0 ? hazardLabel(kind, warnLeft) : '', x, kind === 3 ? -1e6 : y, w, alpha);
     markers.push({ kind, phase: warnLeft > 0 ? 'warn' : 'active', x, y, w, h, dir, alpha, chevrons: drawn, label: warnLeft > 0 ? hazardLabel(kind, warnLeft) : '', chip: chipProbe });

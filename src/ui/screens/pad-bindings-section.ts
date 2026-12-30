@@ -37,6 +37,9 @@ export const PAD_BINDINGS_HEADING_ID = 'padBindingsHeading';
 export const RESET_PAD_BINDINGS_ID = 'resetPadBindings';
 
 const POLL_MS = 50;
+/** A capture with a gamepad connected gives up after this: every button can be bound, so a pad has no other way out. */
+export const PAD_CAPTURE_MS = 8000;
+const WAIT_WORDS = `wait ${String(PAD_CAPTURE_MS / 1000)} seconds to cancel`;
 
 /**
  * Rows are named for a match from the menu; a fight started from the Garrison reads these two buttons differently (`ROW_CMDS` in
@@ -153,9 +156,13 @@ function padRow(
 }
 
 function captureStatus(label: string): string {
-  return pads().some((p) => p !== null)
-    ? `Press the new gamepad button for ${label}. Escape cancels.`
-    : `No gamepad detected. Connect one and press any button on it, then press the new button for ${label}. Escape cancels.`;
+  return padConnected()
+    ? `Press the new gamepad button for ${label}, or ${WAIT_WORDS}. Escape cancels too.`
+    : `No gamepad detected. Connect one and press any button on it, then press the new button for ${label}, or ${WAIT_WORDS}. Escape cancels too.`;
+}
+
+function padConnected(): boolean {
+  return pads().some((p) => p !== null);
 }
 
 function boundStatus(label: string, name: string, swappedWith: string | undefined): string {
@@ -166,7 +173,8 @@ function boundStatus(label: string, name: string, swappedWith: string | undefine
 
 /**
  * The gamepad part of the controls screen: one button per action; activate it (Enter or Space or a click), then press the
- * new button on the pad. Everything is announced in words through its own status region; Escape cancels, Tab leaves.
+ * new button on the pad. Everything is announced in words through its own status region; Escape cancels, Tab leaves, and it gives up by itself
+ * (PAD_CAPTURE_MS) for a player with only a gamepad.
  */
 export function padBindingsSection(onCaptureStart?: () => void, onChange?: () => void): PadSection {
   let stop: (() => void) | null = null;
@@ -177,7 +185,7 @@ export function padBindingsSection(onCaptureStart?: () => void, onChange?: () =>
   const help = el(
     'p',
     undefined,
-    'Choose an action, then press the new button on your gamepad. Escape cancels. A button used by another action is swapped with it.',
+    `Choose an action, then press the new button on your gamepad. To cancel, press Escape or wait ${String(PAD_CAPTURE_MS / 1000)} seconds. A button used by another action is swapped with it.`,
   );
   const status = statusEl('div', 'menuStatus');
   const { table, body } = buildTable();
@@ -220,6 +228,7 @@ export function padBindingsSection(onCaptureStart?: () => void, onChange?: () =>
     status.textContent = captureStatus(label);
     // Buttons already down when capture starts (the one that was just used to confirm) never count.
     let ignore: ReadonlySet<number> = heldButtons();
+    let waited = 0;
     const onKey = (e: KeyboardEvent): void => {
       if (e.code === 'Tab') {
         finish(btn.id);
@@ -236,7 +245,14 @@ export function padBindingsSection(onCaptureStart?: () => void, onChange?: () =>
       const polled = freshPadHit(ignore, heldButtons());
       ignore = polled.ignore;
       const hit = polled.hit;
-      if (hit === undefined) return;
+      if (hit === undefined) {
+        // Not counted while there is no gamepad: the player may still be plugging one in.
+        if (padConnected()) waited += POLL_MS;
+        if (waited < PAD_CAPTURE_MS) return;
+        status.textContent = `No button pressed. ${label} is unchanged.`;
+        finish(btn.id);
+        return;
+      }
       const r = padBind(getPadOverrides(), id, hit);
       save(r.overrides);
       const name = padButtonLabel(hit);

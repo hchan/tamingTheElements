@@ -76,7 +76,7 @@ export async function launchOnlineArena(o: OnlineArenaOptions): Promise<OnlineAr
     setup,
     arcadeView: (arena, v, alpha) => {
       sound = arena.audio;
-      watchTouch(buttons, v);
+      watchTouch(buttons, v, side);
       mountAimIndicator(arena, v, alpha);
       mountArenaPan(arena, v, alpha, () => getPrefs().reduceMotion, alpha);
       mountBattleSound(arena, v); // the synth cues a local fight has

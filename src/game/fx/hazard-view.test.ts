@@ -201,8 +201,9 @@ function stage(kind: number, p1 = 'pax', p2 = 'pax', opts: { y?: number; reduced
   const events = { on: (_e: string, f: () => void) => { handlers.push(f); return events; }, once: () => events, off: () => events };
   const text: unknown = new Proxy({}, { get: (_o, p) => (p === 'width' || p === 'displayWidth' ? 120 : p === 'height' || p === 'displayHeight' ? 36 : () => text) });
   let made = 0;
+  let shakes = 0;
   const arena = {
-    events, cameras: { main: { shake: () => undefined, zoom: 1, worldView: { x: 0, y: 0, width: 1920, height: 720 } } }, scale: { width: 1280, height: 720 },
+    events, cameras: { main: { shake: () => { shakes++; }, zoom: 1, worldView: { x: 0, y: 0, width: 1920, height: 720 } } }, scale: { width: 1280, height: 720 },
     add: { graphics: () => recorder(made++ === 0 ? gLog : glowLog), text: () => text },
     registry: { get: (k: string) => opts.registry?.[k], set: () => undefined },
   } as unknown as Phaser.Scene;
@@ -220,7 +221,8 @@ function stage(kind: number, p1 = 'pax', p2 = 'pax', opts: { y?: number; reduced
     const [, x = 0, y = 0, w = 0, h = 0] = view.arcade()?.hazard ?? [];
     return { x, y, w, h };
   };
-  return { world, field, gLog, glowLog, frame, toWarn, hazard, marker: () => hazardState(arena)?.[0] };
+  const redraw = (): void => { for (const f of handlers) f(); };
+  return { world, field, gLog, glowLog, frame, redraw, shakes: () => shakes, toWarn, hazard, marker: () => hazardState(arena)?.[0] };
 }
 
 const argsOf = (log: readonly Call[], name: string): readonly (readonly number[])[] => log.filter((c) => c[0] === name).map((c) => c[1]);
@@ -382,5 +384,16 @@ describe('the strike look ends with the harm (hazard-warnings-match-hits-1225)',
   it.each([[false], [true]])('the rockfall dust plays all its ticks although the hazard is gone sooner (reduced motion %s)', (reduced) => {
     expect(HAZARD_ACTIVE_TICKS[EARTH]).toBeLessThan(DUST_TICKS);
     expect(afterStrike(EARTH, reduced).dustAges).toEqual(Array.from({ length: DUST_TICKS }, (_, i) => i));
+  });
+});
+
+describe('rockfall strike shake on a frozen tick', () => {
+  it('shakes once, however many frames redraw the strike tick (pause, replay viewer held)', () => {
+    const m = stage(EARTH);
+    m.toWarn();
+    for (let i = 0; i < 3000 && m.shakes() === 0; i++) m.frame();
+    expect(m.shakes()).toBe(1);
+    for (let i = 0; i < 60; i++) m.redraw();
+    expect(m.shakes()).toBe(1);
   });
 });
