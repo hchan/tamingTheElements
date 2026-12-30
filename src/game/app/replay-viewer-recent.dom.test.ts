@@ -225,3 +225,20 @@ describe('replay viewer screen', () => {
     });
   });
 });
+
+describe('a replay chosen while a file is still being read', () => {
+  it('stays open when the file arrives', async () => {
+    mount({ replays: { list: () => Promise.resolve([{ replay: replayOf(SIM_VERSION, 40) }]) } as unknown as ReplayStore });
+    await flush();
+    let arrive = (): void => undefined;
+    const text = new Promise<string>((done) => { arrive = () => { done(JSON.stringify(replayOf(SIM_VERSION, 20))); }; });
+    const input = $<HTMLInputElement>('replayFile');
+    Object.defineProperty(input, 'files', { value: [{ size: 100, text: () => text }], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    [...host.querySelectorAll('button')].find((b) => b.textContent.startsWith('#1'))?.click();
+    await flush();
+    arrive();
+    await flush();
+    expect(h.created.map((g) => (g.launch.playback?.replay.header as { tickCount: number }).tickCount)).toEqual([40]);
+  });
+});

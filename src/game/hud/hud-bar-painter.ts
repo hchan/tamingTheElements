@@ -5,6 +5,7 @@ import { HUD_INK, barGrain } from './hud-math';
 import { lifeTicks, readyGlow, superRimLayers } from './arcade-hud';
 import { MAX_COLOR, REST_COLOR, barFill, criticalPulse, dashSegments, grimHealthColor, healthCue, shade, fillSegments, type BarGeometry, type HudCharacter } from './bars';
 import { LOW_FLASH_AT, TRAIL_COLOR, lifeFill, stepTrail, type Trail } from './slim-hud';
+import { isPauseDialogOpen } from '../a11y/pause-dialog';
 import type { HudFlags } from './hud-ctx';
 
 /** Bar track and thin frame: ash-black, not pure black. */
@@ -37,7 +38,9 @@ export class HudBarPainter {
   drawTrail(gfx: Phaser.GameObjects.Graphics, g: BarGeometry, c: HudCharacter): void {
     const t = this.trails.get(c.id) ?? { v: c.hp, hold: 0 };
     this.trails.set(c.id, t);
-    const v = stepTrail(t, c.hp, c.maxHp, this.flags.reduceMotion, this.flags.frameMs);
+    // The pause screen stops the fight, so it stops the ghost too: it is still there to read after Resume.
+    const paused = typeof document !== 'undefined' && isPauseDialogOpen();
+    const v = stepTrail(t, c.hp, c.maxHp, this.flags.reduceMotion, paused ? 0 : this.flags.frameMs);
     if (c.dead || v <= c.hp || c.maxHp <= 0) return;
     const w = g.maxX - g.minX;
     const l0 = Math.ceil(w * Math.max(0, c.hp) / c.maxHp);
