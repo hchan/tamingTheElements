@@ -313,6 +313,8 @@ export class Board extends Phaser.Scene {
   private repaint(): void {
     if (this.model === undefined) return;
     const { items, held } = frameStep(this.model, { held: [], pressed: [], nowMs: 0, width: this.scale.width, height: this.scale.height, points: this.points });
+    // The fight's Arena may have widened the game, and it stays so: the floor and panels move with the squares.
+    if (this.heldText !== undefined && this.caption !== undefined) this.art?.layout(this.scale.width, this.scale.height, this.heldText, this.caption);
     this.paint(items, held);
   }
 
