@@ -118,8 +118,8 @@ describe('a file that is not a replay', () => {
     expect(replayTextRefusal('This is not a replay file.', '[1]', 1)).toBe('This is not a replay file.');
   });
 
-  it('keeps the reason for a file that has a header', () => {
-    expect(replayTextRefusal('The replay has an invalid seed.', '{"header":{}}', 1)).toBe('The replay has an invalid seed.');
-    expect(replayTextRefusal('The file is not valid JSON.', '{"a', 1)).toBe('The file is not valid JSON.');
+  it('calls a file with a header damaged, without the parser detail', () => {
+    expect(replayTextRefusal('The replay has an invalid seed.', '{"header":{}}', 1)).toBe('This replay is damaged, so it cannot be played.');
+    expect(replayTextRefusal('The file is not valid JSON.', '{"a', 1)).toBe('This is not a replay file, or it is damaged.');
   });
 });

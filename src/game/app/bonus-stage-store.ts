@@ -14,16 +14,21 @@ export const NO_REWARDS: BonusRewards = { gold: 0, silver: 0, bronze: 0 };
 
 const count = (n: unknown): number => (typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 9999 ? n : 0);
 
-/** Saved rewards; zeros when absent, corrupt or storage throws. */
-export function loadRewards(storage: Pick<Storage, 'getItem' | 'setItem'> | undefined): BonusRewards {
+/** The rewards in `storage` itself, without a tester run's page-memory ones; zeros when absent, corrupt or storage throws. */
+export function savedRewards(storage: Pick<Storage, 'getItem'> | undefined): BonusRewards {
   try {
-    const o: unknown = JSON.parse(tester.recordStorage(storage)?.getItem(BONUS_KEY) ?? '');
+    const o: unknown = JSON.parse(storage?.getItem(BONUS_KEY) ?? '');
     if (typeof o !== 'object' || o === null) return NO_REWARDS;
     const r = o as Record<string, unknown>;
     return { gold: count(r['gold']), silver: count(r['silver']), bronze: count(r['bronze']) };
   } catch {
     return NO_REWARDS;
   }
+}
+
+/** Rewards as this page sees them: a tester run's own over the saved ones. */
+export function loadRewards(storage: Pick<Storage, 'getItem' | 'setItem'> | undefined): BonusRewards {
+  return savedRewards(tester.recordStorage(storage));
 }
 
 /** A grant's outcome: the totals that are on disk, and false when the new medal did not get there. */

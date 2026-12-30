@@ -93,8 +93,11 @@ export function trainingSession(
   /** What the running match was started with; a panel choice back to it needs no new one. */
   let running = { hitStun, ghost };
   let drop = (): void => undefined;
+  /** "Reset position" waiting for Resume: no later choice may call that fresh match off. */
+  let resetWaiting = false;
   const launch = (): void => {
     drop();
+    resetWaiting = false;
     running = { hitStun, ghost };
     run(trainingLaunch(pick, seed, { mode, clip, ...(ghost ? { ghost: ghost() } : {}), onDummy: (d) => { dummy = d; }, infiniteMeter: () => infinite, ...(hitStun ? { forceHitStun: true } : {}), ...(onScene ? { onScene } : {}), ...(onCommands ? { onCommands } : {}), onResult: launch, onRestart: launch }));
   };
@@ -104,7 +107,7 @@ export function trainingSession(
     drop = afterPause(launch);
   };
   const changed = (): void => {
-    if (isPauseDialogOpen() && hitStun === running.hitStun && ghost === running.ghost) drop();
+    if (isPauseDialogOpen() && !resetWaiting && hitStun === running.hitStun && ghost === running.ghost) drop();
     else relaunch();
   };
   return {
@@ -132,6 +135,9 @@ export function trainingSession(
       ghost = make;
       changed();
     },
-    reset: relaunch,
+    reset: () => {
+      resetWaiting = true;
+      relaunch();
+    },
   };
 }

@@ -95,4 +95,64 @@ describe('replay viewer messages', () => {
     await chooseFile(JSON.stringify({ ...real, inputs: [[1 << 17, real.header.tickCount], real.inputs[1]] }));
     expect(line()).toBe('The replay contains inputs this game does not allow.');
   });
+
+  it.each([
+    ['a rule this build does not know', withHeader({ flags: 'futureRule' }), 'This replay is damaged, so it cannot be played.'],
+    ['a header with a bad number', withHeader({ seed: -1 }), 'This replay is damaged, so it cannot be played.'],
+    ['a team with a hero nobody has', withHeader({ setup: { ...real.header.setup, p1: [{ character: 'gone', xp: 0 }] } }), 'This replay is damaged, so it cannot be played.'],
+    ['text that was cut short', '{"header":', 'This is not a replay file, or it is damaged.'],
+  ])('refuses %s in plain words, from a file and from pasted text', async (_name, json, words) => {
+    mount();
+    await chooseFile(json);
+    expect(line()).toBe(words);
+    $(REPLAY_STATUS_ID).textContent = '';
+    await paste(json);
+    expect(line()).toBe(words);
+    expect(h.created).toHaveLength(0);
+  });
+});
+
+describe('replay viewer: Pause while a replay is loading', () => {
+  /** What the new playback was told when it took the buttons, as the Arena does once it has loaded. */
+  const attach = (n: number): boolean[] => {
+    const paused: boolean[] = [];
+    h.created[n]?.launch.playback?.attach({ setSpeed: () => undefined, setPaused: (p) => paused.push(p), step: () => undefined });
+    return paused;
+  };
+
+  it('starts paused when Pause was pressed while the game was loading', async () => {
+    mount();
+    await chooseFile(JSON.stringify(real));
+    $('replayPause').click();
+    expect(attach(0)).toEqual([true]);
+  });
+
+  it('starts paused when Pause was pressed while the file was still being read', async () => {
+    mount();
+    const reading = chooseFile(JSON.stringify(real));
+    $('replayPause').click();
+    await reading;
+    expect(attach(0)).toEqual([true]);
+  });
+
+  it('starts playing when Play followed Pause', async () => {
+    mount();
+    await chooseFile(JSON.stringify(real));
+    $('replayPause').click();
+    $('replayPlay').click();
+    expect(attach(0)).toEqual([]);
+  });
+
+  it('forgets the Pause for the next replay chosen and for Restart', async () => {
+    mount();
+    await chooseFile(JSON.stringify(real));
+    attach(0);
+    $('replayPause').click();
+    await chooseFile(JSON.stringify(real));
+    expect(attach(1)).toEqual([]);
+    $('replayPause').click();
+    $('replayRestart').click();
+    await flush();
+    expect(attach(2)).toEqual([]);
+  });
 });
