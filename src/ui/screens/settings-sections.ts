@@ -14,6 +14,7 @@ import { isDamaged, type SaveStore } from '../../game/platform/storage/save-stor
 import { safeLocalStorage } from '../../game/platform/storage/local-save-store';
 import { announceLater, el, statusEl } from '../dom';
 import { askConfirm } from '../in-page-dialog';
+import { sayIfNoChooser } from '../file-choice';
 
 export const RECORD_PLAYTESTS_ID = 'recordPlaytests';
 
@@ -106,6 +107,7 @@ export function transferControls(
   importBtn.addEventListener('click', () => {
     fileInput.click();
   });
+  sayIfNoChooser(importBtn, (text) => { status.textContent = text; });
 
   if (withExport) box.append(exportBtn);
   box.append(importBtn, fileInput, status);

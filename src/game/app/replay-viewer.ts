@@ -1,5 +1,6 @@
 import { SIM_VERSION, TICK_MS, type ReplayFile } from '@core/menu-index';
 import { el } from '@ui/dom';
+import { sayIfNoChooser } from '@ui/file-choice';
 import { entryState, keepWatched } from '@ui/history-entry';
 import { backTarget } from '@ui/keyboard';
 import type { Screen } from '@ui/screens/screen';
@@ -162,6 +163,7 @@ function buildBar(
   status.id = REPLAY_STATUS_ID;
   status.setAttribute('role', 'status');
   status.textContent = REPLAY_PROMPT;
+  sayIfNoChooser(input, (text) => { status.textContent = text; });
   // Visible progress (frame counter) is not a live region: it updates every frame.
   const progress = el('span');
   progress.id = 'replayProgress';
