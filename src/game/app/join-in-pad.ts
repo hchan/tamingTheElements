@@ -116,7 +116,11 @@ export function watchJoinPads(screen: JoinPadScreen): () => void {
     if (screen.phase() !== 'picking') choosing = undefined;
     const mine = pads.find((p) => p.index === choosing?.index);
     const covered = screenCovered();
-    if (mine && !covered && !dialogUp(screen.root)) choosing?.drive?.(mine);
+    if (choosing && !covered && !dialogUp(screen.root)) {
+      // Unplugged: nobody is left to choose or leave, and Player 1's pad cannot close a second pad's picker.
+      if (mine) choosing.drive?.(mine);
+      else screen.cancel();
+    }
     for (const p of pads) {
       const down = p.buttons[PAD_START]?.pressed === true;
       const pressed = down && start.get(p.index) !== true;

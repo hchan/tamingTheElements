@@ -7,7 +7,9 @@ import { damageNumbersControl } from './settings-damage-numbers';
 import { settingsHeaderRows } from './settings-title';
 import { ARCADE_PREVIEW } from '../../game/platform/arcade-setting';
 import {
+  OS_A11Y_QUERIES,
   applyPrefsToSave,
+  getPrefs,
   readOsPrefs,
   resolvePrefs,
   savedPrefs,
@@ -134,6 +136,8 @@ function checkbox(
   input.type = 'checkbox';
   input.name = name;
   input.id = id;
+  // The default is what the box showed, so Save can tell a box the player changed (see `readForm`).
+  input.defaultChecked = checked;
   input.checked = checked;
   input.setAttribute('aria-describedby', `${id}-hint`);
   const lab = el('label', undefined, label);
@@ -165,16 +169,49 @@ function accessibilityGroup(save: SaveV2): HTMLElement {
   return set;
 }
 
+/** While Settings is open the system setting may change: untouched boxes follow it. Returns the remover. */
+function followSystem(root: () => HTMLElement | null): () => void {
+  if (typeof window.matchMedia !== 'function') return () => undefined;
+  // Partial: a stubbed or old MediaQueryList has no listeners.
+  type Query = Partial<Pick<MediaQueryList, 'addEventListener' | 'removeEventListener'>>;
+  const queries: Query[] = OS_A11Y_QUERIES.map((q) => window.matchMedia(q));
+  const follow = (): void => {
+    const prefs = getPrefs();
+    for (const name of ['reduceMotion', 'highContrast'] as const) {
+      const box = root()?.querySelector<HTMLInputElement>(`input[name=${name}]`);
+      if (box && box.checked === box.defaultChecked) box.defaultChecked = box.checked = prefs[name];
+    }
+  };
+  for (const q of queries) q.addEventListener?.('change', follow);
+  return () => {
+    for (const q of queries) q.removeEventListener?.('change', follow);
+  };
+}
+
 function readForm(form: HTMLFormElement): SettingsForm {
   const data = new FormData(form);
   const get = (k: keyof SettingsForm): string => {
     const v = data.get(k);
     return typeof v === 'string' ? v : '';
   };
+  // Only a changed box is a choice; an untouched one only shows the system setting (`followSystem`).
+  const changed: { reduceMotion?: boolean; highContrast?: boolean } = {};
+  for (const name of ['reduceMotion', 'highContrast'] as const) {
+    const box = form.querySelector<HTMLInputElement>(`input[name=${name}]`);
+    if (box && box.checked !== box.defaultChecked) changed[name] = box.checked;
+  }
+  return { displaySettings: get('displaySettings'), ...changed };
+}
+
+/**
+ * The choices the player changed on this screen. An untouched one is left as saved now: another tab may have imported or
+ * saved since the form was drawn.
+ */
+function changedOnly(opened: SettingsForm, now: SettingsForm): SettingsForm {
   return {
-    displaySettings: get('displaySettings'),
-    reduceMotion: data.has('reduceMotion'),
-    highContrast: data.has('highContrast'),
+    displaySettings: now.displaySettings === opened.displaySettings ? '' : now.displaySettings,
+    ...(now.reduceMotion !== opened.reduceMotion && { reduceMotion: now.reduceMotion }),
+    ...(now.highContrast !== opened.highContrast && { highContrast: now.highContrast }),
   };
 }
 
@@ -214,6 +251,7 @@ function submitHandler(
   isAlive: () => boolean,
 ): (e: Event) => void {
   let inFlight = false;
+  const opened = readForm(form);
   // The line is at the top of the form and Save is in a bar that follows the player down.
   const failed = (words: string): void => {
     status.textContent = words;
@@ -223,7 +261,7 @@ function submitHandler(
     e.preventDefault();
     if (inFlight) return;
     inFlight = true;
-    const values = readForm(form);
+    const values = changedOnly(opened, readForm(form));
     const touch = touchShown ? readTouchForm(form) : readTouchLayout();
     // Apply onto the freshest stored save (an import or another tab may have changed it) and never
     // write when it could not be read: that would replace real progress with an empty save.
@@ -338,7 +376,8 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
       const page = el('div', 'menuPage');
       node = page;
       container.append(page);
-      offTab = installTabWrap(() => node);
+      const offs = [installTabWrap(() => node), followSystem(() => node)];
+      offTab = () => { for (const off of offs) off(); };
       // One heading node for the whole screen: the router focuses it, so replacing it later would drop focus to the body.
       const heading = el('h1', 'heading', 'Settings');
       screenBackdrop(heading, 'settings');

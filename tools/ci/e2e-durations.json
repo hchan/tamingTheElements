@@ -8,7 +8,7 @@
     "a11y-features.spec.ts": { "sec": 38, "tests": 10, "srcTests": 10 },
     "a11y-focus.spec.ts": { "sec": 1, "tests": 1, "srcTests": 1 },
     "a11y-trap.spec.ts": { "sec": 9, "tests": 1, "srcTests": 1 },
-    "a11y.spec.ts": { "sec": 29, "tests": 5, "srcTests": 5 },
+    "a11y.spec.ts": { "sec": 29, "tests": 5, "srcTests": 6 },
     "ability-fx.spec.ts": { "sec": 50, "tests": 8, "srcTests": 4 },
     "action-bar-groups.spec.ts": { "sec": 17, "tests": 2, "srcTests": 1 },
     "all-screens-fit-viewport.spec.ts": { "sec": 20, "tests": 0, "srcTests": 1 },

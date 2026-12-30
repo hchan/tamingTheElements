@@ -8,7 +8,7 @@ import { decodeFrame } from '../net/ws/wire';
 import { createSaveStore } from '../platform/storage/create-save-store';
 import type { ArenaLaunch } from '../scenes/launch';
 import { OnlineWorld, type Player } from './online-links-kit';
-import { CHECKING_TEXT, netStatusText, OPPONENT_LEFT_TEXT, resetRestMemory } from './online-quick-model';
+import { CHECKING_TEXT, netStatusText, OPPONENT_AWAY_TEXT, OPPONENT_LEFT_TEXT, resetRestMemory } from './online-quick-model';
 import { WALL } from './online-quick-kit';
 
 /**
@@ -164,6 +164,22 @@ describe('Online: a player leaves mid-fight and a frame is lost', () => {
     await t.w.run(30_000);
     expect(t.b.said).not.toContain(LEFT);
     expect(t.b.text).toBe(OPPONENT_LEFT_TEXT);
+    expect(await record()).toEqual({ wins: 0, losses: 0 });
+  });
+
+  it.each(WAYS)('$name while still checking, the other already in the arena: they are told at once, not of a dropped connection', async ({ leave }) => {
+    const t = await readying([]);
+    await t.w.until('their arena', () => !!t.b.arena, 5000);
+    expect([t.a.arena, t.a.text]).toEqual([undefined, CHECKING_TEXT]);
+    leave(t);
+    await t.w.run(1000);
+    expect(t.b.said).not.toContain(OPPONENT_AWAY_TEXT);
+    expect(t.b.text).toBe(OPPONENT_LEFT_TEXT);
+    expect([t.b.arena, t.b.can('quickAgain')]).toEqual([undefined, true]);
+    await t.w.run(1000);
+    t.b.click('quickAgain'); // at once, while the service still holds the old match
+    await t.w.run(2000);
+    expect(t.b.text).toContain('Looking for an opponent');
     expect(await record()).toEqual({ wins: 0, losses: 0 });
   });
 

@@ -122,6 +122,16 @@ describe('World Tour in a tab left behind', () => {
     expect($('tourResume').textContent).toContain(stageOf(6));
   });
 
+  it('Back from Challenges shows the run as the other tab left it, not as it was on arriving', () => {
+    otherTabSaves(FIRST);
+    mount();
+    $('tourChallenges').click();
+    otherTabSaves(AHEAD);
+    $('tourChallengesBack').click();
+    expect($('tourResume').textContent).toContain(stageOf(6));
+    expect(stored()?.stage).toBe(5);
+  });
+
   it('a run the other tab forgot is not brought back', () => {
     otherTabSaves(FIRST);
     mount();
@@ -129,6 +139,32 @@ describe('World Tour in a tab left behind', () => {
     $('tourResumeRun').click();
     expect(stored()).toBeUndefined();
     expect(document.getElementById('tourPick')).not.toBeNull();
+  });
+});
+
+describe('a drawn World Tour fight', () => {
+  it('still says why on the defeat card after a reload, once, and a later defeat does not', async () => {
+    otherTabSaves(FIRST);
+    mount();
+    $('tourResumeRun').click();
+    await startFight();
+    m.results[0]?.(result('draw' as 'loss'));
+    const drawn = async (): Promise<void> => {
+      expect(document.querySelectorAll('#tourLost .gaveUpNote')).toHaveLength(1);
+      await vi.waitFor(() => { expect($('tourLost').textContent).toContain('a draw counts as a defeat'); });
+    };
+    await drawn();
+    for (const s of rigs.splice(0)) s.unmount();
+    document.body.replaceChildren();
+    mount();
+    $('tourResumeRun').click();
+    await drawn();
+    m.results.length = 0;
+    $('tourContinue').click();
+    await startFight();
+    m.results[0]?.(result('loss'));
+    expect($('tourLost').textContent).toContain('Defeat at Stage 1');
+    expect(document.querySelector('.gaveUpNote')).toBeNull();
   });
 });
 
@@ -152,6 +188,14 @@ describe('Ladder in a tab left behind', () => {
     recordClimbRung(SEASON, 9);
     await fight('win');
     expect(climbRung(SEASON)).toBe(10);
+  });
+
+  it('the open card shows the rung the other tab reached', () => {
+    open();
+    expect($('tourChallengesCard').textContent).toContain('Rung 1 of 20');
+    recordClimbRung(SEASON, 9);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'tte.climb' }));
+    expect($('tourChallengesCard').textContent).toContain('Rung 9 of 20');
   });
 
   it('keeps a rung the other tab reached while this fight was going on', async () => {

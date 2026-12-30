@@ -1,6 +1,7 @@
 import type { TourKeyChip } from '@ui/screens/tour';
 import { ARCADE_SNAG_SLOT } from '@core/index';
 import { leadAbilityNames } from './lead-names';
+import { cleanseKey, snagKeys } from './first-run-hint';
 import { actionKeyOrUnbound as key, codeLabel, type Bindings } from '../platform/input/bindings';
 
 /** The Tour stage card's first-run Controls row (QA r66); the in-fight card keeps first-run-hint's lines. */
@@ -27,7 +28,7 @@ export function tourKeysDesktop(b: Bindings, lead: string | undefined, snag: boo
   // The lead's own Snag box shows both keys (its slot key and C); a teammate's Snag is a bare C, flagged as hero-dependent.
   const slotChip = (slot: 0 | 1): TourKeyChip => {
     const k = key(b, slot === 0 ? 'slot1' : 'slot2');
-    return leadSnagSlot === slot ? { keys: [k, key(b, 'capture')], action: 'Snag' } : { keys: [k], action: names[slot] };
+    return leadSnagSlot === slot ? { keys: [...snagKeys(b, slot === 0 ? 'slot1' : 'slot2')].reverse(), action: 'Snag' } : { keys: [k], action: names[slot] };
   };
   const teammateSnag = snag && leadSnagSlot === undefined;
   const arrowsToo = DIRS.every((d) => b[d].includes(ARROW_CODE[d]));
@@ -42,7 +43,7 @@ export function tourKeysDesktop(b: Bindings, lead: string | undefined, snag: boo
       { keys: [key(b, 'dash')], action: 'Dash' },
       { keys: [key(b, 'guard')], action: 'Guard (hold)' },
       { keys: [key(b, 'super')], action: 'Super' },
-      { keys: [key(b, 'cleanse')], action: 'Cleanse' },
+      { keys: [cleanseKey(b)], action: 'Cleanse' },
       { keys: [key(b, 'run'), 'Tab'], action: 'Run' },
       { keys: [key(b, 'slot3'), key(b, 'slot4')], action: 'Tag' },
     ],

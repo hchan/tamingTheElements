@@ -1,7 +1,7 @@
 import { BEFORE_RELOAD_EVENT } from '../../game/platform/reload-advice';
 
 /**
- * What each hero picker (Versus, World Tour) showed last. Leaving a screen (a hero drill, Help, Back) builds its picker again,
+ * What each hero picker (Versus, World Tour, Online) showed last. Leaving a screen (a hero drill, Help, Back) builds its picker again,
  * and it must come back as it was left. Kept in memory; only
  * the game's own Reload page button (the way out of a loading failure) writes it to the tab's session storage, read back once.
  */
@@ -18,7 +18,7 @@ export interface KeptPick {
   readonly board?: boolean;
 }
 
-type Picker = 'versus' | 'tour';
+type Picker = 'versus' | 'tour' | 'online';
 
 const CARRY_KEY = 'tte.keptPick';
 

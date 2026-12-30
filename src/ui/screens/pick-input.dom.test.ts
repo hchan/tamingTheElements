@@ -258,6 +258,26 @@ describe('pick-input pad slots stay pinned to Gamepad.index', () => {
     frame();
     expect(calls).toEqual(['pick1']);
   });
+  it.each([['A', 0], ['B', 1], ['Start', 9]])('%s held as a plugged-back pad appears does nothing until pressed again', (_, button) => {
+    off();
+    const padA = { ...mkPad(), index: 0 };
+    pads = [padA, null];
+    off = create(handlers());
+    frame();
+    pads = [null, null];
+    frame();
+    const back = { ...mkPad(), index: 0 };
+    press(back, button, true);
+    pads = [back, null];
+    frame();
+    frame();
+    expect(calls).toEqual([]);
+    press(back, button, false);
+    frame();
+    press(back, button, true);
+    frame();
+    expect(calls).toHaveLength(1);
+  });
   it('a pad that comes back under another index keeps its side', () => {
     off();
     const padA = { ...mkPad(), index: 0 };

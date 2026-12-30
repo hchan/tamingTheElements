@@ -68,6 +68,8 @@ export type LobbyEvent =
   | { readonly t: 'tick'; readonly nowMs: number }
   | { readonly t: 'host'; readonly nowMs: number; readonly name: string; readonly element: number; readonly pingHint: number }
   | { readonly t: 'rehost'; readonly nowMs: number }
+  /** My display name changed: a listed game carries the old one until it is opened again. */
+  | { readonly t: 'rename'; readonly nowMs: number; readonly name: string }
   | { readonly t: 'leave'; readonly nowMs: number }
   /** The socket dropped and is being dialled again: nothing listed can be joined until `relinked`. */
   | { readonly t: 'unlinked'; readonly nowMs: number }
@@ -110,6 +112,7 @@ export function lobbyStep(s: LobbyState, e: LobbyEvent, cfg: LobbyConfig): Lobby
     case 'tick': return onTick(s, e.nowMs, cfg);
     case 'host': return host(s, { name: e.name, element: e.element, pingHint: e.pingHint }, cfg);
     case 'rehost': return s.lastHost && s.expired ? host(s, s.lastHost, cfg) : { state: s, send: [] };
+    case 'rename': return renamed(s, e.name, e.nowMs, cfg);
     case 'leave': {
       if (!s.hosted && !s.opening) return { state: s, send: [] };
       const stale = s.opening && !s.hosted ? s.staleCreates + 1 : s.staleCreates;
@@ -130,6 +133,18 @@ function host(s: LobbyState, h: HostRequest, cfg: LobbyConfig): LobbyStep {
   if (!live(s) || s.hosted || s.opening || s.joining) return { state: s, send: [] };
   const f = encodeRoomOpen({ element: h.element, flags: cfg.flags, pingHint: h.pingHint, name: nameBytes(h.name) });
   return f ? { state: { ...s, opening: true, openingPrivate: false, expired: false, issue: undefined, lastHost: h }, send: [f] } : { state: { ...s, issue: 'name-rejected' }, send: [] };
+}
+
+/** A listed game nobody is joining is left and opened again; while the link is down, `relinked` picks the new name up. */
+function renamed(s: LobbyState, name: string, nowMs: number, cfg: LobbyConfig): LobbyStep {
+  if (!s.lastHost || s.match || s.lastHost.name === name) return { state: s, send: [] };
+  const h: HostRequest = { ...s.lastHost, name };
+  const st: LobbyState = { ...s, lastHost: h };
+  const listed = (s.opening && !s.openingPrivate) || (s.hosted?.private === false && !s.hosted.peerJoined);
+  if (!listed || !live(s)) return { state: st, send: [] };
+  const left = lobbyStep(st, { t: 'leave', nowMs }, cfg);
+  const opened = host(left.state, h, cfg);
+  return { state: opened.state, send: [...left.send, ...opened.send] };
 }
 
 /** A listed game is opened again on the new socket; a private one cannot keep its code, so it reads as expired. */

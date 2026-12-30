@@ -48,6 +48,8 @@ export class FlowState {
   writtenTo: 'real' | 'throwaway' | undefined;
   /** Chapter whose objectives the last result met (so the results screen can point at Current Objectives), or undefined. */
   objectivesChapter: number | undefined;
+  /** The last fight was played on a save that another has since replaced, so it was not added. */
+  otherSave = false;
   failedOnce = false;
 }
 

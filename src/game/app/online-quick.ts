@@ -94,6 +94,7 @@ class QuickScreen implements Screen, QuickHost {
     void this.ladder(m, this.side, winner).then((l) => { if (g === this.gen && this.current === m) showRankRow(this.view?.root ?? document.body, l); });
   }
   private onPageHide: (() => void) | undefined;
+  private onPageShow: ((e: PageTransitionEvent) => void) | undefined;
   chat: OnlineChat | undefined;
   private dock: LobbyChatDock | undefined;
   private myName: string | undefined;
@@ -306,7 +307,7 @@ class QuickScreen implements Screen, QuickHost {
       onAsk: () => { this.liveWanted = true; this.startLive(); this.checkBuild(); },
       name: this.nameNow,
       dock: () => this.dock,
-      outdated: this.outdated,
+      outdated: this.outdated, rest: this.failWith,
       adopt: (c, e) => {
         if (g !== this.gen) { c.close(); return; }
         this.live = undefined;
@@ -409,6 +410,8 @@ class QuickScreen implements Screen, QuickHost {
     this.gen++;
     if (this.onPageHide) window.removeEventListener('pagehide', this.onPageHide);
     this.onPageHide = undefined;
+    if (this.onPageShow) window.removeEventListener('pageshow', this.onPageShow);
+    this.onPageShow = undefined;
     if (this.state === 'queued') this.client?.leaveQueue();
     // Read before the concede changes the session's status; this screen's callbacks are already off.
     if (concedes(this) && this.current !== undefined) void this.ladder(this.current, this.side, 1 - this.side);
@@ -442,7 +445,7 @@ class QuickScreen implements Screen, QuickHost {
     this.liveWanted = false;
     this.view = createQuickView({ find: this.find, cancel: this.cancel, ready: this.ready, retry: this.retry, reload: () => { window.location.reload(); }, again: this.again, leave: this.leave, report: this.saveReport });
     container.append(this.view.root);
-    const x = mountQuickExtras({ view: this.view, deps: this.deps, nameNow: this.nameNow, setName: (n) => { this.myName = n; } });
+    const x = mountQuickExtras({ view: this.view, deps: this.deps, nameNow: this.nameNow, setName: (n) => { this.myName = n; this.lobby?.rename(); this.live?.rename?.(); } });
     this.offTab = x.offTab;
     this.dock = x.dock;
     this.chat = x.chat;
@@ -461,6 +464,13 @@ class QuickScreen implements Screen, QuickHost {
       this.client?.close();
     };
     window.addEventListener('pagehide', this.onPageHide);
+    // Back from another site can show this page again as it was, its sockets closed by the lines above: start it afresh.
+    this.onPageShow = (e) => {
+      if (!e.persisted) return;
+      this.teardown();
+      this.mount(container);
+    };
+    window.addEventListener('pageshow', this.onPageShow);
   }
 
   unmount(): void { this.teardown(); }

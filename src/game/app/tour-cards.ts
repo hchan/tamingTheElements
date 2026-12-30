@@ -9,12 +9,13 @@ import { resultBackdrop } from '@ui/screens/select-backdrop';
 import { applyBackdrop } from '../platform/splash-art';
 import { getPrefs } from '../platform/a11y/prefs';
 import { plural } from '../platform/text';
+import { showReason } from './gave-up-note';
 import { wireMatchEndMontage } from './vs-montage-wire';
 import { ARCADE_RACES, DEFAULT_PICK, partner2For, partnerFor } from './arcade-pick';
 import { anySnag, firstRunSeen } from './first-run-hint';
 import { tourKeysDesktop } from './tour-controls';
 import { tourPadChips } from './pad-hints';
-import { padUsed } from '../platform/input/pad-used';
+import { padInHand } from '../platform/input/pad-used';
 import { currentStage, locationName, matchSeed } from './tour-match';
 import { TOUR_CONTINUES, TOUR_STAGES, buildTour, useContinue, type TourRun, type TourStage } from './tour-model';
 import { tourTitleCard } from './tour-title-card';
@@ -53,7 +54,7 @@ export function stageCard(r: TourRun, stage: TourStage, n: string, onFight: () =
       // Last, so enhanceStage's index fallbacks still match. The Tour has no in-fight card: the keys are named here, once.
       ...(firstRunSeen()
         ? []
-        : [{ key: 'controls', label: 'Controls', rows: padUsed() ? tourPadChips(r.hero[0]) : tourKeysDesktop(getBindings(), r.hero[0], anySnag(r.hero)) }]),
+        : [{ key: 'controls', label: 'Controls', rows: padInHand() ? tourPadChips(r.hero[0]) : tourKeysDesktop(getBindings(), r.hero[0], anySnag(r.hero)) }]),
     ],
     actions: [{ id: 'tourFight', label: 'Fight', onClick: onFight }],
   });
@@ -177,6 +178,7 @@ export function lostCard(r: TourRun, n: string, onContinue: () => void, onGiveUp
     ],
   });
   if (!none) askTwice(view, onGiveUp);
+  if (r.drawn) showReason(view, { outcome: 'draw' }); // also after a reload
   return view;
 }
 

@@ -52,7 +52,7 @@ export async function startHoldFront(opts: HoldFrontOptions): Promise<HoldFront>
     client.on('close', () => sockets.delete(client));
     client.on('error', () => client.destroy());
     client.pause(); // buffer client bytes until the upstream is connected
-    const deadline = Date.now() + holdMs;
+    const deadline = performance.now() + holdMs;
     let counted = false;
     let timer: NodeJS.Timeout | undefined;
     const release = (): void => {
@@ -89,7 +89,7 @@ export async function startHoldFront(opts: HoldFrontOptions): Promise<HoldFront>
       up.once('error', () => {
         up.destroy();
         if (client.destroyed) return;
-        if (Date.now() >= deadline) {
+        if (performance.now() >= deadline) {
           client.destroy();
           return;
         }

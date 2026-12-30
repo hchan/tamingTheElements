@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { frameStep, newBoardFrameModel, swallowHeldDir, type BoardFrameModel, type FrameInput } from '../app/board-frame';
 import { enableDemoPowerPoints } from '../app/board-demo-points';
-import { cancel, newCursor } from '../app/board-cursor';
+import { cancel, dirFromPad, newCursor } from '../app/board-cursor';
 import { BoardAiTurn, isAiTurn } from '../app/board-ai-turn';
 import { BoardKeys, watchLostKeyUps } from '../app/board-held';
 import { boardTakesKey, holdEscape, leaveControl } from '../app/board-keys';
@@ -14,8 +14,9 @@ import { BoardArt, hudStyle } from './board-art';
 import { resolutionOf } from '../boot/viewport';
 import { isMeta } from '../input/key-map';
 import { readPads } from './arena-faults';
-import { padUsed } from '../platform/input/pad-used';
+import { noteDevice, padInHand } from '../platform/input/pad-used';
 import { finishFight } from '../app/board-fight';
+import { holdLine, pointLine } from '../app/board-controller';
 import { boardLine } from '../app/board-lines';
 import { boardCardLayout, boardResultCard, type BoardCardLayout, fitCard } from '../app/board-result-card';
 import { boardEndCard, boardEndLayout, endChoice, newGameSeed, openMenu } from '../app/board-end-card';
@@ -29,6 +30,7 @@ import { getPrefs } from '../platform/a11y/prefs';
 import { probeContest } from '../app/board-probe';
 import { powerBannerFrame, powerBannerSide } from '../app/board-power-banner';
 import { Announcer, createLiveRegion, isBoardCursorLine, type LiveRegion } from '../a11y/announcer';
+import { SLEPT_MS } from '../platform/wake-watch';
 
 /** The card stays at least this long before a key dismisses it, and at most this long. */
 const CARD_MIN_MS = 300;
@@ -79,6 +81,8 @@ export class Board extends Phaser.Scene {
   /** The card on screen (a fight's result, or the end of the game); input waits on it. */
   private cardText: Phaser.GameObjects.Text | undefined;
   private cardAt: number | undefined;
+  /** Wall clock at the last frame. */
+  private seenAt = 0;
   /** Plays a board fight in the Arena; replaceable in tests (`runBoardFight` is the headless one). */
   fightRunner: BoardFightRunner = arenaFightRunner(this);
   /** Split flash on a contest start: its own Graphics, the start time and the band. */
@@ -111,9 +115,10 @@ export class Board extends Phaser.Scene {
     else this.keys.up(e.code);
   };
 
-  /** Window blur: Phaser resets its own keys without a keyup, so drop ours too. */
+  /** Window blur: Phaser resets its own keys without a keyup, so drop ours too. A result card gets its full time again. */
   private readonly onBlur = (): void => {
     this.keys.blur();
+    this.cardAt = undefined;
   };
 
   /** `urgent` (a contest start, the give-up question) is spoken at once: the Board sleeps under the fight before a queued line's turn. */
@@ -165,7 +170,10 @@ export class Board extends Phaser.Scene {
 
   create(run: BoardRun): void {
     this.open(run);
-    this.greeting = run.resumed === true ? boardLine({ kind: 'resumed', round: run.state.round, yours: !isAiTurn(run) }) : NEW_GAME_LINE;
+    // Nothing on the board shows the Nexus count, so a resumed game says it (only one side can be on the Nexus).
+    this.greeting = run.resumed === true
+      ? [boardLine({ kind: 'resumed', round: run.state.round, yours: !isAiTurn(run) }), holdLine(run, 0, true) ?? holdLine(run, 1, true)].filter((l) => l !== undefined).join(' ')
+      : NEW_GAME_LINE;
     this.gfx = this.add.graphics();
     this.labels = new PieceLabelPool(this);
     this.flashGfx = this.add.graphics().setDepth(10);
@@ -226,12 +234,18 @@ export class Board extends Phaser.Scene {
     const pads = readPads();
     let pressed = this.keys.drain();
     let pad = this.boardPad(pads);
+    // The Board holds the pad, so the menus do not note it.
+    if (pad !== undefined && (pad.pressed.length > 0 || dirFromPad(...(pad.axes ?? [0, 0])) !== undefined)) noteDevice('pad');
     // A contest is waiting for its fight: nothing on the board moves until the result is in.
     if (this.fighting) return;
     if (this.greeting !== undefined) {
       this.events.emit('board-line', this.greeting);
       this.greeting = undefined;
     }
+    // A sleep may send no event; a gap in the wall clock gives the card its full time again, as a blur does.
+    const now = Date.now();
+    if (now - this.seenAt >= SLEPT_MS) this.cardAt = undefined;
+    this.seenAt = now;
     if (this.cardText !== undefined) {
       this.cardAt ??= time;
       if (time - this.cardAt < CARD_MIN_MS) return;
@@ -368,9 +382,9 @@ export class Board extends Phaser.Scene {
       attackerHp: attackerWins ? hp : 0, defenderHp: attackerWins ? 0 : hp, band: fight.stage, ...(gaveUp ? { gaveUp } : {}),
     });
     const won = boardLine({ kind: 'fight-won', winner: card.winner.hero, loser: card.loser.hero, health: card.hpLeft });
-    this.events.emit('board-line', card.gaveUp ? `${GAVE_UP_LINE} ${won}` : won);
+    this.events.emit('board-line', [card.gaveUp ? GAVE_UP_LINE : undefined, won, attackerWins ? pointLine(this.points, move, fight.attackerHero) : undefined, holdLine(this.model.run, mover.side)].filter((l) => l !== undefined).join(' '));
     const k = resolutionOf(this);
-    this.showCard(boardCardLayout(card, this.scale.width / k, this.scale.height / k, padUsed()));
+    this.showCard(boardCardLayout(card, this.scale.width / k, this.scale.height / k, padInHand()));
   }
 
   /** The end of the game: who won, why, and the two choices. */

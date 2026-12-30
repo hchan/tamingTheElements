@@ -1,4 +1,4 @@
-import { SimEventKind, StatusId, SUPER_SPECS, TrapKind, TrapReason, type SimEvent } from '@core/index';
+import { CHIME_OWNER, SimEventKind, StatusId, SUPER_SPECS, TrapKind, TrapReason, type SimEvent } from '@core/index';
 import { ffSet } from '../platform/ff-list';
 import { codeLabel } from '../platform/input/bindings';
 import { getPadOverrides, padButtonFor, padButtonLabel } from '../platform/input/pad-bindings';
@@ -218,6 +218,8 @@ function trapAnnouncement(e: SimEvent, teamOf: (entity: number) => number, heroI
   const reason = e['reason'] ?? TrapReason.overlap;
   if (reason === TrapReason.doused) return { key: `${side}Doused`, text: `${who} ${name} doused.`, important: false, low: true };
   if (reason === TrapReason.broken) return { key: `${side}Broken`, text: `${who} ${name} broken.`, important: false, low: true };
+  // A Resonance Chime always rings when its time is up (both rings), so it never just expires.
+  if (reason === TrapReason.timeout && hero === CHIME_OWNER && e['trap'] === TrapKind.gust) return undefined;
   if (reason === TrapReason.timeout) return own ? { key: `${side}Expired`, text: `${who} ${name} expired.`, important: false, low: true } : undefined;
   return { key: `${side}Triggered`, text: `${who} ${name} triggered.`, important: false, low: true };
 }
@@ -362,8 +364,8 @@ export class Announcer {
   readonly meterBars: number[] = [0, 0];
   private lastSent = Number.NEGATIVE_INFINITY;
   private readonly lastByKey = new Map<string, number>();
-  /** When a heal was last reported, spoken or not (see `say`). */
-  private lastHeal = Number.NEGATIVE_INFINITY;
+  /** When each heal line was last reported, spoken or not (see `say`); two players have a line each. */
+  private readonly lastHeal = new Map<string, number>();
   private queue: Announcement[] = [];
   /**
    * The Board square last read out, so going back to it is silent only while it is still the newest one heard. Told apart by
@@ -386,10 +388,10 @@ export class Announcer {
 
   say(a: Announcement): void {
     const t = this.now();
-    if (a.key === 'healed') {
+    if (a.key.startsWith('healed')) {
       // A water patch or a mend heals about once a second: read the steady heal once, again only after a quiet repeat window.
-      const heard = this.lastHeal;
-      this.lastHeal = t;
+      const heard = this.lastHeal.get(a.key) ?? Number.NEGATIVE_INFINITY;
+      this.lastHeal.set(a.key, t);
       if (this.queue.some((q) => q.key === a.key)) return;
       if (this.lastByKey.has(a.key) && t - heard < this.repeat) return;
     }

@@ -26,6 +26,8 @@ interface RosterOptions {
   readonly sides: readonly [readonly string[], readonly string[]];
   /** Called after the model wrote the selects (dispatches the form's change event). */
   readonly changed: () => void;
+  /** A pick that changed nothing (team full, hero already on it), with the reason, so the screen can show it. */
+  readonly refused?: (reason: string) => void;
   /** Starts the match (the Fight! button or key). */
   readonly fight: () => void;
   /** A picker built again: the selects whose hero the player had chosen (the rest start as suggestions). */
@@ -75,8 +77,6 @@ interface Ctx {
   aim: SideIx;
   /** Index (grid order) of the hero the panel shows. */
   focus: number;
-  /** True while a cursor key moves focus to a tile (the tile's focus handler must not move a cursor then). */
-  moving: boolean;
   seeded: boolean;
   locked: boolean;
   /** Who plays at the last draw (undefined before the first). */
@@ -222,8 +222,10 @@ function refresh(c: Ctx): void {
 
 /** Applies a model result: writes the selects and announces it. */
 function applied(c: Ctx, s: SideIx, r: model.LockResult, id: string): boolean {
-  announce(c, r.ok ? `${sideName(c, s)} picked ${shortName(id)} for slot ${String(r.index + 1)}.` : r.message.replace(id, shortName(id)));
+  const msg = r.ok ? `${sideName(c, s)} picked ${shortName(id)} for slot ${String(r.index + 1)}.` : r.message.replace(id, shortName(id));
+  announce(c, msg);
   if (r.ok) writeBack(c);
+  else c.o.refused?.(msg);
   refresh(c);
   return r.ok;
 }
@@ -276,9 +278,8 @@ function moveCursor(c: Ctx, s: SideIx, dx: number, dy: number): void {
   const id = c.order[next];
   const tile = c.tiles[next];
   if (tile) {
-    c.moving = true;
-    tile.focus({ preventScroll: true });
-    c.moving = false;
+    // Keyboard focus is Player 1's: Enter presses whatever has it.
+    if (s === 0) tile.focus({ preventScroll: true });
     tile.scrollIntoView({ block: 'nearest' });
   }
   if (id) announce(c, `${sideName(c, s)}: ${raceLabel(id)}`);
@@ -388,7 +389,7 @@ function decorateTile(t: HTMLButtonElement, i: number, ctx: () => Ctx): void {
   // Keyboard focus and the WASD cursor stay together: tabbing to a tile puts Player 1's cursor on it.
   t.addEventListener('focus', () => {
     const c = ctx();
-    if (!c.moving && c.cursor[0] !== i) {
+    if (c.cursor[0] !== i) {
       c.cursor[0] = i;
       c.focus = i;
       refresh(c);
@@ -416,7 +417,7 @@ export function rosterView(o: RosterOptions): RosterView {
   // DOM order = screen order (stack 1, grid, panel, stack 2); the CSS grid areas place them.
   node.append(stacks[0].el, heroes.grid, panel.node, stacks[1].el, live);
   const c: Ctx = {
-    o, assist: new Map(Object.entries(o.assist ?? {})), teams: [model.createTeam(0), model.createTeam(0)], closed: new Map(), cursor: [0, Math.min(1, heroes.order.length - 1)], aim: 0, focus: 0, moving: false, seeded: false, locked: false, local: undefined,
+    o, assist: new Map(Object.entries(o.assist ?? {})), teams: [model.createTeam(0), model.createTeam(0)], closed: new Map(), cursor: [0, Math.min(1, heroes.order.length - 1)], aim: 0, focus: 0, seeded: false, locked: false, local: undefined,
     order: heroes.order, tiles: heroes.tiles, columns: heroes.columns, stacks, panel, live, node,
   };
   bindInput(c);

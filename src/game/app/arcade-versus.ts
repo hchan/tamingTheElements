@@ -35,6 +35,7 @@ import type { ArcadeResult } from './arcade-setup';
 import { LEVEL_LABELS, heroesOf, loadResultFx, resultsScreenView } from './arcade-results-view';
 import { destroyGame, type GameHandle } from './game-handle';
 import { seedForStage } from './tour-match';
+import { describeByCard, settlePresses } from './settle-presses';
 import { wireMatchEndMontage, wireVsMontage } from './vs-montage-wire';
 import { canJoinIn, joinedPick, mountJoinIn, type JoinInPlace } from './join-in-screen';
 import { notePlayerTwoKey, startsOnPad } from '../platform/input/pad-join';
@@ -307,7 +308,10 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     // Join-in from the results: a second player presses the join key, picks a hero, and the rematch starts with them on the AI's side.
     if (view && canJoinIn(r.pick)) offJoin = joinIn(view, epoch, r.pick, undefined, 'results');
     // The primary action takes focus (not the heading), and a held Enter or Space must not auto-repeat into Rematch.
-    view?.querySelector<HTMLElement>(`#${ARCADE_REMATCH_ID}`)?.focus({ preventScroll: true });
+    const rematch = view?.querySelector<HTMLElement>(`#${ARCADE_REMATCH_ID}`) ?? null;
+    settlePresses(rematch); // the card follows the fight by itself: a mashed attack key must not Rematch
+    if (view) describeByCard(view, rematch, '.matchEndWord, .matchEndSummary');
+    rematch?.focus({ preventScroll: true });
     listenEscape(blockActionRepeat);
   };
 
@@ -326,6 +330,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
   function startBattle(seed?: number): void {
     const battle = el('div');
     battle.id = 'battle';
+    if (lastPick.local) battle.dataset['twoPlayers'] = ''; // ui/pad-nav: the loading screen's Back is both pads'
     show(battle);
     const mine = epoch;
     const off = showLoadingOrWebglError(battle, deps, lastPick);

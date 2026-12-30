@@ -26,6 +26,11 @@ const OT_PULSE: Kinds['otPulse'] = 82;
 /** `SnagEvent.rooted` and `TrapReason.overlap` (a trap that caught a foe), as numbers. */
 const SNAG_ROOTED = 0;
 const TRAP_OVERLAP = 0;
+const SPIKE_TRAP = 3;
+
+/** A root that follows its owner's own spike trap going off in the same ticks is that trap's bite (Ashen Maw), not a Snag rope. */
+const isTrapBite = (snag: SimEvent, batch: readonly SimEvent[]): boolean =>
+  batch.some((o) => o.kind === TRAP_TRIGGERED && o['trap'] === SPIKE_TRAP && o.sourceId === snag.sourceId && o.tick === snag.tick && o.seq < snag.seq);
 
 /** The round card stays 1.2 s (view ticks, the sim's ROUND_END_TICKS; tests/repo/round-result-ticks-drift.test.ts pins them equal) so "ROUND 2" then has the whole 1.4 s intro; the match card holds until the results screen replaces it. */
 export const RESULT_TICKS = 60;
@@ -120,7 +125,7 @@ export class ResultTally {
       }
     } else if (e.kind === SNAG) {
       const freeze = this.freezes.record(e, batch);
-      if (!freeze && e['reason'] === SNAG_ROOTED && teamOf(e['id'] ?? -1) === 1 - this.me) this.add((t) => t.snags++);
+      if (!freeze && !isTrapBite(e, batch) && e['reason'] === SNAG_ROOTED && teamOf(e['id'] ?? -1) === 1 - this.me) this.add((t) => t.snags++);
     } else if (e.kind === TRAP_TRIGGERED) {
       // `team` is the trap owner's; only one that caught a foe counts.
       if (e['team'] === this.me && e['reason'] === TRAP_OVERLAP) this.add((t) => t.traps++);

@@ -51,6 +51,8 @@ let joiner: PadRef | undefined;
 let joined: { readonly two: PadRef | undefined; readonly oneByPad: boolean } | undefined;
 /** Where the run of pad presses stood when Player 2 last used their keys on the hero picker; undefined while they have not. */
 let twoKeyed: number | undefined;
+/** The seats of the last two-player fight, for its Rematch or Restart; until the hero picker or another join replaces them. */
+let kept: PadSeats | undefined;
 
 const playsWith = (): Device | undefined => (switched ? 'pad' : (one ?? before));
 
@@ -187,9 +189,11 @@ export function confirmPadJoin(): void {
   joined = { two: joiner, oneByPad: !(joiner && joiner.index === lent) && playerOneUsesPad() };
   joiner = undefined;
   lent = undefined;
+  kept = undefined;
 }
 
 export function forgetJoinedPad(): void {
+  kept = undefined;
   joined = undefined;
   twoKeyed = undefined;
 }
@@ -199,8 +203,16 @@ export function notePlayerTwoKey(): void {
   twoKeyed = pressMark();
 }
 
-/** The seats a two-player fight starts with: Player 2's when they joined by pad, else none (first pad, second pad). */
-export const playerTwoSeats = (): PadSeats => new Map(joined?.two ? [[1, joined.two]] : []);
+/**
+ * The seats a two-player fight starts with: those of the fight before it on these teams, else Player 2's when they joined by pad,
+ * else none (first pad, second pad).
+ */
+export const playerTwoSeats = (): PadSeats => new Map(kept?.size ? kept : joined?.two ? [[1, joined.two]] : []);
+
+/** A two-player fight's seats, filled in as it is played. */
+export function keepSeats(seats: PadSeats): void {
+  kept = seats;
+}
 
 /** Whether a player of a two-player fight arrived holding a gamepad. */
 export const cameByPad = (side: number): boolean => (joined ? (side === 1 ? joined.two !== undefined : joined.oneByPad) : padUsed());

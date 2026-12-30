@@ -51,6 +51,8 @@ export interface QuickLobby {
   readonly holder: HTMLElement;
   /** My own game is open in this list (`stop` closes it); absent while there is only the button that asks for the list. */
   readonly hosting?: () => boolean;
+  /** The player's name changed (MountedLobby.rename). */
+  readonly rename?: () => void;
   /** Ends the list; closes its socket unless a match took it over. */
   readonly stop: () => void;
 }
@@ -88,6 +90,8 @@ export function startQuickLobby(o: QuickLobbyOptions): QuickLobby {
     if (e.t === 'closed') { fail(e.failure); return; }
     // Host or Join refused because this page's game is older than the service's: polling on would not help.
     if (e.t === 'error') { if (failureView(e.failure).state === 'update') fail(e.failure); return; }
+    // Switched off: the list, Host and Find an opponent all go until it wakes (docs/ONLINE-PROTOCOL.md, resting).
+    if (e.t === 'resting') { fail(e.failure); return; }
     if (e.t === 'reconnecting') { mounted?.unlink(); return; }
     // A new socket holds none of my game. A resumed one does not get here: it has a match, which follows.
     if (e.t === 'reconnected') { if (!e.resumed) mounted?.relink(); return; }
@@ -111,6 +115,7 @@ export function startQuickLobby(o: QuickLobbyOptions): QuickLobby {
   return {
     holder,
     hosting: () => mounted?.hosting() ?? false,
+    rename: () => { mounted?.rename(); },
     stop() {
       if (failed) return;
       over = true;

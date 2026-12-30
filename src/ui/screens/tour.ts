@@ -1,5 +1,5 @@
 import type { CharacterId } from '@core/index';
-import { asWritten, el, jumpToFightChip, markMoreBelow } from '../dom';
+import { disableHandingKeys, asWritten, el, jumpToFightChip, markMoreBelow } from '../dom';
 import { select } from './arcade-versus';
 import { faceUrl } from './hero-panel';
 import { heroSelectBackdrop } from './hero-select-backdrop';
@@ -339,7 +339,7 @@ export function tourPickView(o: TourPickOptions): HTMLElement {
     roster.refresh();
     heroSelectBackdrop(page, fields['hero1']?.value ?? ''); // splash art follows the lead hero
     const missing = roster.empties();
-    start.disabled = missing > 0;
+    disableHandingKeys(start, missing > 0, random);
     hint.hidden = missing === 0;
     hint.textContent = missing === 0 ? '' : missing === NAMES.length ? 'Pick 3 heroes' : `Pick ${String(missing)} more hero${missing === 1 ? '' : 'es'}`;
     more();

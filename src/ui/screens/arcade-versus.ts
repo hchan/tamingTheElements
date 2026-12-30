@@ -3,7 +3,7 @@ import { CHARACTERS } from '@core/menu-index';
 import { cap } from '../../game/platform/text';
 import { STAGE_ELEMENT_LIST } from '../../game/platform/splash-art';
 import { codeLabel, getBindings, type Bindings, type GameAction } from '../../game/platform/input/bindings';
-import { el, jumpToFightChip, markMoreBelow } from '../dom';
+import { disableHandingKeys, el, jumpToFightChip, markMoreBelow } from '../dom';
 import { heroSelectBackdrop } from './hero-select-backdrop';
 import { selectValues, type KeptPick } from './kept-pick';
 import { leadBackdrop } from './select-backdrop';
@@ -381,6 +381,8 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
     ...(o.assist ? { assist: o.assist } : {}),
     difficulty: (side) => (side === 0 && !sel(f, 'handicap').disabled ? (o.handicapDifficulty?.(sel(f, 'handicap').value) ?? 1) : 1),
     changed: () => form.dispatchEvent(new Event('change')),
+    // Shown where the Fight line is; the next change to the picker puts that line back.
+    refused: (reason) => { fightHint.textContent = reason; fightHint.hidden = false; },
     // click(), not form.requestSubmit(): Safari before 16 has none. A disabled button ignores it.
     fight: () => { start.click(); },
   });
@@ -400,9 +402,11 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
     // A board run draws both teams and the computer plays the other side: every choice it ignores is off while the toggle is ticked.
     const board = isBoardOn(form, o.boardOption) === true;
     const { size } = syncFields(form, f, board);
-    // A resumed Board game keeps its own AI level, so that choice is off too.
+    // A resumed Board game keeps its own AI level, named on the Board line, so the picker's is off and out of sight.
     const resumes = o.boardOption?.resumes === true;
     for (const n of [...BOARD_IGNORES, 'level']) sel(f, n).closest('.settingsOption')?.toggleAttribute('data-locked', board && (n !== 'level' || resumes));
+    const levelRow = sel(f, 'level').closest<HTMLElement>('.settingsOption');
+    if (levelRow && board && resumes) levelRow.style.display = 'none';
     roster.setLocked(board);
     random.disabled = board;
     const local = !board && f['mode']?.value === 'local';
@@ -420,7 +424,7 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
     for (const r of refreshers) r();
     roster.refresh();
     const empty = roster.empties();
-    start.disabled = !board && empty > 0;
+    disableHandingKeys(start, !board && empty > 0, random);
     start.textContent = board ? 'Start' : 'Fight!';
     jump.textContent = board ? 'Jump to Start' : 'Jump to Fight';
     fightHint.hidden = board || empty === 0;

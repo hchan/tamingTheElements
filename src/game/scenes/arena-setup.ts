@@ -39,7 +39,7 @@ export function createSceneAudio(scene: Phaser.Scene): ArenaAudio | undefined {
     gestures: counted(window),
     storage: safeLocalStorage(),
   });
-  return arena && mgr.context ? holdUntilFocus(arena, mgr.context) : arena;
+  return arena && mgr.context ? holdWhenShownUnfocused(holdUntilFocus(arena, mgr.context), mgr.context) : arena;
 }
 
 type HeldContext = AudioContextLike & { suspend?(): Promise<void> };
@@ -63,6 +63,28 @@ function holdUntilFocus(arena: ArenaAudio, ctx: HeldContext): ArenaAudio {
   target.addEventListener('focus', release);
   void ctx.suspend?.().catch(() => undefined);
   return { audio: arena.audio, dispose: () => { off(); arena.dispose(); } };
+}
+
+/** Phaser's own wait before it resumes the sound of a tab shown again. */
+const SHOWN_RESUME_MS = 100;
+
+/**
+ * Phaser resumes the sound of a tab shown again, focused or not (the window uncovered while another app has the keys): hold
+ * it again. Its listener is older than this one, so of the two equal waits its resume runs first.
+ */
+function holdWhenShownUnfocused(arena: ArenaAudio, ctx: HeldContext): ArenaAudio {
+  if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return arena;
+  const doc = counted(document);
+  let wait: ReturnType<typeof setTimeout> | undefined;
+  const shown = (): void => {
+    if (document.hidden) return;
+    clearTimeout(wait);
+    wait = setTimeout(() => {
+      if (!document.hasFocus()) void ctx.suspend?.().catch(() => undefined);
+    }, SHOWN_RESUME_MS);
+  };
+  doc.addEventListener('visibilitychange', shown);
+  return { audio: arena.audio, dispose: () => { doc.removeEventListener('visibilitychange', shown); clearTimeout(wait); arena.dispose(); } };
 }
 
 /**

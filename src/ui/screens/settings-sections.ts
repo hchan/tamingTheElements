@@ -34,7 +34,14 @@ function download(file: { filename: string; text: string }): void {
 
 const LOCAL_ONLY_NOTE =
   'Not in the export: World Tour and Board progress, best scores, volume, game speed, damage numbers, playtest recording, ' +
-  'gamepad buttons and deadzone.';
+  'gamepad buttons and deadzone, on-screen buttons, finished lessons, your Online name and chat settings.';
+
+/** A save that has just replaced the old one (import, new save) takes effect now, not at the next reload. */
+export function applySaveChoices(save: SaveV2): void {
+  applyUiScale(save.displaySettings);
+  applyA11y(save);
+  setBindings(parseBindings(save.keyBindings));
+}
 
 /**
  * Export save / Import save buttons with a status line for validation errors.
@@ -78,13 +85,12 @@ export function transferControls(
     void file
       .text()
       .then((text) =>
-        runImport(store, text, () => askConfirm('Overwrite your save?', 'Importing will overwrite your current save. Continue?', 'Overwrite save')),
+        // A slow file can arrive after the player has left: no question over another screen, and nothing is imported.
+        runImport(store, text, () => box.isConnected && askConfirm('Overwrite your save?', 'Importing will overwrite your current save. Continue?', 'Overwrite save')),
       )
       .then((out) => {
         if (out.status === 'imported') {
-          applyUiScale(out.save.displaySettings);
-          applyA11y(out.save);
-          setBindings(parseBindings(out.save.keyBindings));
+          applySaveChoices(out.save);
           onImported(out.save);
         } else {
           status.textContent = out.status === 'error' ? out.message : 'Import cancelled.';
@@ -118,9 +124,7 @@ export function startOverControls(store: SaveStore, onDone: (save: SaveV2, note:
     status.textContent = `Could not start a new save. ${detail}`;
   };
   const show = (save: SaveV2, note: string): void => {
-    applyUiScale(save.displaySettings);
-    applyA11y(save);
-    setBindings(parseBindings(save.keyBindings));
+    applySaveChoices(save);
     onDone(save, note);
   };
   const start = async (): Promise<void> => {

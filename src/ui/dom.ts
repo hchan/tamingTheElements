@@ -133,6 +133,13 @@ export function markMoreBelow(box: HTMLElement): () => void {
   return update;
 }
 
+/** Sets `disabled`; a button greyed out while it held the keys hands them to `fallback`, not to the page. */
+export function disableHandingKeys(button: HTMLButtonElement, off: boolean, fallback: HTMLElement): void {
+  const held = document.activeElement === button;
+  button.disabled = off;
+  if (held && off) fallback.focus();
+}
+
 /**
  * Keyboard "Jump to Fight" chip shared by the Versus and World Tour pickers: build it as the first control of the form (first Tab
  * stop; CSS shows it only while focused); activating it focuses the first enabled control of `targets` (Fight, else Random).

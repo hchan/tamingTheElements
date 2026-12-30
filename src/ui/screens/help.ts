@@ -20,7 +20,7 @@ import {
   lessons,
   MODES_COPY,
   PRACTICE_COPY,
-  PICKER_STEPS,
+  pickerSteps,
   actionBarKeys,
 } from './help-guide';
 import { helpBackdrop } from './help-backdrop';
@@ -126,8 +126,10 @@ const HELP_SECTIONS: readonly { readonly label: string; readonly id: string }[] 
 function focusHeading(t: HTMLElement): void {
   const calm = getPrefs().reduceMotion;
   t.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
-  t.setAttribute('tabindex', '-1');
-  t.focus({ preventScroll: true });
+  // A section heading hands focus to its <summary>, so Enter and Space open and close it; the page title has none.
+  const sum = t.closest('summary');
+  if (!sum) t.setAttribute('tabindex', '-1');
+  (sum ?? t).focus({ preventScroll: true });
 }
 
 function jumpNav(): HTMLElement {
@@ -188,12 +190,8 @@ function movedNote(b: Bindings): HTMLElement {
   ok.type = 'button';
   ok.addEventListener('click', () => {
     dismissKeysMovedNote();
-    // The focused button is about to leave the DOM; park focus on the section heading, not <body>.
-    const h = document.getElementById('helpLessonsHeading');
-    if (h) {
-      h.setAttribute('tabindex', '-1');
-      h.focus({ preventScroll: true });
-    }
+    // The focused button is about to leave the DOM; park focus on the section's summary, not <body>.
+    document.getElementById('helpLessonsHeading')?.closest('summary')?.focus({ preventScroll: true });
     note.remove();
   });
   note.append(' ', ok);
@@ -272,7 +270,7 @@ function arenaSection(): HTMLElement {
 /** Picking a team, including taking a hero back out. */
 function pickerSection(): HTMLElement {
   const ol = el('ol', 'helpSteps');
-  for (const t of PICKER_STEPS) ol.append(el('li', undefined, t));
+  for (const t of pickerSteps()) ol.append(el('li', undefined, t));
   return collapsible('helpPanel helpPicker', 'helpPickerHeading', 'Choosing your heroes', false, [ol]);
 }
 

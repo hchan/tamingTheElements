@@ -38,6 +38,7 @@ describe('hero lesson done', () => {
     expect(isHeroLessonDone('a', bad)).toBe(false);
     expect(() => { markHeroLessonDone('a', bad); }).not.toThrow();
     expect(() => { markHeroLessonDone('a', undefined); }).not.toThrow();
-    expect(isHeroLessonDone('a', undefined)).toBe(false);
+    // With storage blocked the mark is held by the page, like the other flags.
+    expect(isHeroLessonDone('a', undefined)).toBe(true);
   });
 });

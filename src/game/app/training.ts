@@ -14,7 +14,7 @@ import { ComboTracker } from './training-combo';
 import { cycleDrill, DrillTracker, type Drill } from './training-drills';
 import { assistFrameData, LastCastTracker, superFrameData, teamHyperFrameData, type AssistRules, type TeamHyperRules } from './training-frame-data';
 import { DEFAULT_PICK, type ArcadePick } from './arcade-pick';
-import type { FrameData } from './training-panel-model';
+import type { FrameData, TrainingPanelState } from './training-panel-model';
 import { CancelWindowTracker, cancelWindowText } from '../hud/cancel-window';
 import { trainingPanel } from './training-panel-view';
 import { destroyGame, type GameHandle } from './game-handle';
@@ -226,6 +226,9 @@ export interface TrainingPageOptions {
   readonly pick?: ArcadePick;
   readonly assistRules?: AssistRules;
   readonly teamHyperRules?: TeamHyperRules;
+  /** The options the panel opens with, and where each change goes, so that the route can keep them between visits. */
+  readonly initial?: TrainingPanelState;
+  readonly onOptions?: (s: TrainingPanelState) => void;
 }
 
 const MOTION_SAMPLES = 40;
@@ -239,6 +242,22 @@ function dirOfCmd(cmd: number): number {
 }
 function motionText(dirs: readonly number[]): string {
   return `Motion: ${formatHistory(collapseHistory(dirs), { skipNeutral: true })}`;
+}
+
+/** The "Motion" line under the history: the directions you gave, newest last; hidden with the Input display. */
+function buildMotion(shown: boolean): { motion: HTMLElement; record: (cmd: Command) => void } {
+  const motion = el('p', 'trainingMotion');
+  motion.hidden = !shown;
+  const dirs: number[] = [];
+  const show = (): void => { motion.textContent = motionText(dirs); };
+  show();
+  return {
+    motion,
+    record: (cmd) => {
+      if (dirs.push(dirOfCmd(cmd)) > MOTION_SAMPLES) dirs.shift();
+      show();
+    },
+  };
 }
 
 export function createTrainingPage(
@@ -258,6 +277,7 @@ export function createTrainingPage(
     session: () => session,
   });
   let entries: readonly GhostPickEntry[] = [];
+  const initial = opts.initial ?? DEFAULT_TRAINING_PANEL;
   let ghost = DEFAULT_TRAINING_PANEL.ghost;
   let ghostId = DEFAULT_TRAINING_PANEL.ghostReplayId;
   const applyGhost = (): void => {
@@ -274,8 +294,9 @@ export function createTrainingPage(
     session?.setForceHitStun(next?.forceHitStun === true);
   };
   const panel = trainingPanel({
-    initial: DEFAULT_TRAINING_PANEL,
+    initial,
     onChange: (s) => {
+      opts.onOptions?.(s);
       session?.setMode(clips.mode(s.dummyMode));
       session?.setInfiniteMeter(s.infiniteMeter);
       if (s.ghost !== ghost || s.ghostReplayId !== ghostId) {
@@ -309,11 +330,9 @@ export function createTrainingPage(
   // Recent-commands history of your fighter (left) beside the dummy (right), one entry per sim tick.
   const history = createInputDisplay();
   history.root.classList.add('trainingHistory');
+  history.setVisible(initial.showInputs);
 
-  const motion = el('p', 'trainingMotion');
-  const dirs: number[] = [];
-  const showMotion = (): void => { motion.textContent = motionText(dirs); };
-  showMotion();
+  const { motion, record } = buildMotion(initial.showInputs);
 
   root.append(title, el('p', 'trainingHint', 'Hold keys to see what the game reads.'), arena, panel.root, display, history.root, motion, back);
 
@@ -325,9 +344,8 @@ export function createTrainingPage(
     // The match is destroyed a frame after dispose, so a last tick may still arrive: it must not touch the DOM.
     if (disposed) return;
     history.sample(cmds);
-    if (dirs.push(dirOfCmd(cmds[0])) > MOTION_SAMPLES) dirs.shift();
     clips.sample(cmds[0]);
-    showMotion();
+    record(cmds[0]);
   };
   void replays.list().then((l) => {
     entries = l;
@@ -352,6 +370,7 @@ export function createTrainingPage(
       clips.flush();
       session.setMode(clips.mode(panel.state().dummyMode));
       session.setInfiniteMeter(panel.state().infiniteMeter);
+      if (drills.progress().drill?.forceHitStun === true) session.setForceHitStun(true);
       panel.setAssistFrameData(assistRowFor(opts.pick ?? DEFAULT_PICK, opts.assistRules));
       panel.setTeamHyperFrameData(teamHyperRowFor(opts.pick ?? DEFAULT_PICK, opts.teamHyperRules));
       if (ghost !== 'off') applyGhost();
@@ -366,6 +385,7 @@ export function createTrainingPage(
       disposed = true;
       stopLoadingTimer?.();
       offExtra?.();
+      session?.dispose();
       session = undefined;
       match?.stop();
       detach();
@@ -374,6 +394,11 @@ export function createTrainingPage(
 }
 
 let page: TrainingPage | undefined;
+/** The plain options as last left, for as long as the tab lives. A drill and a ghost start off; a recorded clip is gone, so Playback does too. */
+let kept: TrainingPanelState = DEFAULT_TRAINING_PANEL;
+const keep = ({ dummyMode, infiniteMeter, showHitboxes, showInputs }: TrainingPanelState): void => {
+  kept = { ...DEFAULT_TRAINING_PANEL, dummyMode: dummyMode === 'playback' ? 'stand' : dummyMode, infiniteMeter, showHitboxes, showInputs };
+};
 
 export function unmountTraining(): void {
   page?.dispose();
@@ -383,6 +408,6 @@ export function unmountTraining(): void {
 
 export function mountTraining(container: HTMLElement): void {
   unmountTraining();
-  page = createTrainingPage();
+  page = createTrainingPage(document, undefined, undefined, { initial: kept, onOptions: keep });
   container.append(page.root);
 }

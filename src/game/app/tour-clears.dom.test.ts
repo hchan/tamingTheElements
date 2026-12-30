@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { newEmptyState, type SaveV2 } from '@core/menu-index';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Result, SaveStore } from '../platform/storage/save-store';
 import { createLocalSaveStore, browserStorage } from '../platform/storage/local-save-store';
 import { DEFAULT_UI_FLAGS } from '../platform/flags';
@@ -56,6 +56,7 @@ describe('recordTourClear', () => {
 });
 
 describe('a reload between storing the won run and counting it', () => {
+  beforeEach(() => { localStorage.clear(); }); // an unread save above leaves its win owed
   afterEach(() => { localStorage.clear(); document.body.replaceChildren(); });
   /** A store whose page goes away before the load or the save finishes. */
   const dying = (s: SaveStore, at: 'load' | 'save'): SaveStore => ({ ...s, [at]: () => new Promise(() => undefined) });

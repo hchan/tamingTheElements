@@ -210,6 +210,7 @@ function offerMove(s: Session, e: KeyboardEvent, withAction: GameAction, id: str
 function captureKey(s: Session, e: KeyboardEvent, id: string): void {
   // Tab leaves capture mode and moves focus on as usual, so the capture is never a keyboard trap.
   if (e.code === 'Tab') {
+    s.status.textContent = CANCELLED;
     s.finish(id);
     return;
   }
@@ -219,7 +220,7 @@ function captureKey(s: Session, e: KeyboardEvent, id: string): void {
   e.stopPropagation();
   if (e.repeat || s.capture === null) return;
   if (e.code === 'Escape') {
-    s.status.textContent = 'Cancelled.';
+    s.status.textContent = CANCELLED;
     s.finish(id);
     return;
   }
@@ -251,6 +252,9 @@ function actionButton(id: string, label: string, onClick: () => void): HTMLButto
   btn.addEventListener('click', onClick);
   return btn;
 }
+
+/** Said when a capture ends with no new key, so its prompt does not stay up. */
+const CANCELLED = 'Cancelled.';
 
 export const RESET_STATUS = 'Key bindings reset to defaults.';
 export const PRESET_STATUS =
@@ -371,7 +375,9 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
       void retryLoad(() => import('./pad-bindings-section')).then((m) => {
         if (!padSlot.isConnected) return;
         padSection = m.padBindingsSection(() => {
-          if (stopCapture !== null) s.finish(null);
+          if (stopCapture === null) return;
+          status.textContent = CANCELLED;
+          s.finish(null);
         }, redrawSystem);
         padSlot.append(padSection.node);
       }, () => {
