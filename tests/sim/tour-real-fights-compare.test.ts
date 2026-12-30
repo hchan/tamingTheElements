@@ -57,6 +57,14 @@ describe('tour-real-fights-compare', () => {
     expect(r.stdout).toContain('draw/stuck=1/0');
   });
 
+  it('gives a loss of wins as a negative change and leaves out rows of other modes', () => {
+    const before = file('n1.json', [fight(0, 'win'), fight(1, 'win')]);
+    const after = file('n2.json', [fight(0, 'lose'), fight(1, 'lose'), fight(0, 'win', { mode: 'ladder', player: 'hard' })]);
+    const r = runTool('tour-real-fights-compare.ts', [before, after]);
+    expect(r.stdout).toContain('easy 1 | win 2/2 -> 0/2 diff95=[-100,-100]pt');
+    expect(r.stdout).not.toContain('hard');
+  });
+
   it('counts survival wins per run', () => {
     const run = (round: number, outcome: string) => fight(0, outcome, { mode: 'survival', lead: 'fiara', round });
     const before = file('s1.json', [run(1, 'lose')]);
