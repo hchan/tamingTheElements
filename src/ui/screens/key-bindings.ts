@@ -233,8 +233,13 @@ function captureKey(s: Session, e: KeyboardEvent, id: string): void {
     s.finish(id);
     return;
   }
-  const r = tryBind(s.bindings, s.capture.action, s.capture.slot, e.code);
-  if (r.ok) {
+  const { action, slot } = s.capture;
+  const r = tryBind(s.bindings, action, slot, e.code);
+  // The only key of an action cannot also be its alternate: nothing changes, so do not report a new key.
+  if (r.ok && s.bindings[action].includes(e.code) && r.bindings[action][slot] !== e.code) {
+    s.status.textContent = `${codeLabel(e.code)} is already the key for ${ACTION_LABELS[action]}. Its alternate key is unchanged.`;
+    s.finish(id);
+  } else if (r.ok) {
     s.bindings = r.bindings;
     s.save();
     s.status.textContent = `${ACTION_LABELS[s.capture.action]} is now ${codeLabel(e.code)}.`;
