@@ -53,7 +53,10 @@ export const FULL_CHEAT_OPTIONS: TesterOptions = {
 
 export const TESTER_STORAGE_KEY = 'tte.tester';
 
+export const CHEATS_USED_NOTE = 'Not saved: cheats were used.';
+
 type Mem = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+type Records = Pick<Storage, 'getItem' | 'setItem'>;
 
 /** What the running Arena offers the tester panel; registered while a battle is up. */
 export interface ArenaBridge {
@@ -113,6 +116,10 @@ export class TesterSession {
   private bridge: ArenaBridge | undefined;
   /** Holds the throwaway save; in-memory when sessionStorage is unavailable. */
   private readonly slot: Mem;
+  /** Browser records a tester run has written, over the real ones; page memory only. */
+  private readonly records = new Map<string, string>();
+  /** Counts the changes that left cheats on, so a watch sees cheats that came and went. */
+  private cheatEpoch = 0;
 
   constructor(
     _session: Mem | undefined,
@@ -124,6 +131,7 @@ export class TesterSession {
 
   /** Cheat settings are never stored: a reload always starts with tester mode off. */
   private persist(): void {
+    if (this.usesThrowawaySlot()) this.cheatEpoch++;
     for (const fn of [...this.listeners]) fn();
   }
 
@@ -145,6 +153,38 @@ export class TesterSession {
     return this.usesThrowawaySlot() ? this.slot : real;
   }
 
+  /**
+   * Where the records kept outside the save (Survival, Daily, Ladder, Bonus Stage) are read and written. While cheating,
+   * writes stay in page memory and reads see them over the real store.
+   */
+  recordStorage(real: Records | undefined): Records | undefined {
+    if (!real || !this.usesThrowawaySlot()) return real;
+    return {
+      getItem: (key) => this.records.get(key) ?? real.getItem(key),
+      setItem: (key, value) => void this.records.set(key, value),
+    };
+  }
+
+  /** Watches from now: true once cheats have been on since, never while "Keep cheat progress" is on. */
+  cheatWatch(): () => boolean {
+    const from = this.usesThrowawaySlot() ? -1 : this.cheatEpoch;
+    return () => !this.state.options.keepProgress && from !== this.cheatEpoch;
+  }
+
+  /**
+   * True when a run that used cheats would now reach the player's real records, so nothing is written. While cheats are
+   * still on it is false: those writes go to the throwaway slot and page memory.
+   */
+  barsRecords(cheated: boolean | undefined): boolean {
+    return cheated === true && !this.usesThrowawaySlot() && !this.state.options.keepProgress;
+  }
+
+  /** `recordStorage` for a run: one that used cheats reads the real store and writes nowhere once cheats are off. */
+  runRecordStorage(real: Mem | undefined, cheated: boolean | undefined): Mem | undefined {
+    if (!real || !this.barsRecords(cheated)) return real;
+    return { getItem: (key) => real.getItem(key), setItem: () => undefined, removeItem: () => undefined };
+  }
+
   /** The throwaway slot as a StorageAdapter (same key as the real save, different storage). */
   slotStorage(): StorageAdapter {
     return this.slot;
@@ -152,6 +192,7 @@ export class TesterSession {
 
   /** Copies the real save into the throwaway slot (a missing real save clears the slot). */
   reseed(): void {
+    this.records.clear();
     const text = this.real?.getItem(SAVE_KEY) ?? null;
     if (text === null) this.slot.removeItem(SAVE_KEY);
     else this.slot.setItem(SAVE_KEY, text);
@@ -174,6 +215,7 @@ export class TesterSession {
   disable(): void {
     this.state = { enabled: false, options: DEFAULT_TESTER_OPTIONS };
     this.slot.removeItem(SAVE_KEY);
+    this.records.clear();
     this.bridge = undefined;
     this.persist();
   }

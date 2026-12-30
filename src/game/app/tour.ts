@@ -15,7 +15,7 @@ import { getPrefs } from '../platform/a11y/prefs';
 import { parseCompleteTeam, tourFight } from './tour-match';
 import { launchArena } from './tour-arena';
 import { SPLASH_MS, listenEscape } from './tour-keys';
-import { TOUR_CONTINUES, TOUR_STAGES, advance, bonusPlayed, gameOver, startRun, useContinue, winFight, type TourRun, type TourStage } from './tour-model';
+import { TOUR_CONTINUES, TOUR_STAGES, advance, bonusPlayed, gameOver, markCheated, startRun, useContinue, winFight, type TourRun, type TourStage } from './tour-model';
 import { bonusStageDue } from './bonus-stage-model';
 import { focusCardAction, focusPlayed, settleStageFight, tourBonus } from './tour-bonus';
 import { appendEarnedTitle } from './tour-summary';
@@ -29,6 +29,7 @@ import { SURVIVAL_QUIT_NOTE, survivalPick, survivalRound, survivalStep, survival
 import { survivalBest } from '../platform/survival-best';
 import { reasonFirst, showGaveUpLastRound, showReason } from './gave-up-note';
 import { todayUtc } from './daily-pick';
+import { CHEATS_USED_NOTE, tester } from '../platform/tester/session';
 import { TOUR_TITLE_NOT_SAVED, TourSaveState, addTourNote } from './tour-save-note';
 import { browserTourStorage, type TourStorage } from './tour-store';
 
@@ -104,7 +105,7 @@ class TourController {
   }
   /** Adds one to the clear counter when `next` is the transition into 'won' (call before `this.run = next`), so a win counts once. */
   private countClear(next: TourRun): void {
-    if (next.status === 'won' && this.run?.status !== 'won') this.clearCounted = recordTourClear();
+    if (next.status === 'won' && this.run?.status !== 'won') this.clearCounted = tester.barsRecords(next.cheated) ? Promise.resolve() : recordTourClear();
   }
   /** The pending clear-counter save, so the victory card reads the count after it lands. */
   private clearCounted: Promise<unknown> = Promise.resolve();
@@ -118,7 +119,7 @@ class TourController {
   }
 
   private showBonus(wins: number): void {
-    const stage = tourBonus(wins, this.deps.storage, {
+    const stage = tourBonus(wins, tester.runRecordStorage(this.deps.storage, this.run?.cheated), {
       show: this.show,
       ended: () => { if (this.run?.bonusOwed) this.keep(bonusPlayed(this.run)); },
       next: () => { this.showRun(); settleStageFight(this.view); },
@@ -226,7 +227,7 @@ class TourController {
     focusHeading(battle);
     const rung = this.ladder.rung(season);
     const { pick, seed } = ladderFight(lead, season, rung);
-    const climb = storedOnce((outcome) => this.ladder.move(season, outcome === 'win'));
+    const climb = this.ladder.fight(season);
     preloadBattleModules()
       .then(({ arcadeSetup: { arcadeLaunch }, phaserConfig: { createGame } }) => {
         if (this.epoch !== mine) return;
@@ -266,7 +267,7 @@ class TourController {
     battle.append(el('h1', 'heading', 'Loading...'));
     focusHeading(battle);
     const { pick, seed } = dailyFight(lead, date);
-    const startedMs = (this.deps.now ?? Date.now)();
+    const startedMs = (this.deps.now ?? Date.now)(), cheated = tester.cheatWatch();
     preloadBattleModules()
       .then(({ arcadeSetup: { arcadeLaunch }, phaserConfig: { createGame } }) => {
         if (this.epoch !== mine) return;
@@ -275,16 +276,16 @@ class TourController {
         const save = storedOnce((outcome) => {
           // Sim ticks leave out loading, pause and a hidden tab; the clock is only for a fight that drew no frame.
           const timeSec = view ? (view.tick * TICK_MS) / 1000 : Math.max(0, ((this.deps.now ?? Date.now)() - startedMs) / 1000);
-          const result = { won: outcome === 'win', timeSec };
-          return { result, line: saveDailyResult(date, result, this.deps.dailyStore) };
+          const result = { won: outcome === 'win', timeSec }, barred = tester.barsRecords(cheated());
+          return { result, barred, line: saveDailyResult(date, result, this.deps.dailyStore, barred) };
         });
         const launch = launchArena({
           arcadeLaunch, pick, seed, rush: false, cc: this.deps.flags.cc, buttons,
           onDecided: (outcome) => { if (this.epoch === mine) save(outcome); },
           onResult: (res) => {
             if (this.epoch !== mine) return;
-            const { result, line } = save(res.outcome);
-            this.showChallenges(lead, back, line, reasonFirst(res, dailyResultNote(date, line, this.deps.dailyStore, this.today(), result)));
+            const { result, barred, line } = save(res.outcome);
+            this.showChallenges(lead, back, line, reasonFirst(res, barred ? CHEATS_USED_NOTE : dailyResultNote(date, line, this.deps.dailyStore, this.today(), result)));
           },
         });
         const host = el('div');
@@ -390,11 +391,11 @@ class TourController {
     }
     battle.append(el('h1', 'heading', 'Loading...'));
     focusHeading(battle);
-    const fight = tourFight(r);
+    const fight = tourFight(r), cheated = tester.cheatWatch();
     preloadBattleModules()
       .then((mods) => {
         if (this.epoch !== mine) return;
-        this.launchBattle(r, fight, battle, mine, mods);
+        this.launchBattle(r, fight, battle, mine, cheated, mods);
       })
       .catch((e: unknown) => {
         if (this.epoch !== mine) return;
@@ -408,7 +409,7 @@ class TourController {
     r: TourRun,
     fight: ReturnType<typeof tourFight>,
     battle: HTMLElement,
-    mine: number,
+    mine: number, cheated: () => boolean,
     { arcadeSetup: { arcadeLaunch }, phaserConfig: { createGame } }: Awaited<ReturnType<typeof preloadBattleModules>>,
   ): void {
     const buttons = touchButtons(3, [fight.pick.player, fight.pick.partner, fight.pick.partner2].filter((x) => x !== undefined).map(isMeleeRace));
@@ -421,11 +422,11 @@ class TourController {
       buttons,
       // The fight is stored at the knockout, so leaving before the result screen keeps it: a win, or a defeat (a draw is one).
       onDecided: (outcome) => {
-        if (this.epoch === mine) this.keep(outcome === 'win' ? winFight(r) : advance(r, false, outcome === 'draw'));
+        const from = markCheated(r, cheated()); if (this.epoch === mine) this.keep(outcome === 'win' ? winFight(from) : advance(from, false, outcome === 'draw'));
       },
       onResult: (res) => {
         if (this.epoch !== mine) return;
-        this.afterFight(r, res.outcome === 'win', res.outcome === 'draw');
+        this.afterFight(markCheated(r, cheated()), res.outcome === 'win', res.outcome === 'draw');
         showReason(this.view, res);
       },
     });

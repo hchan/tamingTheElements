@@ -1,5 +1,5 @@
+import { tester } from '../platform/tester/session';
 import type { BonusTier } from './bonus-stage-model';
-import type { TourStorage } from './tour-store';
 
 /** Bonus Stage rewards earned so far: its own key, never the tour run, settings or Classic save. */
 export const BONUS_KEY = 'tte.tour.bonus.v1';
@@ -15,9 +15,9 @@ export const NO_REWARDS: BonusRewards = { gold: 0, silver: 0, bronze: 0 };
 const count = (n: unknown): number => (typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 9999 ? n : 0);
 
 /** Saved rewards; zeros when absent, corrupt or storage throws. */
-export function loadRewards(storage: TourStorage | undefined): BonusRewards {
+export function loadRewards(storage: Pick<Storage, 'getItem' | 'setItem'> | undefined): BonusRewards {
   try {
-    const o: unknown = JSON.parse(storage?.getItem(BONUS_KEY) ?? '');
+    const o: unknown = JSON.parse(tester.recordStorage(storage)?.getItem(BONUS_KEY) ?? '');
     if (typeof o !== 'object' || o === null) return NO_REWARDS;
     const r = o as Record<string, unknown>;
     return { gold: count(r['gold']), silver: count(r['silver']), bronze: count(r['bronze']) };
@@ -40,9 +40,9 @@ const PAID_KEY = 'tte.tour.bonus.paid';
 const PAID_KEPT = 8;
 
 /** Reads `PAID_KEY`; anything but a list of names there counts as none. */
-function paidStages(storage: TourStorage | undefined): string[] {
+function paidStages(storage: Pick<Storage, 'getItem' | 'setItem'> | undefined): string[] {
   try {
-    const o: unknown = JSON.parse(storage?.getItem(PAID_KEY) ?? '');
+    const o: unknown = JSON.parse(tester.recordStorage(storage)?.getItem(PAID_KEY) ?? '');
     return Array.isArray(o) ? o.filter((x): x is string => typeof x === 'string') : [];
   } catch {
     return [];
@@ -55,7 +55,8 @@ const withStage = (paid: readonly string[], stage: string): string => JSON.strin
  * Adds one tier to the saved rewards, once for each `stage` named: the first finish closes it, even with no medal. When
  * storage is missing or refuses, the totals stay as they were and `saved` is false for a medal.
  */
-export function grantReward(storage: TourStorage | undefined, tier: BonusTier, stage?: string): RewardGrant {
+export function grantReward(real: Pick<Storage, 'getItem' | 'setItem'> | undefined, tier: BonusTier, stage?: string): RewardGrant {
+  const storage = tester.recordStorage(real);
   const cur = loadRewards(storage);
   const paid = paidStages(storage);
   if (stage !== undefined && paid.includes(stage)) return { totals: cur, saved: true, already: true };
