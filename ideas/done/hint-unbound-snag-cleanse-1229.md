@@ -9,4 +9,6 @@ class: bug
 
 Problem: with Snag's own key taken by another action the cards read "Snag with unbound or 1"; with Cleanse's keys taken they read "press unbound to Cleanse" though the extra Cleanse key still works.
 
-Outcome: the cards name only the keys that work. Test: `src/game/app/hint-unbound-keys.test.ts`.
+## Outcome
+
+The cards name only the keys that work. Test: `src/game/app/hint-unbound-keys.test.ts`.
