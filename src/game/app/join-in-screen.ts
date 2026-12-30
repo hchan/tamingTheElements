@@ -120,10 +120,10 @@ export function mountJoinIn(
   root.dataset['place'] = place;
   root.style.cssText = `position:absolute;z-index:5;${HINT_CSS};${PLACE[place]};font-size:13px;text-align:center`;
   let returnFocus: Element | null = null;
-  const joinKey = joinKeyFor(getBindings());
+  let joinKey = joinKeyFor(getBindings());
   // Player 1's keys never join, whatever they type (Dvorak types J on the Snag key).
   const p1Codes = new Set(boundCodes(getBindings()));
-  const keys = joinerKeys(getBindings(), joinKey);
+  let keys = joinerKeys(getBindings(), joinKey);
   // Named on the picker for a friend who came by the keyboard; a pad friend reads none.
   let byKey = false;
   let banded = false;
@@ -179,10 +179,20 @@ export function mountJoinIn(
     }
     render();
   };
+  // Without a layout map (Firefox, Safari) the layout is learnt press by press, so the letter named can turn out to be one of
+  // Player 1's keys (Dvorak J is Snag): the prompt then moves on to one that joins.
+  const relearn = (): void => {
+    const now = joinKeyFor(getBindings());
+    if (state.phase !== 'open' || now === joinKey) return;
+    joinKey = now;
+    keys = joinerKeys(getBindings(), joinKey);
+    render();
+  };
   const onKey = (e: KeyboardEvent): void => {
     // Under the pause screen the keys are the menu's: J must not open a hidden picker, and Escape only resumes.
     // Ctrl+J and Cmd+J are the browser's, not a join.
     if (isPauseDialogOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
+    relearn();
     const ev = joinInKeyEvent(state, e.key, joinKey, e.code);
     if (!ev || (ev.type === 'press' && p1Codes.has(e.code))) {
       if (state.phase === 'picking' && joinerKey(e, keys, root)) e.preventDefault();
