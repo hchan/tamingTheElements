@@ -6,7 +6,7 @@ import { ARCADE_RACES, type ArcadePick } from './arcade-pick';
 import type { ArcadeResult } from './arcade-setup';
 import { dailyChallenge } from './daily-challenge';
 import { NOT_SAVED_NOTE, dailyBestLine } from './daily-best-line';
-import { dailyPick } from './daily-pick';
+import { dailyPick, nextDailyStartMs } from './daily-pick';
 import { settlePresses } from './settle-presses';
 import { seedForStage } from './tour-match';
 import { SURVIVAL_LINEUP, survivalBestCaption, type SurvivalCtx } from './arcade-survival';
@@ -180,6 +180,12 @@ export function followRecords(card: HTMLElement, fresh: () => HTMLElement): () =
   return () => { for (const stop of stops) stop(); };
 }
 
+/** When the day after `date` starts, on the player's own clock. */
+function nextDailyWords(date: string): string {
+  const time = new Date(nextDailyStartMs(date)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return `The next one starts at ${time} your time.`;
+}
+
 export function challengesCard(o: ChallengesOptions): HTMLElement {
   const day = o.lead ? dailyFight(o.lead, o.date) : undefined;
   const dailyBest = dailyBestLine(o.date, o.store) ?? '';
@@ -190,7 +196,7 @@ export function challengesCard(o: ChallengesOptions): HTMLElement {
   const ladderLine = ladderText(o.season, o.ladderRung ?? 1);
   const lines = [
     day
-      ? `Daily Challenge: ${raceLabel(day.pick.player)} against ${raceLabel(day.pick.enemy)}. ${dailyTwist(o.date).label}. ${best}`.trim()
+      ? `Daily Challenge: ${raceLabel(day.pick.player)} against ${raceLabel(day.pick.enemy)}. ${dailyTwist(o.date).label}. ${nextDailyWords(o.date)} ${best}`.trim()
       : 'Daily Challenge: pick Hero 1 (lead) on the team screen first.',
     `Survival: fight one foe after another; the run ends on your first loss. Life left after a win carries into round 1 of the next fight only; later rounds start full. ${survivalBest}`.trim(),
     ladderLine,
