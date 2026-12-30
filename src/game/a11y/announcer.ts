@@ -1,4 +1,4 @@
-import { SimEventKind, StatusId, SUPER_SPECS, TrapKind, TrapReason, type SimEvent } from '@core/index';
+import { CHIME_OWNER, SimEventKind, StatusId, SUPER_SPECS, TrapKind, TrapReason, type SimEvent } from '@core/index';
 import { ffSet } from '../platform/ff-list';
 import { codeLabel } from '../platform/input/bindings';
 import { getPadOverrides, padButtonFor, padButtonLabel } from '../platform/input/pad-bindings';
@@ -218,6 +218,8 @@ function trapAnnouncement(e: SimEvent, teamOf: (entity: number) => number, heroI
   const reason = e['reason'] ?? TrapReason.overlap;
   if (reason === TrapReason.doused) return { key: `${side}Doused`, text: `${who} ${name} doused.`, important: false, low: true };
   if (reason === TrapReason.broken) return { key: `${side}Broken`, text: `${who} ${name} broken.`, important: false, low: true };
+  // A Resonance Chime always rings when its time is up (both rings), so it never just expires.
+  if (reason === TrapReason.timeout && hero === CHIME_OWNER && e['trap'] === TrapKind.gust) return undefined;
   if (reason === TrapReason.timeout) return own ? { key: `${side}Expired`, text: `${who} ${name} expired.`, important: false, low: true } : undefined;
   return { key: `${side}Triggered`, text: `${who} ${name} triggered.`, important: false, low: true };
 }
