@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
 import { KeyboardAgent } from '../input/keyboard-agent';
+import { getBindings } from '../platform/input/bindings';
 import { touchButton } from './touch-controls';
 import { mountTraining, unmountTraining } from './training';
 
@@ -25,6 +26,24 @@ describe('a key held in the fight and let go over an action bar button', () => {
     expect(agent.holdsKey()).toBe(true);
     button.focus();
     send('keyup', code, key, button);
+    expect(agent.holdsKey()).toBe(false);
+  });
+});
+
+describe('an action bar button after the page lost a key-up', () => {
+  it.each(['contextmenu', 'visibilitychange'])('lets its action go after %s took the same key', (lost) => {
+    const agent = new KeyboardAgent({ capturable: () => true, cheatsEnabled: false });
+    cleanups.push(agent.attach(window));
+    const button = touchButton('Dash');
+    button.setPointerCapture = () => undefined;
+    document.body.append(button);
+    send('keydown', getBindings().dash[0] ?? '', '');
+    // The key is let go while the menu is up or the tab hidden: no key-up reaches the page.
+    document.body.dispatchEvent(new Event(lost, { bubbles: true, cancelable: true }));
+    expect(agent.holdsKey()).toBe(false);
+    for (const type of ['pointerdown', 'pointerup']) {
+      button.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { pointerId: 1, button: 0 }));
+    }
     expect(agent.holdsKey()).toBe(false);
   });
 });
