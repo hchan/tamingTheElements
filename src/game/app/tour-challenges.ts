@@ -7,6 +7,7 @@ import type { ArcadeResult } from './arcade-setup';
 import { dailyChallenge } from './daily-challenge';
 import { NOT_SAVED_NOTE, dailyBestLine } from './daily-best-line';
 import { dailyPick } from './daily-pick';
+import { settlePresses } from './settle-presses';
 import { seedForStage } from './tour-match';
 import { SURVIVAL_LINEUP, survivalBestCaption, type SurvivalCtx } from './arcade-survival';
 import { survivalFoes } from './survival-run';
@@ -107,10 +108,15 @@ const MOVED = {
 } as const;
 const MOVED_ID = 'tourChallengesMoved';
 
-/** Puts the focus back on the button that was pressed, once the redrawn card is on the page. */
+/** Puts the focus back on the button that was pressed, once the redrawn card is on the page; a mashed or held Enter does not start it. */
 export function focusMoved(card: HTMLElement): void {
-  card.querySelector<HTMLElement>(`[aria-describedby="${MOVED_ID}"]`)?.focus();
+  const button = card.querySelector<HTMLElement>(`[aria-describedby="${MOVED_ID}"]`);
+  settlePresses(button);
+  button?.focus();
 }
+
+/** The second half of a double click on the card that was redrawn: it must not start what the first one only showed. */
+const secondClick = (o: ChallengesOptions, e: Event | undefined): boolean => o.moved !== undefined && ((e as UIEvent | undefined)?.detail ?? 0) > 1;
 
 const copyText = (text: string): Promise<void> => Promise.resolve().then(() => navigator.clipboard.writeText(text));
 
@@ -183,9 +189,9 @@ export function challengesCard(o: ChallengesOptions): HTMLElement {
     panelElement: o.lead ? getCharacter(o.lead).element : 'void',
     lines,
     actions: [
-      { id: 'tourDaily', label: day ? 'Daily Challenge' : 'Daily Challenge (needs a lead hero)', disabled: !day, onClick: () => { if (o.clock && o.clock.today() !== o.date) o.clock.onMoved('day'); else o.onDaily(); } },
+      { id: 'tourDaily', label: day ? 'Daily Challenge' : 'Daily Challenge (needs a lead hero)', disabled: !day, onClick: (e?: Event) => { if (secondClick(o, e)) return; if (o.clock && o.clock.today() !== o.date) o.clock.onMoved('day'); else o.onDaily(); } },
       { id: 'tourSurvival', label: day ? 'Survival' : 'Survival (needs a lead hero)', disabled: !day, onClick: () => { o.onSurvival?.(); } },
-      { id: 'tourLadder', label: day ? 'Ladder' : 'Ladder (needs a lead hero)', disabled: !day, onClick: () => { if (o.clock && ladderSeason(o.clock.today()) !== ladderSeason(o.date)) o.clock.onMoved('season'); else o.onLadder?.(); } },
+      { id: 'tourLadder', label: day ? 'Ladder' : 'Ladder (needs a lead hero)', disabled: !day, onClick: (e?: Event) => { if (secondClick(o, e)) return; if (o.clock && ladderSeason(o.clock.today()) !== ladderSeason(o.date)) o.clock.onMoved('season'); else o.onLadder?.(); } },
       { id: 'tourChallengesBack', label: 'Back', onClick: o.onBack },
     ],
   });
