@@ -78,7 +78,7 @@ export class LinkNet {
   private stalls = 0;
   private readonly ctx;
 
-  constructor(seed: number, private readonly link: Conditions, options: { readonly chat?: boolean } = {}) {
+  constructor(seed: number, private readonly link: Conditions, options: { readonly chat?: boolean; readonly rematch?: boolean } = {}) {
     this.rng = seedSfc32(seed, 'links');
     this.core = new RelayCore(new InMemoryStore(() => this.h.clock.ms), {
       send: (id, text) => { this.queue(id, 'down', text); },

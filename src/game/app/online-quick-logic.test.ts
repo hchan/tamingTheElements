@@ -23,12 +23,14 @@ describe('peerAction', () => {
 describe('reconnectAction', () => {
   const ev = (resumed: boolean) => ({ t: 'reconnected', resumed }) as never;
   it('picks note, rejoin, lost or none from the reconnect state', () => {
-    expect(reconnectAction(ev(true), 'playing', true)).toBe('note');
-    expect(reconnectAction(ev(false), 'queued', false)).toBe('rejoin');
-    expect(reconnectAction(ev(false), 'connecting', false)).toBe('rejoin');
-    expect(reconnectAction(ev(false), 'playing', true)).toBe('lost');
-    expect(reconnectAction(ev(false), 'idle', false)).toBe('none');
-    expect(reconnectAction(ev(false), 'ended', true)).toBe('none'); // the result screen stands
+    expect(reconnectAction(ev(true), 'playing', true, true)).toBe('note');
+    expect(reconnectAction(ev(true), 'queued', false, false)).toBe('rejoin'); // the join was never confirmed
+    expect(reconnectAction(ev(true), 'queued', false, true)).toBe('note');
+    expect(reconnectAction(ev(false), 'queued', false, true)).toBe('rejoin');
+    expect(reconnectAction(ev(false), 'connecting', false, true)).toBe('rejoin');
+    expect(reconnectAction(ev(false), 'playing', true, true)).toBe('lost');
+    expect(reconnectAction(ev(false), 'idle', false, true)).toBe('none');
+    expect(reconnectAction(ev(false), 'ended', true, true)).toBe('none'); // the result screen stands
   });
 });
 
