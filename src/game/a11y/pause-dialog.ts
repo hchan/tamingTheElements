@@ -1,5 +1,5 @@
 import { codeLabel } from '../platform/input/bindings';
-import { getPadOverrides, PAD_BINDINGS_KEY, padButtonFor, padButtonLabel } from '../platform/input/pad-bindings';
+import { getPadOverrides, isPadMenuButton, PAD_BINDINGS_KEY, padButtonFor, padButtonLabel } from '../platform/input/pad-bindings';
 import { padUsed } from '../platform/input/pad-used';
 import { pauseAside, type PauseAside } from './pause-aside';
 import { watchStoredKey } from '../platform/storage/watch-stored-key';
@@ -76,9 +76,9 @@ export function pauseHint(): string {
   // The key is physical (KeyP); its name is what this keyboard prints there.
   const keys = `Press Escape or Shift ${codeLabel('KeyP')} to resume.`;
   if (!padUsed()) return keys;
-  // In the dialog B goes back. A pause button rebound to A or B is a menu key there, so only B resumes (keyboard-agent).
+  // In the dialog B goes back. A pause button rebound to a menu button works the menu there, so only B resumes (keyboard-agent).
   const start = padButtonFor(getPadOverrides(), 'pause');
-  return `${keys} On a gamepad, press ${start > 1 ? `${padButtonLabel(start)} or B` : 'B'}.`;
+  return `${keys} On a gamepad, press ${isPadMenuButton(start) ? 'B' : `${padButtonLabel(start)} or B`}.`;
 }
 
 /** One more button a screen adds to the pause dialog, for what a gamepad cannot reach while the fight runs. */
