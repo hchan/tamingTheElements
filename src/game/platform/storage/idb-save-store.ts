@@ -48,6 +48,8 @@ export const SLOT = 'main';
 const MAX_BACKUPS = 5;
 /** Where in `meta` a damaged live record is set aside before a save with less progress replaces it. */
 export const DAMAGED_SLOT = 'damaged';
+/** In `meta` while the localStorage copy missed the latest write (full): its stamp says nothing if the clock was moved back. */
+const BEHIND_SLOT = 'mirror-behind';
 
 interface TteDb extends DBSchema {
   saves: { key: string; value: unknown };
@@ -111,15 +113,21 @@ function readMirror(mirror: StorageAdapter | undefined): SaveV2 | undefined {
  * Best effort: the mirror is a convenience copy for menus; IndexedDB holds the truth. Text that cannot be read may be all
  * that is left of a save, so it is set aside first, and left where it is when that fails.
  */
-function mirrorSave(mirror: StorageAdapter | undefined, state: SaveV2): void {
+function mirrorSave(mirror: StorageAdapter | undefined, state: SaveV2): boolean {
   try {
     const old = mirror?.getItem(SAVE_KEY);
     if (old != null && !readMirror(mirror)) mirror?.setItem(DAMAGED_KEY, old);
     mirror?.setItem(SAVE_KEY, JSON.stringify(state));
     mirror?.removeItem(UNTIED_KEY);
+    return true;
   } catch {
-    // quota or privacy mode: ignore
+    return false; // quota or privacy mode
   }
+}
+
+/** `mirrorSave`, noting in the database a copy that was left behind. */
+async function mirrorOrNote(d: Db, mirror: StorageAdapter | undefined, state: SaveV2): Promise<void> {
+  if (!mirrorSave(mirror, state)) await d.put('meta', true, BEHIND_SLOT).catch(() => undefined);
 }
 
 const RESTORED = 'Your save could not be read, so the most recent backup was restored. Some recent progress may be missing.';
@@ -133,9 +141,10 @@ async function replaceStored(d: Db, replacement: SaveV2, mirror: StorageAdapter 
     const tx = d.transaction(['saves', 'meta'], 'readwrite');
     tx.done.catch(() => undefined); // an abort is reported by the failing put
     if (damaged !== undefined) await tx.objectStore('meta').put(damaged, DAMAGED_SLOT);
+    await tx.objectStore('meta').delete(BEHIND_SLOT);
     await tx.objectStore('saves').put(replacement, SLOT);
     await tx.done;
-    mirrorSave(mirror, replacement); // menus read the mirror, which is usually corrupt too
+    await mirrorOrNote(d, mirror, replacement); // menus read the mirror, which is usually corrupt too
   } catch (e) {
     console.warn('Could not write the recovered save back to the save store', e);
   }
@@ -216,12 +225,13 @@ function fromNewerVersion(mirror: StorageAdapter | undefined): boolean {
 
 /**
  * What stands in for a record that cannot be read: the newest good backup, or the localStorage copy when that is strictly
- * newer (the start-up's rule for a copy behind the store). With no backup, a copy saved before `since` does not count.
+ * newer. With no backup, a copy saved before `since` does not count. A copy left behind loses to a backup or a repair.
  */
 async function findNewestGoodCopy(d: Db, mirror: StorageAdapter | undefined, since = 0): Promise<SaveV2 | undefined> {
   const backup = await findNewestGoodBackup(d);
   const copy = readMirror(mirror);
   if (!copy) return backup;
+  if ((backup || since > 0) && (await d.get('meta', BEHIND_SLOT))) return backup;
   if (backup) return copy.savedAt > backup.savedAt && tied(mirror) ? copy : backup;
   return copy.savedAt >= since ? copy : undefined;
 }
@@ -262,6 +272,7 @@ async function takeMirrorChange(d: Db, mirror: StorageAdapter | undefined): Prom
     await backups.add(copy);
     await trimBackups(backups);
     await saves.put(copy, SLOT);
+    await meta.delete(BEHIND_SLOT);
   }
   await tx.done;
   mirror?.removeItem(AHEAD_KEY);
@@ -282,7 +293,8 @@ async function readStored(
     const lost = await findNewestGoodBackup(d);
     const copy = readMirror(mirror);
     // A copy as new as the backup is the same save: taking it says nothing about a restore.
-    if (!lost || (copy && copy.savedAt >= lost.savedAt && tied(mirror)) || fromNewerVersion(mirror)) return undefined;
+    const current = lost && copy && copy.savedAt >= lost.savedAt && tied(mirror) && !(await d.get('meta', BEHIND_SLOT));
+    if (!lost || current || fromNewerVersion(mirror)) return undefined;
     return restoreBackup(d, lost, mirror, say);
   }
   if (!isRecord(raw)) {
@@ -392,13 +404,14 @@ export function createIdbSaveStore(
     await backups.add(stamped);
     await trimBackups(backups);
     await tx.objectStore('saves').put(stamped, SLOT);
+    await tx.objectStore('meta').delete(BEHIND_SLOT);
     await tx.done;
     try {
       channel?.postMessage({ type: 'saved', savedAt: stamped.savedAt, from: self });
     } catch {
       // other tabs just will not be warned
     }
-    mirrorSave(mirror, stamped);
+    await mirrorOrNote(d, mirror, stamped);
     return stamped;
   };
 

@@ -1,4 +1,5 @@
 import type { TesterAwareStore, TesterSession } from '../../game/platform/tester/session';
+import { askConfirm } from '../in-page-dialog';
 import { mountTesterBadge } from './badge';
 import { mountBenchPanel } from './bench-panel';
 import { advanceKonami, KONAMI } from './code';
@@ -33,6 +34,8 @@ function refresh(session: TesterSession): void {
   // Settings shows nothing the cheats edit, and drawing it again drops the choices not yet saved. Turning tester mode off
   // still redraws it, so its button reads Cheats again.
   if (session.enabled && window.location.hash === '#settings') return;
+  // A fight is up (its pause screen is on the page): drawing the page again would throw the fight away.
+  if (document.getElementById('pauseOverlay')) return;
   const held = document.activeElement;
   window.dispatchEvent(new HashChangeEvent('hashchange'));
   // The router gave the keyboard to the page it drew again; with the panel open it stays in the panel.
@@ -46,7 +49,7 @@ function refresh(session: TesterSession): void {
 export function installTesterUi(deps: TesterUiDeps): () => void {
   const { session, store, now } = deps;
   const open = (fullCheat = false): void => {
-    openTesterPanel({ session, store, now, confirm: (m) => window.confirm(m), refresh: () => {
+    openTesterPanel({ session, store, now, confirm: (m) => askConfirm('Keep cheat progress?', m, 'Overwrite save'), refresh: () => {
       refresh(session);
     }, fullCheat });
   };
