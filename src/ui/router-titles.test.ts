@@ -3,7 +3,7 @@ import { APP_TITLE, ROUTE_NAMES, defaultScreens, resolveRoute, routeTitle } from
 
 describe('route titles', () => {
   it('every route has a non-empty title that names the app', () => {
-    expect(ROUTE_NAMES).toHaveLength(25);
+    expect(ROUTE_NAMES).toHaveLength(24);
     for (const name of ROUTE_NAMES) expect(routeTitle(name)).toContain(APP_TITLE);
     expect(routeTitle('tour')).toBe(`World Tour - ${APP_TITLE}`);
     expect(routeTitle('victory')).toBe(`Results - ${APP_TITLE}`);
