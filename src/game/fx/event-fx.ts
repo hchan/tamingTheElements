@@ -1,4 +1,4 @@
-import { AssistEnd, SimEventKind, type Element, type SimEvent } from '@core/index';
+import { AssistEnd, ROLLBACK_WINDOW, SimEventKind, type Element, type SimEvent } from '@core/index';
 import type { FxSink } from './fx-sink';
 import { ELEMENT_COLORS } from './element-colors';
 import { lessonBridge, simEventBridge } from './sim-event-bridge';
@@ -46,6 +46,7 @@ export const SHAKE_BY_STRENGTH: readonly ([number, number] | null)[] = [[55, 0.0
 const APOCALYPSE_SHAKE: readonly [number, number] = [500, 0.014];
 export const KO_SHAKE: readonly [number, number] = [300, 0.01];
 /** `hitStop.cause` of the super freeze and of the KO stop (src/core/data/arcade.ts HitStopCause). */
+const HIT_CAUSE = 0;
 const SUPER_CAUSE = 2;
 const KO_CAUSE = 3;
 const SUPER_GOLD = 0xd9b24c;
@@ -86,6 +87,8 @@ export class EventFx {
   private hitTarget = -1;
   private hitStrength = 0;
   private hitColor = 0;
+  /** Latest hit stop per source that arrived with no hit to pair with: online, a rollback can hand the stop on first. */
+  private readonly loose = new Map<number, SimEvent>();
   /** Casters of the running hyper chain per team (cleared by an unchained super and by round start). */
   private readonly hyper = new HyperCounterView();
   private lastSuperFlash = -1e9;
@@ -217,6 +220,15 @@ export class EventFx {
     // Fire, earth, air and void get their own mark from a medium hit up (specials), so each element's hit reads apart (QA r24).
     if (el && el !== 'water' && strength < 3) this.sink.signature?.(target, el);
     if (strength === 3) this.sink.burst(target, this.fill(SUPER_GOLD_SPARKS), SUPER_GOLD_SPARKS, SUPER_GOLD, el);
+    this.lateStop(e);
+  }
+
+  /** The stop of hit `e` that was handed on before it (or, moved, only at the tick it was first predicted on). */
+  private lateStop(e: SimEvent): void {
+    const stop = this.loose.get(e.sourceId);
+    if (stop === undefined || Math.abs(e.tick - stop.tick) > ROLLBACK_WINDOW) return;
+    this.loose.delete(e.sourceId);
+    this.hitStop({ ...stop, tick: e.tick });
   }
 
   /** True when this hit is pulse 2.. of a spin ability (Hurricane) by the same attacker; records the hit either way. */
@@ -270,6 +282,7 @@ export class EventFx {
       return;
     }
     const paired = e.tick === this.hitTick && e.sourceId === this.hitSource;
+    if (!paired && cause === HIT_CAUSE) this.loose.set(e.sourceId, e);
     if (!reduced && paired) this.sink.jitter(this.hitTarget, until);
     const s = cause === KO_CAUSE ? KO_SHAKE : paired ? SHAKE_BY_STRENGTH[this.hitStrength] : null;
     const shake = s ? shakeFor(s[0], s[1], reduced) : null;
