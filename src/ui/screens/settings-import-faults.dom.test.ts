@@ -65,7 +65,7 @@ describe('Settings import faults', () => {
     }));
     screen.unmount();
     finish(buildExport(theirs).text);
-    await new Promise((r) => setTimeout(r, 50));
+    await new Promise((r) => setTimeout(r, 100));
     expect(document.querySelector('[role=alertdialog]')).toBeNull();
   });
 
