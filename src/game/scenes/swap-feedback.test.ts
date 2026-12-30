@@ -76,6 +76,8 @@ function makeFull(o: Opts = {}) {
     weatherCharge: [0, 0],
     benchHealState: () => o.heal,
     supportReadyIn: () => 0,
+    active: () => 0,
+    guarding: () => false,
   };
   const actionBar = vi.fn(() => ({ swapReadyTick: 0, tick: 0 }));
   const view = { arcade: () => arcade, actionBar };
