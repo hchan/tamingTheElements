@@ -6,6 +6,7 @@ import { getPrefs } from '../../game/platform/a11y/prefs';
 import { getTutorialDone } from '../../game/platform/tutorial-setting';
 import { getBindings, type Bindings } from '../../game/platform/input/bindings';
 import { reloadAdvice, reloadButton } from '../../game/platform/reload-advice';
+import { retryLoad } from '../../game/platform/retry-load';
 import { dismissKeysMovedNote, keysMovedNoteDue, keysMovedText } from '../../game/platform/input/keys-moved-note';
 import { assistKeyFree, controlSections, gamepadNote } from './help-controls';
 import {
@@ -261,7 +262,7 @@ function movesSection(): HTMLElement {
 /** The Board toggle's rules; the text arrives with its own chunk (help-board). */
 function boardSection(): HTMLElement {
   const body = el('div');
-  void import('./help-board').then(
+  void retryLoad(() => import('./help-board')).then(
     (m) => { body.append(...m.helpBoardBody()); },
     () => { body.append(el('p', undefined, reloadAdvice('This part could not load. Reload the page.')), reloadButton()); },
   );

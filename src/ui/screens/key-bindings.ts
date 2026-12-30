@@ -68,7 +68,10 @@ function readLocal(): SaveV2 {
   }
 }
 
-export const ASSIST_G_NOTE = 'G is bound to an action, so G no longer calls your partner (Assist) on the keyboard.';
+export function assistGNote(): string {
+  const g = codeLabel('KeyG');
+  return `${g} is bound to an action, so ${g} no longer calls your partner (Assist) on the keyboard.`;
+}
 
 export const NOT_SAVED_NOTE = ' Not saved: it applies this session only.';
 
@@ -99,7 +102,7 @@ async function persist(store: SaveStore | undefined, bindings: Bindings): Promis
 
 /** Says so only while an action holds G: empty and unstyled otherwise, so it takes no room. */
 function showAssistKeyNote(note: HTMLElement, bindings: Bindings): void {
-  const text = ASSIST_ENABLED && !assistKeyFree(bindings) ? ASSIST_G_NOTE : '';
+  const text = ASSIST_ENABLED && !assistKeyFree(bindings) ? assistGNote() : '';
   if (note.textContent === text) return;
   note.textContent = text;
   note.className = text === '' ? '' : 'settingsNote';
@@ -256,8 +259,15 @@ function actionButton(id: string, label: string, onClick: () => void): HTMLButto
 const CANCELLED = 'Cancelled.';
 
 export const RESET_STATUS = 'Key bindings reset to defaults.';
-export const PRESET_STATUS =
-  'Fighting-game layout applied: attacks on J K L and U I O, Tag on N M, Trap on P, Cleanse on Semicolon or Comma. Reset to defaults brings the number keys back.';
+
+/** The preset binds places on the keyboard; these name them by what this keyboard prints there. */
+const letters = (...keys: string[]): string => keys.map((k) => codeLabel(`Key${k}`)).join(' ');
+const MARK_NAMES: Readonly<Record<string, string>> = { ';': 'Semicolon', ',': 'Comma' };
+const markName = (code: string): string => MARK_NAMES[codeLabel(code)] ?? codeLabel(code);
+
+export function presetStatus(): string {
+  return `Fighting-game layout applied: attacks on ${letters('J', 'K', 'L')} and ${letters('U', 'I', 'O')}, Tag on ${letters('N', 'M')}, Trap on ${letters('P')}, Cleanse on ${markName('Semicolon')} or ${markName('Comma')}. Reset to defaults brings the number keys back.`;
+}
 
 /** Pure: the prompt shown (status line and aria-label) while a key is being captured. */
 export function capturePrompt(action: GameAction): string {
@@ -360,7 +370,7 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
       });
 
       const reset = presetButton(s, 'resetBindings', 'Reset to defaults', RESET_STATUS, resetBindings);
-      const sf = presetButton(s, 'presetFighting', 'Fighting-game layout (J K L, U I O, N M)', PRESET_STATUS, () => SF_PRESET_BINDINGS);
+      const sf = presetButton(s, 'presetFighting', `Fighting-game layout (${letters('J', 'K', 'L')}, ${letters('U', 'I', 'O')}, ${letters('N', 'M')})`, presetStatus(), () => SF_PRESET_BINDINGS);
 
       let system = fixedKeysTable();
       // The pause button is rebindable just below, so the fixed rows are redrawn with each gamepad change.
