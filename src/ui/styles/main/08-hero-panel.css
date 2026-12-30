@@ -15,8 +15,14 @@
 .heroPanel[data-element='earth'] { border-color: #6ea872; }
 .heroTop {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.7em;
   align-items: flex-start;
+}
+/* A name whose longest word does not fit beside the portrait drops below it ("Sindarosa" ran out of the panel at 1024x768). */
+#menu .heroTop > .heroHead {
+  flex: 1 1 0;
+  min-width: min-content;
 }
 .heroPortrait {
   width: 96px;
