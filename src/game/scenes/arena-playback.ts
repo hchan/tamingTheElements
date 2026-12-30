@@ -42,6 +42,11 @@ export class ArenaPlayback {
     this.onEnd();
   }
 
+  /** The draw fraction: at 0.5x one sim tick lasts two driver ticks, so the driver's own fraction would draw each move twice. */
+  alpha(real: number): number {
+    return this.speed === 0.5 ? ((this.slowFrame ? 1 : 0) + real) / 2 : real;
+  }
+
   /** True for the one drawn frame after a step: the effects age in it, so sparks and numbers do not pile up while stepping. */
   get stepped(): boolean {
     return this.justStepped;
