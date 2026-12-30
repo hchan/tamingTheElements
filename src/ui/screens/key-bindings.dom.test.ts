@@ -11,7 +11,7 @@ import {
 } from '../../game/platform/input/bindings';
 import { SAVE_KEY as STORAGE_KEY } from '../../game/platform/storage/save-store';
 import { buttonById as btn, keydownOnWindow as press } from '../dom-nav-kit';
-import { ASSIST_G_NOTE, NOT_SAVED_NOTE, PRESET_STATUS, RESET_STATUS, keyBindingsScreen } from './key-bindings';
+import { assistGNote, NOT_SAVED_NOTE, presetStatus, RESET_STATUS, keyBindingsScreen } from './key-bindings';
 import type { Screen } from './screen';
 import { fakeStore } from './settings-kit';
 
@@ -290,7 +290,7 @@ describe('keyBindingsScreen (DOM)', () => {
       const store = fakeStore();
       await applyPreset(store);
       expect(store.saved).toHaveLength(1);
-      expect(status()).toContain(PRESET_STATUS);
+      expect(status()).toContain(presetStatus());
       expect(status()).not.toContain(NOT_SAVED_NOTE);
     });
 
@@ -401,10 +401,10 @@ describe('keyBindingsScreen: G and the Assist call', () => {
   it('says G no longer calls the partner only while an action holds G', () => {
     screen = keyBindingsScreen();
     screen.mount(root);
-    expect(root.textContent).not.toContain(ASSIST_G_NOTE);
+    expect(root.textContent).not.toContain(assistGNote());
     btn('bind-dash-0').click();
     press('KeyG');
-    const note = [...root.querySelectorAll('[role="status"]')].find((n) => n.textContent === ASSIST_G_NOTE);
+    const note = [...root.querySelectorAll('[role="status"]')].find((n) => n.textContent === assistGNote());
     expect(note?.className).toBe('settingsNote');
     btn('resetBindings').click();
     expect(note?.textContent).toBe('');

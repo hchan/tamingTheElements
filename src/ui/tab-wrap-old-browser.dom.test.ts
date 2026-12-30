@@ -32,6 +32,16 @@ describe('tabStops without checkVisibility', () => {
     expect(tabStops(root).map((n) => n.id)).toEqual(['a', 'z']);
   });
 
+  it('skips the summary of a section inside a closed one, so the gamepad does not stick on it', () => {
+    const root = page(
+      '<details><summary id="outer">Moves</summary><details><summary id="hero">Hero</summary><button id="deep">x</button></details></details>'
+      + '<button id="next">next</button>',
+    );
+    expect(tabStops(root).map((n) => n.id)).toEqual(['outer', 'next']);
+    root.querySelector('details')?.setAttribute('open', '');
+    expect(tabStops(root).map((n) => n.id)).toEqual(['outer', 'hero', 'next']);
+  });
+
   it('wraps Tab to the first control on screen, not to a hidden one', () => {
     const root = page('<a href="#x" id="top" class="gone">Back</a><button id="a">a</button><button id="z">z</button>');
     const off = installTabWrap(() => root);

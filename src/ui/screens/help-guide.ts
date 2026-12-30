@@ -47,7 +47,9 @@ export const LESSONS: readonly HelpLesson[] = [
  * the sim's default flags (`run`), so they appear when the Run change is switched on there.
  */
 export function lessons(magicOn: boolean = MAGIC_ENABLED, gFree = true, run: RunFlags = DEFAULT_SIM_FLAGS): readonly HelpLesson[] {
-  const base = gFree ? LESSONS : LESSONS.map((l) => (l.title === 'Assist' ? { ...l, text: l.text.replace('G or a right stick flick', 'a right stick flick (gamepad)') } : l));
+  // Named here, not in LESSONS: what the key prints is learnt after boot.
+  const assist = gFree ? `${codeLabel('KeyG')} or a right stick flick` : 'a right stick flick (gamepad)';
+  const base = LESSONS.map((l) => (l.title === 'Assist' ? { ...l, text: l.text.replace('G or a right stick flick', assist) } : l));
   const list = base.flatMap((l) => {
     if (l.title !== 'Run') return [l];
     const lesson = run.experimentalRunBoost ? { ...l, text: RUN_BOOST_TEXT } : l;

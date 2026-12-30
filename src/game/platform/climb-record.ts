@@ -1,5 +1,6 @@
 /** Ladder climb position: local only (localStorage, synchronous), its own key, a fresh start each season. Never touches the save's Online `ladder` (Elo) field. */
 import { safeLocalStorage } from './storage/local-save-store';
+import { CLIMB_UNREADABLE, setAside } from './storage/set-aside';
 import { tester } from './tester/session';
 export const CLIMB_KEY = 'tte.climb';
 
@@ -24,13 +25,25 @@ function record(v: unknown): ClimbRecord | undefined {
 
 /** The season last written (the top level of the record), then the older ones under `others`. */
 function read(store: Store | undefined): ClimbRecord[] {
+  let records: Store | undefined;
+  let text: string | null;
   try {
-    const v: unknown = JSON.parse(tester.recordStorage(store)?.getItem(CLIMB_KEY) ?? 'null');
-    const others = typeof v === 'object' && v !== null ? (v as Record<string, unknown>).others : undefined;
-    return [v, ...(Array.isArray(others) ? (others as unknown[]) : [])].map(record).filter((r) => r !== undefined);
+    records = tester.recordStorage(store);
+    text = records?.getItem(CLIMB_KEY) ?? null;
   } catch {
     return [];
   }
+  if (text === null) return [];
+  let v: unknown;
+  try {
+    v = JSON.parse(text);
+  } catch {
+    v = undefined;
+  }
+  const others = typeof v === 'object' && v !== null ? (v as Record<string, unknown>).others : undefined;
+  const all = [v, ...(Array.isArray(others) ? (others as unknown[]) : [])].map(record);
+  if (all.includes(undefined)) setAside(records, CLIMB_KEY, text, CLIMB_UNREADABLE);
+  return all.filter((r) => r !== undefined);
 }
 
 /** The stored rung for `season`, or 1 (the bottom) when nothing is stored for it. */
