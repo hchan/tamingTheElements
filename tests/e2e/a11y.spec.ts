@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { compareAxeModerate, type AxeCounts } from './helpers/axe-ratchet';
 import {
+  characters,
   collectErrors,
   fixture,
   goToHash,
@@ -67,7 +68,6 @@ test.describe('axe-core audit of every DOM screen', () => {
       ['#keyBindings', 'key bindings'],
       ['#about', 'about'],
       ['#race_fiara', 'race details'],
-      ['#defeat', 'defeat'],
       ['#gameMaster', 'game master'],
     ] as const) {
       await show(page, hash);
@@ -104,6 +104,17 @@ test.describe('axe-core audit of every DOM screen', () => {
     await show(page, '#settings');
     expect(await page.evaluate<string>(`document.documentElement.dataset.highContrast`)).toBe('true');
     await audit(page, 'settings (high contrast)');
+  });
+
+  // A bare #defeat goes to the main menu (c4d99dba4a): a lost fight's results are on #victory, so lose one to audit them.
+  test('results screen after a loss', async ({ page }) => {
+    await seedViaGameMaster(page, fixture('v0-ch3'));
+    await startBattle(page, 'enterPracticeContainer');
+    const [own] = await characters(page, 0);
+    await page.evaluate(`window.__TTE__.arena.setHp(${String(own?.id)}, 0); window.__TTE__.arena.step(1)`);
+    await waitForRoute(page, '#victory');
+    await page.locator('#menu .menuPage h1.defeat').waitFor();
+    await audit(page, 'defeat');
   });
 
   test('story mode and new game cinematics', async ({ page }) => {
