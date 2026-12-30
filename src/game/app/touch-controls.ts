@@ -193,11 +193,15 @@ if (typeof window !== 'undefined') {
     // A button still holds this key: the fight must not lift it.
     if ([...holding.values()].includes(e.code)) keptDown.add(e);
   }, true);
-  // The button-up may never come once the window is away: let every button go, or its next press does nothing.
-  window.addEventListener('blur', () => {
+  // A key-up or button-up may never come: the window is away, the tab hidden or a browser menu up. Forget the keys and let
+  // every button go, or a button later leaves its key down for good, taking it for one still held on the keyboard.
+  const lose = (): void => {
     drop();
     for (const release of [...holding.keys()]) release();
-  });
+  };
+  window.addEventListener('blur', lose);
+  window.addEventListener('visibilitychange', lose);
+  window.addEventListener('contextmenu', (e) => { if (!e.defaultPrevented) lose(); });
 }
 
 /** Wires `b` to hold the first key bound to `action` while a finger or Enter/Space holds it (shared by the overlays and the strike buttons). */
