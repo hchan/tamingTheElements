@@ -16,6 +16,7 @@ import { objectivesScreen } from '@ui/screens/objectives';
 import { keyBindingsScreen } from '@ui/screens/key-bindings';
 import { gameMasterScreen } from '@ui/screens/game-master';
 import { settingsScreen } from '@ui/screens/settings';
+import { applySaveChoices } from '@ui/screens/settings-sections';
 import { characterDetailsScreen } from '@ui/screens/character-details';
 import { avatarCss, garrisonScreen, showTeamNotice } from '@ui/screens/garrison';
 import type { Screen } from '@ui/screens/screen';
@@ -127,6 +128,7 @@ function newGameScreen(ctx: FlowCtx): Screen {
       .save(newGame(meta, { now: ctx.deps.now }))
       .then((r) => {
         if (r.ok) {
+          applySaveChoices(r.value);
           withdraw(SAVE_UNREADABLE); // the save that could not be read is gone
           ctx.state.owed.drop(throwaway); // and so is the game any unsaved fight belonged to
         }
