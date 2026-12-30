@@ -111,9 +111,10 @@ export class Board extends Phaser.Scene {
     else this.keys.up(e.code);
   };
 
-  /** Window blur: Phaser resets its own keys without a keyup, so drop ours too. */
+  /** Window blur: Phaser resets its own keys without a keyup, so drop ours too. A result card gets its full time again. */
   private readonly onBlur = (): void => {
     this.keys.blur();
+    this.cardAt = undefined;
   };
 
   /** `urgent` (a contest start, the give-up question) is spoken at once: the Board sleeps under the fight before a queued line's turn. */
