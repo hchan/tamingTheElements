@@ -62,3 +62,32 @@ describe('Back after a reload', () => {
     expect(backHref(again)).toBe('#main');
   });
 });
+
+// Browser Back onto an entry opened from Help or a hero picker, from a page that did not open it (the pause screen's "Quit to menu",
+// then Back): the entry still says where it came from. happy-dom's history does not move, so the kept entry is put back by hand.
+describe('Back onto a page left for the menu', () => {
+  it('About still returns to Help', async () => {
+    window.location.hash = '';
+    const root = await load();
+    await go(root, 'help');
+    await go(root, 'about');
+    const about = window.history.state as unknown;
+    await go(root, 'main');
+    window.history.replaceState(about, '', '#about');
+    await mounted(root, 'about');
+    expect(backHref(root)).toBe('#help');
+  });
+
+  it('a hero practice still leaves for the World Tour', async () => {
+    window.location.hash = '';
+    const root = await load();
+    const { returnRoute } = await import('./keyboard');
+    await go(root, 'play');
+    await go(root, 'tutorial?hero=fiara');
+    const drill = window.history.state as unknown;
+    await go(root, 'main');
+    window.history.replaceState(drill, '', '#tutorial?hero=fiara');
+    await mounted(root, 'tutorial?hero=fiara');
+    expect(returnRoute('tutorial', 'help')).toBe('tour');
+  });
+});
