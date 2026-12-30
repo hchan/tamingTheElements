@@ -33,7 +33,6 @@ export const ROUTE_NAMES = [
   'loading',
   'victory',
   'defeat',
-  'exit',
   'race',
   'gameMaster',
   'character',
@@ -132,7 +131,6 @@ const ROUTE_TITLES: Readonly<Record<RouteName, string>> = {
   loading: 'Battle',
   victory: 'Results',
   defeat: 'Defeat',
-  exit: 'Exit',
   race: 'Race Details',
   gameMaster: 'Game Master',
   character: 'Character Details',
@@ -168,7 +166,6 @@ export function defaultScreens(): ScreenTable {
     loading: placeholderScreen('Loading'),
     victory: victoryScreen,
     defeat: defeatScreen,
-    exit: placeholderScreen('Exit'),
     race: raceScreen,
     // Statically removed from production builds; the route is also unreachable there (see PLAIN_ROUTES).
     gameMaster:

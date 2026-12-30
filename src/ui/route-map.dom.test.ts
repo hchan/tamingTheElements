@@ -18,7 +18,6 @@ const NOT_LINKED_FROM_MENU: Readonly<Record<string, string>> = {
   defeat: 'old story game: lost battles show on the results route, nothing opens this one',
   character: 'nothing links it: it needs the id of a hero in an old story save',
   race: 'nothing links it: its numbers are the old story ones, not the Versus ones',
-  exit: 'empty page with a Back link, typed address only',
   gameMaster: 'development and test builds only',
 };
 

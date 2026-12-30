@@ -42,9 +42,9 @@ describe('lazyScreen', () => {
     location.hash = '#training';
     const stop = startRouter(host, { ...defaultScreens(), training: make });
     await flushMacrotask();
-    location.hash = '#exit';
+    location.hash = '#storyMode';
     await flushMacrotask();
-    expect([...host.querySelectorAll('h1')].map((h) => h.textContent)).toEqual(['Exit']);
+    expect([...host.querySelectorAll('h1')].map((h) => h.textContent)).toEqual(['Story Mode']);
     expect(document.activeElement).toBe(host.querySelector('h1'));
     stop();
     host.remove();

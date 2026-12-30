@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Back and Escape return to the screen the player opened a page from (unreachable-screens-audit-1224).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { defaultScreens, startRouter } from './router';
+import { APP_TITLE, defaultScreens, startRouter } from './router';
 
 let container: HTMLElement;
 let stop: (() => void) | null = null;
@@ -67,9 +67,10 @@ describe('Back and Escape return where the player came from', () => {
     expect(await pressEscape()).toBe('#help');
   });
 
-  it('the typed #exit address is not a dead end: it has a Back link', async () => {
+  it('the typed #exit address shows the main menu, not an empty page', async () => {
     stop = startRouter(container, defaultScreens());
     await goto('#exit');
-    expect(backHref()).toBe('#main');
+    expect([...container.querySelectorAll('h1')].map((h) => h.textContent)).not.toContain('Exit');
+    expect(document.title).toBe(APP_TITLE);
   });
 });

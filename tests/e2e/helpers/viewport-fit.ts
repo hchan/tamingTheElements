@@ -37,7 +37,6 @@ export const FIT_SCREENS: readonly FitScreen[] = [
   { route: 'loading', hash: '#loading', exempt: 'transient loading overlay' },
   { route: 'victory', hash: '#victory' },
   { route: 'defeat', hash: '#defeat' },
-  { route: 'exit', hash: '#exit', exempt: 'redirect with no page of its own' },
   { route: 'race', hash: '#race_fire', exempt: 'hero detail text, scrolls by design' },
   { route: 'gameMaster', hash: '#gameMaster', exempt: 'dev and test builds only, not player-facing' },
   { route: 'character', hash: '#character_fire', exempt: 'hero detail text, scrolls by design' },
