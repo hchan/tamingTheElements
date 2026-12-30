@@ -1,6 +1,8 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { repoRoot } from '../repo/helpers/repo-root';
 import { runTool } from './tool-cli-run';
 
 describe('tour-real-fights-cli', () => {
@@ -36,6 +38,26 @@ describe('tour-real-fights-cli', () => {
       expect(rows.length).toBe(Number(/n=(\d+)/.exec(r.stdout)?.[1]));
       expect(rows.every((x) => x.stage === 9 && x.retry === 3)).toBe(true);
     } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('has the finished fights on disk while a challenges run is still on its first line', async () => {
+    mkdirSync(resolve('.scratch'), { recursive: true });
+    const dir = mkdtempSync(join(resolve('.scratch'), 'tte-tour-cli-'));
+    const out = join(dir, 'rows.json');
+    const args = ['--tsconfig', 'tsconfig.app.json', 'tools/sim/tour-real-fights-cli.ts', '1', 'challenges', out, '--players=masher'];
+    // Its own process group, so the kill reaches the node process under tsx.
+    const child = spawn(resolve(repoRoot, 'node_modules/.bin/tsx'), args, { cwd: repoRoot, detached: true, stdio: 'ignore' });
+    const closed = new Promise((done) => child.on('close', done));
+    try {
+      await expect.poll(() => existsSync(out), { timeout: 30_000, interval: 100 }).toBe(true);
+      const rows = JSON.parse(readFileSync(out, 'utf8')) as { mode: string; player: string }[];
+      expect(rows[0]).toMatchObject({ mode: 'survival', player: 'masher' });
+      expect(child.exitCode).toBeNull();
+    } finally {
+      if (child.pid !== undefined && child.exitCode === null) process.kill(-child.pid, 'SIGKILL');
+      await closed;
       rmSync(dir, { recursive: true, force: true });
     }
   });
