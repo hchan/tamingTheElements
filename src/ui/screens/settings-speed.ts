@@ -1,5 +1,6 @@
-import { GAME_SPEEDS, readGameSpeed, writeGameSpeed } from '../../game/platform/game-speed-setting';
+import { GAME_SPEEDS, GAME_SPEED_KEY, readGameSpeed, writeGameSpeed } from '../../game/platform/game-speed-setting';
 import { el } from '../dom';
+import { followStored } from './follow-save';
 import { safeLocalStorage } from '../../game/platform/storage/local-save-store';
 
 /** Immediate (device-local, not part of Save) game speed radios; the next battle uses the choice. */
@@ -25,5 +26,9 @@ export function gameSpeedControls(store: Storage | undefined = safeLocalStorage(
   hint.id = `${set.id}-hint`;
   set.setAttribute('aria-describedby', hint.id);
   set.append(hint);
+  followStored(set, [GAME_SPEED_KEY], () => {
+    const now = readGameSpeed(store);
+    for (const input of set.querySelectorAll('input')) input.checked = input.value === now;
+  });
   return set;
 }
