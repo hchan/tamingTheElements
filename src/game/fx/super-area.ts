@@ -154,6 +154,8 @@ export function createSuperAreas(view: RenderView): {
         // A super whose end never arrives (a rolled-back cast online) still dies on its own.
         const over = l.after === undefined ? !c || age > maxAge(l.spec) : l.after > TIDE_FOLLOW_TICKS;
         if (over) { live.delete(id); continue; }
+        // A K.O. of the last hero freezes the sim with no `superEnded`: hide, but keep it for an online rollback.
+        if (c && (c.flags & EntityFlag.dead) !== 0) continue;
         if (age < 0) continue;
         if (age !== l.age) {
           l.age = age;
