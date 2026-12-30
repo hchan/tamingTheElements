@@ -1,4 +1,5 @@
 import { ALL_ABILITIES, Cmd, getCharacter, type Agent, type CharacterId, type Command } from '../../core';
+import { afterPause, isPauseDialogOpen } from '../a11y/pause-dialog';
 import type { ArenaLaunch } from '../scenes/launch';
 import { DEFAULT_PICK, parsePick, type ArcadePick } from './arcade-pick';
 import { arcadeLaunch, type ArcadeLaunchOptions, type ArcadeResult } from './arcade-setup';
@@ -69,6 +70,8 @@ export interface TrainingSession {
   setInfiniteMeter(on: boolean): void;
   /** A drill's forced hit-stun (sim flag xTrainingHitStun): a flag is fixed at match start, so a change restarts the match; no change does nothing. */
   setForceHitStun(on: boolean): void;
+  /** The page is going: a match still waiting for Resume is not started. */
+  dispose(): void;
   /** The panel's Reset: a fresh match, same seed and pick. A finished match restarts the same way (no results screen here). */
   reset(): void;
 }
@@ -87,11 +90,26 @@ export function trainingSession(
   let ghost: (() => Agent) | undefined;
   let infinite = false;
   let hitStun = false;
+  /** What the running match was started with; a panel choice back to it needs no new one. */
+  let running = { hitStun, ghost };
+  let drop = (): void => undefined;
   const launch = (): void => {
+    drop();
+    running = { hitStun, ghost };
     run(trainingLaunch(pick, seed, { mode, clip, ...(ghost ? { ghost: ghost() } : {}), onDummy: (d) => { dummy = d; }, infiniteMeter: () => infinite, ...(hitStun ? { forceHitStun: true } : {}), ...(onScene ? { onScene } : {}), ...(onCommands ? { onCommands } : {}), onResult: launch, onRestart: launch }));
+  };
+  /** A panel choice that needs a fresh match: with the fight held by the pause menu, it starts at Resume. */
+  const relaunch = (): void => {
+    drop();
+    drop = afterPause(launch);
+  };
+  const changed = (): void => {
+    if (isPauseDialogOpen() && hitStun === running.hitStun && ghost === running.ghost) drop();
+    else relaunch();
   };
   return {
     start: launch,
+    dispose: () => { drop(); },
     setMode: (m) => {
       // The panel sends the mode on every change: only a new one may wipe what the dummy remembers.
       if (m === mode) return;
@@ -104,7 +122,7 @@ export function trainingSession(
     setForceHitStun: (on) => {
       if (on === hitStun) return;
       hitStun = on;
-      launch();
+      changed();
     },
     setClip: (c) => {
       clip = c;
@@ -112,8 +130,8 @@ export function trainingSession(
     },
     setGhost: (make) => {
       ghost = make;
-      launch();
+      changed();
     },
-    reset: launch,
+    reset: relaunch,
   };
 }

@@ -34,7 +34,7 @@ describe('gameSpeedControls', () => {
     document.body.append(root);
     const id = root.getAttribute('aria-describedby');
     expect(id).toBe(`${root.id}-hint`);
-    expect(document.getElementById(id ?? '')?.textContent).toContain('Online matches always use Normal');
+    expect(document.getElementById(id ?? '')?.textContent).toContain('Online matches and replays always use Normal');
     root.remove();
   });
 });

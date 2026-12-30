@@ -5,6 +5,7 @@ import { withSub } from '@ui/subline';
 import '@ui/styles/online-screen.css';
 import '@ui/styles/online-ended.css';
 import { raceLabel } from '@ui/screens/arcade-versus';
+import { keepPick, keptPick } from '@ui/screens/kept-pick';
 import { ARCADE_RACES, DEFAULT_PICK, partner2For, partnerFor } from './arcade-pick';
 import { ONLINE_LIVE_CLASS } from './online-arena';
 import { createPadLeave, LEAVE_PROMPT_ID } from './online-pad-leave';
@@ -82,7 +83,9 @@ function buildPicker(): { picker: HTMLElement; sels: HTMLSelectElement[] } {
       o.value = r;
       sel.append(o);
     }
-    sel.value = [DEFAULT_PICK.player, 'pax', 'curomo'][i] ?? DEFAULT_PICK.player;
+    // The last choice (the screen is built again each visit), else the usual three; a hero no longer on offer is not shown.
+    const was = keptPick('online')?.values[sel.id];
+    sel.value = ARCADE_RACES.find((r) => r === was) ?? [DEFAULT_PICK.player, 'pax', 'curomo'][i] ?? DEFAULT_PICK.player;
     row.append(lab, ' ', sel);
     picker.append(row);
     return sel;
@@ -231,6 +234,7 @@ export function createQuickView(h: QuickHandlers): QuickView {
   for (const sel of sels) {
     sel.addEventListener('change', () => {
       pick().bench.forEach((hero, i) => { const other = sels[i + 1]; if (other) other.value = hero; });
+      keepPick('online', { values: Object.fromEntries(sels.map((s) => [s.id, s.value])), mine: [] });
     });
   }
   /** The words on the status line, kept here: read back from the page they would be the page translator's. */
