@@ -14,6 +14,7 @@ import { setTutorialDone } from '../platform/tutorial-setting';
 import type { ActionSlot } from '../hud/action-bar';
 import { destroyGame, type GameHandle } from './game-handle';
 import { advanceDrill, drillHeroFromHash, heroDrillScene, heroDrillSteps } from './hero-drill-steps';
+import { settlePresses } from './settle-presses';
 import { publishCardAvoid } from './tutorial-avoid';
 import { leaveLabel, padHint } from './tutorial-pad';
 import { ABILITY_CMD, tutorialLaunch } from './tutorial-setup';
@@ -80,6 +81,8 @@ function showDoneCard(hero: CharacterId | undefined, overlay: TutorialOverlay | 
   // Heroes are picked in World Tour and Versus, so a drill opened from Help points at Versus.
   const done = hero ? `Drill done. Pick this hero in ${route === 'tour' ? name : 'Versus'} and try it for real.` : 'You know the basics: attack, abilities, the Super, elements, Weather, Cleanse, Guard and the four terrain patches. Pick a hero in Versus to try them for real.';
   overlay?.showDone(done, leaveLabel(name));
+  // The card takes the focus mid-fight, and Space and Enter are attack keys.
+  settlePresses(overlay?.root.querySelector<HTMLElement>('#tutorialSkip') ?? null);
 }
 
 /** A sim DOM event as a lesson event, or undefined when the lessons ignore it. */
