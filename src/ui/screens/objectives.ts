@@ -7,6 +7,7 @@ import { createSaveStore } from '../../game/platform/storage/create-save-store';
 import type { Result, SaveStore } from '../../game/platform/storage/save-store';
 import { backLink, el, navigateHash } from '../dom';
 import { focusHeading } from '../keyboard';
+import { followSave, focusAgain } from './follow-save';
 import type { Screen } from './screen';
 import { titleForChapter } from './titles';
 
@@ -122,6 +123,7 @@ function noticeBox(n: AbilityNotice): HTMLElement {
 
 export function objectivesScreen(deps?: ObjectivesDeps): Screen {
   let node: HTMLElement | null = null;
+  let unfollow: (() => void) | undefined;
   return {
     mount(container) {
       const d = deps ?? browserDeps();
@@ -133,8 +135,12 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
       const heading = el('h1', 'heading', 'Current Objectives');
       page.append(heading);
       container.append(page);
+      /** What the page on screen was drawn from; null until a save has been shown. */
+      let shown: string | null = null;
+      const pageKey = (save: SaveV2 | null): string => JSON.stringify([save?.chapter ?? 0, objectivesView(save)]);
       const show = (save: SaveV2 | null, justAdvanced: boolean): void => {
         const view = objectivesView(save);
+        shown = pageKey(save);
         // Keep the heading node itself: the router may already have focused it, and re-attaching it would drop focus.
         for (const child of [...page.children]) if (child !== heading) child.remove();
         heading.textContent = view.title;
@@ -221,8 +227,20 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
         });
       };
       start();
+      const read = () =>
+        d.store.load().then(
+          (r) => (r.ok ? { save: r.value } : null),
+          () => null,
+        );
+      unfollow = followSave(read, (loaded) => {
+        if (node !== page || loaded === null || shown === null || pageKey(loaded.save) === shown) return;
+        focusAgain(page, () => {
+          show(loaded.save, false);
+        });
+      });
     },
     unmount() {
+      unfollow?.();
       node?.remove();
       node = null;
     },
