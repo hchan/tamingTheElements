@@ -25,6 +25,7 @@ import { mountBattleSound } from './battle-sound';
 import { PlaytestRecorder } from '../replay/playtest-recorder';
 import type { ArenaLaunch } from '../scenes/launch';
 import { survivalCarryLifePm } from './survival-run';
+import { trackFinishers } from './finishers';
 import { ARCADE_AI_LEVELS, type AssistVariant, ARCADE_RACES, DEFAULT_PICK, HANDICAP_DIFFICULTY, type ArcadePick } from './arcade-pick';
 
 /**
@@ -156,6 +157,8 @@ export interface ArcadeResult {
   readonly replay?: ReplayFile;
   /** 2v2 and 3v3: every hero's state at the end, in roster order (team 0 first); absent in 1v1. */
   readonly heroes?: readonly ArcadeHero[];
+  /** 2v2 and 3v3: the hero of each side in play when the match ended (the winner's survivor, the loser's last one down). */
+  readonly finishers?: readonly [CharacterId, CharacterId];
   /** 1v1: the player's remaining life in permille of max life (1..1000) when the match ended; Survival carries it on. */
   readonly lifePm?: number;
   /** Set only when every hero of the losing side is down; absent after time over, giving up or the AI conceding. */
@@ -222,8 +225,9 @@ export function arcadeLaunch(pick: ArcadePick, seed: number, o: ArcadeLaunchOpti
   const local = pick.local === true;
   const recorder = o.record && o.cheats !== true ? new PlaytestRecorder(setup) : undefined;
   let view: RenderView | undefined;
+  let finishers: ReturnType<typeof trackFinishers> | undefined;
   /** 2v2 and 3v3: every hero as they stand now, whichever way the match ends. */
-  const team = (): { heroes?: ArcadeHero[] } => (pick.partner && view ? { heroes: heroesOf(view, setup) } : {});
+  const team = (): Pick<ArcadeResult, 'heroes' | 'finishers'> => (pick.partner && view ? { heroes: heroesOf(view, setup), ...(finishers ? { finishers: finishers([pick.player, pick.enemy]) } : {}) } : {});
   /** 1v1: the player's life as it stands, for a finished fight and for one the computer gives up; a Survival run carries it on. */
   const life = (): { lifePm?: number } => {
     const lifePm = pick.partner ? undefined : leadLifePm(view);
@@ -247,6 +251,7 @@ export function arcadeLaunch(pick: ArcadePick, seed: number, o: ArcadeLaunchOpti
     arcadeView: (arena, v, alpha) => {
       view = v;
       o.onView?.(v);
+      if (pick.partner) finishers = trackFinishers((arena as Partial<typeof arena>).events, v, setup);
       mountAimIndicator(arena, v, alpha);
       // The hook's fraction is the Arena's hold-aware `pos` (HoldLerp), so the camera does not sawtooth in hit-stop.
       mountArenaPan(arena, v, alpha, () => getPrefs().reduceMotion, alpha);

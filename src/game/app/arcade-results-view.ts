@@ -20,8 +20,10 @@ const team = (heroes: readonly ArcadeHero[], t: number): string =>
  * smaller; equal on a draw). In a local match the winner is large, so the headline ("Player 2 wins!") matches the portrait.
  */
 export const heroesOf = (r: ArcadeResult): { winner: { id: CharacterId; name: string }; opponent: { id: CharacterId; name: string } } => {
-  const mine = { id: r.pick.player, name: raceLabel(r.pick.player) };
-  const theirs = { id: r.pick.enemy, name: raceLabel(r.pick.enemy) };
+  // A team fight shows who finished it: the first pick may be long knocked out.
+  const [p1, p2] = r.finishers ?? [r.pick.player, r.pick.enemy];
+  const mine = { id: p1, name: raceLabel(p1) };
+  const theirs = { id: p2, name: raceLabel(p2) };
   return r.pick.local && r.outcome === 'lose' ? { winner: theirs, opponent: mine } : { winner: mine, opponent: theirs };
 };
 
@@ -53,7 +55,9 @@ export function loadResultFx(root: HTMLElement, r: ArcadeResult): void {
   // Only after a knockout: a loser on time, one who gave up or a computer that conceded keeps the plain card.
   if ((r.outcome === 'win' || r.outcome === 'lose') && r.knockout === true) {
     const win = r.outcome === 'win';
-    const loser = win ? r.pick.enemy : r.pick.player;
+    const cards = heroesOf(r);
+    // Against the computer the player's card stays first on a defeat; two players put the winner first.
+    const loser = win || r.pick.local ? cards.opponent.id : cards.winner.id;
     const side = !win && !r.pick.local ? 'main' : 'side';
     void import('../fx/ko-fallback').then((m) => { m.showKoFallback(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test'); }, () => undefined);
     // KO still for the loser (the 16 approved heroes, see fx/ko-still.ts).
@@ -71,7 +75,7 @@ export function resultsScreenView(r: ArcadeResult, onRematch: () => void, onChan
   const replay = r.replay;
   const cards = heroesOf(r);
   // Two players with the same hero: the cards look alike, so each says whose it is (the winner's card is first).
-  if (r.pick.local && r.pick.player === r.pick.enemy) {
+  if (r.pick.local && cards.winner.id === cards.opponent.id) {
     const [a, b] = r.outcome === 'lose' ? [2, 1] : [1, 2];
     cards.winner.name = `P${String(a)}: ${cards.winner.name}`;
     cards.opponent.name = `P${String(b)}: ${cards.opponent.name}`;
