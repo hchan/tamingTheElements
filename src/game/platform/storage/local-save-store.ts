@@ -25,26 +25,46 @@ export function safeLocalStorage(): Storage | undefined {
 
 const unstored = createMemoryStorage();
 
+interface Refused {
+  readonly text: string;
+  /** What storage held when it refused `text`: anything else there now is newer (another tab) and wins. */
+  readonly over: string | null;
+}
+
 /** Per store, the values it refused to write (quota full, old private mode). */
-const refused = new WeakMap<object, Map<string, string>>();
+const refused = new WeakMap<object, Map<string, Refused>>();
+
+function textUnder(store: Pick<Storage, 'getItem'>, key: string): string | null {
+  try {
+    return store.getItem(key);
+  } catch {
+    return null;
+  }
+}
 
 /**
  * For device settings: `store`, or page memory when localStorage is blocked or refuses a write, so a choice still holds until
- * the page goes. A refused write still throws.
+ * the page goes or another tab saves a later one. A refused write still throws.
  */
 export function orPageStorage(store: Partial<Pick<Storage, 'getItem' | 'setItem'>> | undefined): Pick<Storage, 'getItem' | 'setItem'> {
   if (!store) return unstored;
   let held = refused.get(store);
-  if (!held) refused.set(store, (held = new Map<string, string>()));
+  if (!held) refused.set(store, (held = new Map<string, Refused>()));
   const kept = store as Pick<Storage, 'getItem' | 'setItem'>;
   return {
-    getItem: (key) => held.get(key) ?? kept.getItem(key),
+    getItem: (key) => {
+      const mine = held.get(key);
+      if (mine === undefined) return kept.getItem(key);
+      if (mine.over === textUnder(kept, key)) return mine.text;
+      held.delete(key);
+      return kept.getItem(key);
+    },
     setItem: (key, value) => {
       try {
         kept.setItem(key, value);
         held.delete(key);
       } catch (e) {
-        held.set(key, value);
+        held.set(key, { text: value, over: textUnder(kept, key) });
         throw e;
       }
     },

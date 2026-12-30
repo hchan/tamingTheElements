@@ -5,6 +5,7 @@ import { onlineGuestControls } from './settings-online';
 import { gameSpeedControls } from './settings-speed';
 import { damageNumbersControl } from './settings-damage-numbers';
 import { settingsHeaderRows } from './settings-title';
+import { followSavedChoices } from './settings-follow-save';
 import { ARCADE_PREVIEW } from '../../game/platform/arcade-setting';
 import {
   OS_A11Y_QUERIES,
@@ -117,6 +118,8 @@ function radioGroup(
     input.type = 'radio';
     input.name = name;
     input.value = String(value);
+    // The default is what is saved, so Save can tell a choice the player changed (see `readForm`).
+    input.defaultChecked = value === selected;
     input.checked = value === selected;
     row.append(input, ` ${label}`);
     set.append(row);
@@ -188,31 +191,18 @@ function followSystem(root: () => HTMLElement | null): () => void {
   };
 }
 
+/**
+ * The choices the player changed on this screen. An untouched one is left as saved now: another tab may have imported or
+ * saved since the form was drawn, and an untouched box may only show the system setting (`followSystem`).
+ */
 function readForm(form: HTMLFormElement): SettingsForm {
-  const data = new FormData(form);
-  const get = (k: keyof SettingsForm): string => {
-    const v = data.get(k);
-    return typeof v === 'string' ? v : '';
-  };
-  // Only a changed box is a choice; an untouched one only shows the system setting (`followSystem`).
+  const size = [...form.querySelectorAll<HTMLInputElement>('input[name=displaySettings]')].find((r) => r.checked && !r.defaultChecked);
   const changed: { reduceMotion?: boolean; highContrast?: boolean } = {};
   for (const name of ['reduceMotion', 'highContrast'] as const) {
     const box = form.querySelector<HTMLInputElement>(`input[name=${name}]`);
     if (box && box.checked !== box.defaultChecked) changed[name] = box.checked;
   }
-  return { displaySettings: get('displaySettings'), ...changed };
-}
-
-/**
- * The choices the player changed on this screen. An untouched one is left as saved now: another tab may have imported or
- * saved since the form was drawn.
- */
-function changedOnly(opened: SettingsForm, now: SettingsForm): SettingsForm {
-  return {
-    displaySettings: now.displaySettings === opened.displaySettings ? '' : now.displaySettings,
-    ...(now.reduceMotion !== opened.reduceMotion && { reduceMotion: now.reduceMotion }),
-    ...(now.highContrast !== opened.highContrast && { highContrast: now.highContrast }),
-  };
+  return { displaySettings: size?.value ?? '', ...changed };
 }
 
 /** Only these wait for the Save button (see `applySettings`); every other control writes as it changes. */
@@ -259,7 +249,6 @@ function submitHandler(
   isAlive: () => boolean,
 ): (e: Event) => void {
   let inFlight = false;
-  const opened = readForm(form);
   const openedTouch = readTouchForm(form);
   // The line is at the top of the form and Save is in a bar that follows the player down.
   const failed = (words: string): void => {
@@ -270,7 +259,7 @@ function submitHandler(
     e.preventDefault();
     if (inFlight) return;
     inFlight = true;
-    const values = changedOnly(opened, readForm(form));
+    const values = readForm(form);
     const touch = touchShown ? touchChanges(openedTouch, readTouchForm(form), readTouchLayout()) : readTouchLayout();
     // Apply onto the freshest stored save (an import or another tab may have changed it) and never
     // write when it could not be read: that would replace real progress with an empty save.
@@ -365,6 +354,7 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
     form.addEventListener('keydown', enterStays);
     form.addEventListener('submit', submitHandler(store, form, status, touchShown, isAlive));
     page.append(form);
+    followSavedChoices(form, loadSave);
     if (lostFocus) {
       heading.tabIndex = -1;
       heading.focus();

@@ -1,5 +1,5 @@
 import manifest from '../assets/manifest.generated.json';
-import { readVolumes } from '../platform/volume-setting';
+import { VOLUME_KEY, readVolumes } from '../platform/volume-setting';
 import { AudioManager, type AudioContextLike } from './audio-manager';
 import { readMuted, writeMuted } from '../platform/mute-choice';
 import { SFX_MUTE_KEY } from '../platform/mute-key';
@@ -84,14 +84,25 @@ export function createArenaAudio(deps: ArenaAudioDeps): ArenaAudio | undefined {
     muted: readMuted(storage),
     onMuteChange: (m) => { writeMuted(m, storage); if (m) tail.stop(); }, // the match end plays outside this context
   });
-  const vol = readVolumes(storage);
-  audio.setBusVolume('music', vol.music);
-  audio.setBusVolume('sfx', vol.sfx);
+  const applyVolumes = (): void => {
+    const vol = readVolumes(storage);
+    audio.setBusVolume('music', vol.music);
+    audio.setBusVolume('sfx', vol.sfx);
+  };
+  applyVolumes();
+  // Another tab's Settings (or its Ctrl-M) reaches the running fight. The gesture target is the window, which also hears it.
+  const follow = (e?: unknown): void => {
+    const key = (e as { key?: string | null } | undefined)?.key;
+    if (key === SFX_MUTE_KEY) audio.setMuted(readMuted(storage));
+    else if (key === VOLUME_KEY) applyVolumes();
+  };
+  deps.gestures.addEventListener('storage', follow);
   const off = unlockOnFirstGesture(audio, deps.gestures);
   if (deps.ctx.state === 'running') void audio.unlock();
   return {
     audio,
     dispose: () => {
+      deps.gestures.removeEventListener('storage', follow);
       off();
       audio.dispose();
     },

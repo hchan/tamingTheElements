@@ -279,7 +279,7 @@ export function handleQuickEvent(h: QuickHost, e: OnlineEvent, c: OnlineClient, 
     case 'reconnected':
       h.chat?.reconnected();
       h.ownLink = 'resumed'; // the opponent may be cut too, and the service does not say: keep waiting until their input shows
-      switch (reconnectAction(e, h.state, h.current !== undefined)) {
+      switch (reconnectAction(e, h.state, h.current !== undefined, h.queueConfirmed)) {
         case 'note':
           // On the hero pick nothing of theirs need arrive, so the mark goes now; if they are still away, "gone" follows.
           if (h.peerAway && PICKING.has(h.state)) peerBack(h);

@@ -1,7 +1,7 @@
 import { newEmptyState, type SaveV2 } from '@core/menu-index';
-import { getRecordSetting, setRecordSetting } from '../../game/platform/record-setting';
+import { RECORD_KEY, getRecordSetting, setRecordSetting } from '../../game/platform/record-setting';
 import { applyPrefsToDocument, getPrefs, savedPrefs, setSavedPrefs } from '../../game/platform/a11y/prefs';
-import { VOLUME_BUSES, readVolumes, writeVolume, type VolumeBus } from '../../game/platform/volume-setting';
+import { VOLUME_BUSES, VOLUME_KEY, readVolumes, writeVolume, type VolumeBus } from '../../game/platform/volume-setting';
 import { codeLabel, parseBindings, setBindings } from '../../game/platform/input/bindings';
 import { MAX_SAVE_BYTES, SAVE_TOO_BIG, describeError, prepareExport, runImport } from '../../game/platform/storage/export-import';
 import { downloadText } from '../../game/platform/object-url';
@@ -9,6 +9,8 @@ import { tester } from '../../game/platform/tester/session';
 import { requestOpenTesterPanel } from '../tester/install';
 import { percentWords } from '../../game/platform/text';
 import { readMuted, writeMuted } from '../../game/platform/mute-choice';
+import { SFX_MUTE_KEY } from '../../game/platform/mute-key';
+import { followStored } from './follow-save';
 import { canvasFraction } from '../display-scale';
 import { isDamaged, type SaveStore } from '../../game/platform/storage/save-store';
 import { safeLocalStorage } from '../../game/platform/storage/local-save-store';
@@ -192,6 +194,20 @@ function mutedNotice(sliders: readonly HTMLInputElement[]): HTMLElement {
   return box;
 }
 
+/** Shows or drops the muted notice to match the saved choice (another tab can mute or unmute while Settings is open). */
+function syncMuted(box: HTMLElement, sliders: readonly HTMLInputElement[]): void {
+  const shown = box.querySelector(`#${MUTED_ID}`)?.parentElement;
+  const unmute = shown?.querySelector('button') ?? null;
+  const muted = readMuted(safeLocalStorage());
+  // After Unmute here the line stays, without its button, to say "Sound is on."
+  if (muted === (unmute !== null)) return;
+  const held = unmute !== null && document.activeElement === unmute;
+  shown?.remove();
+  for (const s of sliders) s.removeAttribute('aria-describedby');
+  if (muted) box.querySelector('legend')?.after(mutedNotice(sliders));
+  else if (held) sliders[0]?.focus();
+}
+
 /** Immediate (not part of Save, device-local) volume sliders; the next battle uses them. */
 export function audioControls(): HTMLElement {
   const box = el('fieldset', 'settingsGroup');
@@ -225,7 +241,18 @@ export function audioControls(): HTMLElement {
     box.append(row);
     sliders.push(input);
   }
-  if (readMuted(safeLocalStorage())) box.querySelector('legend')?.after(mutedNotice(sliders));
+  syncMuted(box, sliders);
+  followStored(box, [SFX_MUTE_KEY], () => {
+    syncMuted(box, sliders);
+  });
+  followStored(box, [VOLUME_KEY], () => {
+    const now = readVolumes(safeLocalStorage());
+    VOLUME_BUSES.forEach((bus, i) => {
+      const input = sliders[i] as HTMLInputElement;
+      input.value = String(Math.round(now[bus] * 100));
+      input.dispatchEvent(new Event('input'));
+    });
+  });
   box.append(el('p', 'settingsNote', `Press Ctrl-${codeLabel('KeyM')} in a fight to mute or unmute.`));
   return box;
 }
@@ -242,6 +269,9 @@ export function recordControls(): HTMLElement {
     setRecordSetting(input.checked);
   });
   row.append(input, ' Record Versus playtests (kept on this device only)');
+  followStored(box, [RECORD_KEY], () => {
+    input.checked = getRecordSetting();
+  });
   const viewer = el('a', 'menuButton', 'Replay viewer');
   viewer.href = '#replay';
   box.append(row, viewer);

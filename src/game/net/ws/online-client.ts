@@ -48,6 +48,8 @@ export class OnlineClient {
   private lastError: { code: number; retryAfterSec: number } | undefined;
   private sessionId = 0;
   private inMatch = false;
+  /** The match a queue or room frame left: the service replays it on a resume when that frame was lost with the link. */
+  private leftMatch: number | undefined;
   /** WELCOME byte 7 of the live connection (bit0 = chat). */
   private caps = 0;
   /** Chat is open for this matchId from MATCH_START until the client leaves (queue, room, close): it outlives RESULT. */
@@ -181,7 +183,7 @@ export class OnlineClient {
       event: (e) => { this.onEvent(e); },
       welcomeBytes: (b) => { this.welcome = b; },
       errorFailure: (code, sec) => this.errorFailure(code, sec),
-      accepted: (ws, v) => { this.hub.cur = ws; this.inMatch &&= v.resumed; this.caps = v.caps; }, // Not resumed: the old match is gone.
+      accepted: (ws, v) => { this.hub.cur = ws; this.inMatch &&= v.resumed; if (!v.resumed) this.leftMatch = undefined; this.caps = v.caps; }, // Not resumed: the old match is gone.
       closed: (ws, code) => { this.onClose(ws, code); },
       message: (ws, data) => { this.onMessage(ws, data); },
       resumeAbandoned: () => { this.abandonedResumes++; },
@@ -200,6 +202,7 @@ export class OnlineClient {
     let sync = true; // An immediate failure is the return value; only a held action reports through the event.
     const accepted = this.result.defer(
       () => {
+        this.leftMatch = this.transport.matchId ?? this.leftMatch;
         this.transport.endMatch(); // Before the send: a MATCH_START answering it must start the next match.
         if (!this.sendLobby(bytes)) return false;
         this.result.stop();
@@ -262,6 +265,8 @@ export class OnlineClient {
     switch (w.t) {
       case 'welcome': this.caps = w.caps; break; // A duplicate answer is tolerated (spec section 6).
       case 'match': {
+        if (w.matchId === this.leftMatch) { this.leftMatch = undefined; break; } // The replay, once.
+        this.leftMatch = undefined;
         // The running matchId again (after a resume, or a repeated frame) is the same match: a restart would freeze the fight.
         const resumed = this.inMatch && w.matchId === this.transport.matchId;
         if (!resumed) this.result.reset();
@@ -285,6 +290,7 @@ export class OnlineClient {
         if (this.transport.matchId === undefined || w.matchId === this.transport.matchId) this.onEvent(w);
         break;
       default:
+        if (w.t === 'queue') this.leftMatch = undefined; // The service took the search: what follows is new.
         this.onEvent(w);
     }
   }
@@ -363,7 +369,7 @@ export class OnlineClient {
   private schedulePing(): void {
     this.cancelPing = this.d.after(PING_MS, () => {
       if (this.stopped) return;
-      if (this.hub.readyState === 1) this.transport.ping();
+      if (this.hub.readyState === 1) { this.transport.ping(); this.transport.sayPausedAgain(); }
       this.schedulePing();
     });
   }

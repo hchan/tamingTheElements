@@ -61,15 +61,16 @@ export function ladderFight(lead: CharacterId, season: string, rung: number): { 
 
 /**
  * The Ladder rung as this page knows it. The store is the truth, since another tab writes it too; a rung is remembered here
- * only when the browser would not keep it.
+ * only when the browser would not keep it, and only until the store holds another one.
  */
 export class LadderClimb {
-  private unkept: { readonly season: string; readonly rung: number } | undefined;
+  private unkept: { readonly season: string; readonly rung: number; readonly over: number } | undefined;
 
   constructor(private readonly store: Parameters<typeof climbRung>[1]) {}
 
   rung(season: string): number {
-    return this.unkept?.season === season ? this.unkept.rung : climbRung(season, this.store);
+    const stored = climbRung(season, this.store);
+    return this.unkept?.season === season && this.unkept.over === stored ? this.unkept.rung : stored;
   }
 
   /** One fight's move, made once; a fight that used cheats leaves the real rung alone. */
@@ -87,8 +88,9 @@ export class LadderClimb {
     const from = this.rung(season);
     const to = climbMove(from, won);
     recordClimbRung(season, to, this.store);
-    const saved = climbRung(season, this.store) === to;
-    this.unkept = saved ? undefined : { season, rung: to };
+    const over = climbRung(season, this.store);
+    const saved = over === to;
+    this.unkept = saved ? undefined : { season, rung: to, over };
     return { from, to, saved };
   }
 }

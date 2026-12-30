@@ -571,6 +571,20 @@ class Stray(Base):
         self.assertEqual(len(others), 1)
         self.assertTrue(others[0].startswith("4002"))
 
+    def test_stray_judges_the_script_name_not_the_arguments(self):
+        v2 = self.v2()
+        idle = ["4001 python3 tte-jobs/bin/ctl.py list --owner agent-a0c2eac976b047050-f12647b1",
+                "4002 python3 tte-jobs/bin/ctl.py log g-1 --owner agent-a0c2",
+                "4003 python3 /home/u/agent-tools/serve.py --dir gen"]
+        busy = ["5001 python /w/gen-candidates.py out",
+                "5002 /venv/bin/python -u sdxl-gen.py --seed 7",
+                "5003 python -m gen_batch q"]
+        ps = "\n".join(idle + busy) + "\n"
+        self.mp.setattr(v2.subprocess, "run", lambda cmd, **k: types.SimpleNamespace(
+            stdout=ps if cmd[0] == "pgrep" else ("" if cmd[0] == "nvidia-smi" else "1\n")))
+        self.mp.setattr(v2.time, "sleep", lambda s: None)
+        self.assertEqual(v2.stray_gpu_procs(), ([], busy))
+
     def test_stray_clean_system_does_not_sleep(self):
         v2 = self.v2()
         self.mp.setattr(v2.subprocess, "run", lambda cmd, **k: types.SimpleNamespace(stdout=""))
