@@ -4,7 +4,7 @@ import { Cmd } from '@core/index';
 import { tourKeysDesktop } from './tour-controls';
 import { commandFromHeld } from '../input/key-map';
 import { DEFAULT_BINDINGS, rebind, setBindings } from '../platform/input/bindings';
-import { change, mount, sel } from '../../ui/screens/arcade-versus-kit';
+import { change, mount, sel } from '@ui/screens/arcade-versus-kit';
 
 // Key Bindings can leave Cleanse or Run with no key of its own while another key still does it: the hints name that key.
 
