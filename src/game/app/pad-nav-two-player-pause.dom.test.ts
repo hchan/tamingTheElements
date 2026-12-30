@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPauseDialog, type PauseDialog } from '../a11y/pause-dialog';
 import type { PadSnapshot } from '../platform/input/pad-select';
-import { createPadNav } from '../../ui/pad-nav';
+import { createPadNav } from '@ui/pad-nav';
 
 const A = 0;
 const B = 1;
