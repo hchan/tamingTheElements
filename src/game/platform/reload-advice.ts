@@ -13,17 +13,20 @@ export function reloadAdvice(message: string): string {
   return navigator.onLine ? message : message.replace(ADVICE, OFFLINE_ADVICE);
 }
 
-/** Sent on `window` just before the button below reloads, so a screen can carry over what a reload would lose. */
+/** Sent on `window` just before the game reloads the page, so a screen can carry over what a reload would lose. */
 export const BEFORE_RELOAD_EVENT = 'tte:before-reload';
 
-export function reloadButton(reload: () => void = () => { window.location.reload(); }, doc: Document = document): HTMLButtonElement {
+/** The game's own page reload: screens are told first. */
+export function reloadPage(reload: () => void = () => { window.location.reload(); }): void {
+  window.dispatchEvent(new Event(BEFORE_RELOAD_EVENT));
+  reload();
+}
+
+export function reloadButton(reload?: () => void, doc: Document = document): HTMLButtonElement {
   const b = doc.createElement('button');
   b.type = 'button';
   b.className = 'menuButton';
   b.textContent = 'Reload page';
-  b.addEventListener('click', () => {
-    window.dispatchEvent(new Event(BEFORE_RELOAD_EVENT));
-    reload();
-  });
+  b.addEventListener('click', () => { reloadPage(reload); });
   return b;
 }
