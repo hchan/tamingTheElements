@@ -151,7 +151,7 @@ function dataLead(def: AbilityDef | AbilityDefB, damage: number | undefined): st
       break;
     }
     case 'debuff':
-      parts.push(dmg ? `Hits for ${dmg} damage and weakens the foe` : 'Weakens the foe');
+      parts.push(dmg ? `Hits for ${dmg} damage` : 'Hits the foe');
       break;
     case 'heal':
       parts.push(`Restores ${String(def.heal ?? 0)} health`);
