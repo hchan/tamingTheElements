@@ -97,13 +97,18 @@ function deviceTeller(side: number): (pad: boolean) => void {
 /** Where a seat's pad is. Back under another `Gamepad.index`, it is as much the player's as before, pressed since or not. */
 function followSeat(read: ReturnType<typeof createPinnedPad>, { held, brought }: FightPads): ReturnType<typeof createPinnedPad> {
   let at: number | undefined;
+  let id: string | undefined;
   return (pads) => {
     const p = read(pads);
     const to = p?.index;
     if (to === undefined) return p;
-    // A pad still plugged in was left for another, not lost.
-    if (at !== undefined && to !== at && !pads?.[at]) for (const mine of [held, brought]) if (mine.has(at)) mine.add(to);
+    // A pad still plugged in was left for another, not lost. Another model on its number (two pads that swapped) is not it.
+    if (at !== undefined && to !== at) {
+      const old = pads?.[at];
+      if (!old || old.id !== id) for (const mine of [held, brought]) if (mine.has(at)) mine.add(to);
+    }
     at = to;
+    id = p?.id;
     return p;
   };
 }
