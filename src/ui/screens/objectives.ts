@@ -7,6 +7,7 @@ import { createSaveStore } from '../../game/platform/storage/create-save-store';
 import type { Result, SaveStore } from '../../game/platform/storage/save-store';
 import { backLink, el, navigateHash } from '../dom';
 import { focusHeading } from '../keyboard';
+import { settlePresses } from '../settle-presses';
 import { followSave, focusAgain } from './follow-save';
 import type { Screen } from './screen';
 import { titleForChapter } from './titles';
@@ -195,6 +196,7 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
           go.setAttribute('href', '#garrison');
           page.append(go);
           // The clicked button was just removed: put focus on the next step instead of dropping it to the body.
+          settlePresses(go); // a second press of Begin must not leave before the notice is read
           go.focus({ focusVisible: advancedRing });
         }
         page.append(backLink());
