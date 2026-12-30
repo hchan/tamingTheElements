@@ -114,6 +114,17 @@ describe('objectives screen in the DOM', () => {
     expect(document.activeElement?.id).toBe('continueToGarrison');
   });
 
+  it('the focused Continue link reads the Snag notice with it: a status region that arrives filled is not announced', async () => {
+    const h = await mount({ store: store({ ok: true, value: save(1, 5) }), navigate: vi.fn(), captureKey: () => 'Q' });
+    advance(h)?.click();
+    await vi.waitFor(() => {
+      expect(document.activeElement?.id).toBe('continueToGarrison');
+    });
+    const describedBy = document.activeElement?.getAttribute('aria-describedby') ?? '';
+    expect(document.getElementById(describedBy)?.textContent).toContain('Snag unlocked!');
+    expect(document.getElementById(describedBy)?.textContent).toContain('Press Q');
+  });
+
   it('advancing from a later chapter goes straight to the battleground', async () => {
     const s = store({ ok: true, value: chapter2Met() });
     const navigate = vi.fn();
