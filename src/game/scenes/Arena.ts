@@ -41,8 +41,7 @@ import { BenchSupportFeed } from '../hud/bench-support-feed';
 import { ArcadeHudModel } from '../hud/arcade-hud'; import { foeChips } from '../hud/foe-tray';
 import { getPrefs } from '../platform/a11y/prefs';
 import { fitScene } from '../boot/viewport';
-
-import { type Announcer, LowHealthWatch } from '../a11y/announcer';
+import{ type Announcer, LowHealthWatch } from '../a11y/announcer';
 import { pauseOnBlur, togglePause } from './arena-pause';
 import type { PauseDialog } from '../a11y/pause-dialog';
 import { SwapFeedback } from './swap-feedback';
