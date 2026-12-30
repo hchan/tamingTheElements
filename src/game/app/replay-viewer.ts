@@ -80,6 +80,12 @@ function inputsToggle(inputs: { current: InputDisplay | undefined }, view: { sho
   return toggle;
 }
 
+/** "2:05" for a saved length; undefined for one no replay can have (damaged storage). Two hours is the longest a replay runs. */
+function savedClock(ticks: unknown): string | undefined {
+  const whole = typeof ticks === 'number' && Number.isInteger(ticks) && ticks >= 0 && ticks <= REPLAY_TICKS_PER_SECOND * 7200;
+  return whole ? formatReplayClock(ticks) : undefined;
+}
+
 function recentList(entries: readonly { readonly replay: ReplayFile }[], open: (r: ReplayFile) => void): HTMLElement {
   const recent = el('div', 'replayRecent');
   recent.setAttribute('role', 'group');
@@ -89,7 +95,8 @@ function recentList(entries: readonly { readonly replay: ReplayFile }[], open: (
     // Marked before the click: a replay from another version is only refused once opened.
     const mark = versionMark(entry.replay.header.simVersion, SIM_VERSION);
     const who = matchup(entry.replay.header);
-    const b = menuButton(`#${String(i + 1)}${who ? ` ${who}` : ''} (${formatReplayClock(entry.replay.header.tickCount)}${mark ? `, ${mark}` : ''})`);
+    const about = [savedClock(entry.replay.header.tickCount), mark].filter(Boolean).join(', ');
+    const b = menuButton(`#${String(i + 1)}${who ? ` ${who}` : ''}${about ? ` (${about})` : ''}`);
     b.type = 'button';
     b.addEventListener('click', () => {
       open(entry.replay);

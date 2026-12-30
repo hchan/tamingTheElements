@@ -1,5 +1,5 @@
 import { SIM_VERSION } from '@core/menu-index';
-import type { Agent, ReplayFile } from '../../core';
+import { CMD_MAX, MAX_REPLAY_TICKS, type Agent, type ReplayFile } from '../../core';
 import { ghostAgent, type GhostSide } from './replay-ghost';
 import { matchup, versionMark } from './replay-share';
 import { TrainingDummy } from './training-dummy';
@@ -21,9 +21,27 @@ export interface GhostChoice {
   readonly mark?: string;
 }
 
+/** One side's `[command, ticks, ...]` stream is whole and no longer than a real match (never decodes it). */
+function soundStream(rle: unknown): boolean {
+  if (!Array.isArray(rle) || rle.length % 2 !== 0) return false;
+  let total = 0;
+  for (let i = 0; i < rle.length; i += 2) {
+    const v = rle[i] as number;
+    const n = rle[i + 1] as number;
+    if (!Number.isInteger(v) || v < 0 || v > CMD_MAX || !Number.isInteger(n) || n < 1) return false;
+    total += n;
+  }
+  return total <= MAX_REPLAY_TICKS;
+}
+
+/** The records a ghost can be built from: damaged storage is left out, so it cannot stop a fight from restarting. */
+function playable<T extends GhostPickEntry>(entries: readonly T[]): T[] {
+  return entries.filter(({ replay: { inputs } }) => Array.isArray(inputs) && soundStream(inputs[0]) && soundStream(inputs[1]));
+}
+
 /** The rows to show, in the order given (the store lists newest first). Empty when nothing is saved. */
 export function listGhostChoices(entries: readonly GhostPickEntry[], current: number = SIM_VERSION): GhostChoice[] {
-  return entries.map((e) => {
+  return playable(entries).map((e) => {
     const { header } = e.replay as Partial<ReplayFile>;
     const mark = versionMark(header?.simVersion, current);
     const who = matchup(header);
@@ -36,6 +54,7 @@ export function listGhostChoices(entries: readonly GhostPickEntry[], current: nu
  * when the id is unknown or nothing is saved.
  */
 export function pickGhostAgent(entries: readonly GhostPickEntry[], id: number | undefined, side: GhostSide): Agent {
-  const hit = id === undefined ? entries[0] : entries.find((e) => e.id === id);
+  const list = playable(entries);
+  const hit = id === undefined ? list[0] : list.find((e) => e.id === id);
   return hit ? ghostAgent(hit.replay, side) : new TrainingDummy('stand');
 }

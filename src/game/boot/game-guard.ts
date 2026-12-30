@@ -2,6 +2,7 @@
  * What the player gets when a running game cannot go on: an error inside a frame, a lost graphics context, or a loading
  * screen that never ends. Phaser-free (a fake game in tests); `createGame` installs it on every game.
  */
+import { noteCover } from '../platform/input/screen-cover';
 import { menuLink, reloadButton, showErrorScreen, showReloadScreen } from './error-screen';
 
 /** The part of `Phaser.Game` the guard uses. */
@@ -168,6 +169,7 @@ export function guardGame(game: GuardedGame, host: HTMLElement, opts: GuardOptio
   const onLost = (): void => {
     if (gone || broken || notice || game.pendingDestroy) return;
     notice = graphicsNotice();
+    noteCover();
     host.append(notice);
     freeKeys = noticeKeys(notice);
   };
