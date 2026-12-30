@@ -25,8 +25,9 @@ export function useViewerHarness(): void {
     h.created.length = 0;
     h.validate = undefined;
     h.parse = undefined;
+    window.history.replaceState(null, ''); // an opened replay is kept on the history entry
     unmounts = [];
-    host = document.createElement('div');
+    host =document.createElement('div');
     document.body.append(host);
   });
   afterEach(async () => {

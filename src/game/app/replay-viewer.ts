@@ -1,5 +1,6 @@
 import { SIM_VERSION, TICK_MS, type ReplayFile } from '@core/menu-index';
 import { el } from '@ui/dom';
+import { entryState, keepWatched } from '@ui/history-entry';
 import { backTarget } from '@ui/keyboard';
 import type { Screen } from '@ui/screens/screen';
 import { isMissingPart, MISSING_PART_TEXT, showWebglError } from '../boot/error-screen';
@@ -335,8 +336,10 @@ async function openReplay(ctx: ViewerCtx, candidate: ReplayFile): Promise<void> 
     status.textContent = replayRefusal(checked.ok ? '' : checked.message, candidate, SIM_VERSION);
     return;
   }
+  if (life.disposed) return; // the history entry on show is another page's by now
   const replay = checked.value;
   ctx.current.replay = replay;
+  keepWatched(replay);
   if (!(await ensureInputDisplay(ctx))) return;
   const versus = `,${replay.header.flags},`.includes(',rulesetArcade,');
   ctx.inputs.current?.setInputs(Array.isArray(replay.inputs) ? replay.inputs : undefined, versus);
@@ -376,7 +379,8 @@ function safeOpen(status: StatusLine, open: Open, replay: ReplayFile): void {
 }
 
 function openInitial(ctx: ViewerCtx, open: Open, claim: Claim): void {
-  const first = ctx.deps.initial?.();
+  // The entry's own replay (Back then Forward, reload) comes before a shared link: another may have been opened since.
+  const first = ctx.deps.initial?.() ?? (entryState().watched as ReplayFile | undefined);
   if (first) {
     safeOpen(ctx.status, open, first);
     return;

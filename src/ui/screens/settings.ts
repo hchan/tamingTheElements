@@ -238,6 +238,14 @@ function advancedSection(
   return advanced;
 }
 
+/**
+ * A browser submits a form on Enter from a checkbox, radio or slider, which here saves and leaves for the main menu: a press
+ * meant for one control. Enter still works on Save, links, buttons and section headings.
+ */
+function enterStays(e: KeyboardEvent): void {
+  if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault();
+}
+
 /** Scrolls a status line into view: Settings is taller than the window. */
 function reveal(line: HTMLElement): void {
   if (typeof line.scrollIntoView === 'function') line.scrollIntoView({ block: 'center' });
@@ -353,6 +361,7 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
       accessibilityGroup(save),
     );
     form.append(status, audio, controls, display, advanced, bar);
+    form.addEventListener('keydown', enterStays);
     form.addEventListener('submit', submitHandler(store, form, status, touchShown, isAlive));
     page.append(form);
     if (lostFocus) {
