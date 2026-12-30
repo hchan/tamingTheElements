@@ -34,7 +34,7 @@ import { replayViewerScreen } from './replay-viewer';
 import { persist, resultsScreen } from './flow-results';
 import { addOwed } from './owed-fights';
 import { enemyAgent, toCoreSetup, toOutcome } from './flow-helpers';
-import { capGarrison } from './garrison-cap';
+import { capGarrison, noteUnkept } from './garrison-cap';
 import { FlowState, type FlowCtx, type FlowDeps, type Pending } from './flow-ctx';
 
 export { FlowState };
@@ -321,10 +321,8 @@ async function finish(ctx: FlowCtx, pending: Pending, setup: CoreSetup, end: Mat
           lastModifiedTime: g.lastModifiedTime ?? now,
         })),
       };
-      return capGarrison(
-        current.garrison.length,
-        applyMatchResult(current, setup, toOutcome(pending.ui, current, end), seedSfc32(pending.seed, 'results'), { now: ctx.deps.now }),
-      );
+      const applied = applyMatchResult(current, setup, toOutcome(pending.ui, current, end), seedSfc32(pending.seed, 'results'), { now: ctx.deps.now });
+      return noteUnkept(capGarrison(current.garrison.length, applied), pending.ui.opponents, end.capturedIndices);
     };
     // A fight that did not save is still owed: this one is added on top of it, so playing on does not drop it. One a
     // Retry has in hand is left to it, or it would be saved twice.
