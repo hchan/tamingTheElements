@@ -2,6 +2,8 @@ import type { BoardBand } from '../../core';
 import { cap } from '../platform/text';
 import { GAVE_UP_LINE } from './gave-up-note';
 
+const DRAW_KEEPS_LINE = 'The fight was a draw, so the defender keeps the square.';
+
 /** What the caller reads from the run around `finishFight` (docs/design/archon-board.md slice E). */
 export interface BoardFightOutcome {
   readonly attackerHero: string;
@@ -14,6 +16,8 @@ export interface BoardFightOutcome {
   readonly band: BoardBand;
   /** The computer conceded the contest. */
   readonly gaveUp?: boolean;
+  /** The fight had no winner: the defender keeps the square. */
+  readonly drawn?: boolean;
 }
 
 interface BoardResultSide {
@@ -32,6 +36,7 @@ interface BoardResultCard {
   readonly hpLeft: number;
   readonly headline: string;
   readonly gaveUp?: boolean;
+  readonly drawn?: boolean;
 }
 
 function stageName(band: BoardBand): string {
@@ -44,7 +49,13 @@ export function boardResultCard(f: BoardFightOutcome): BoardResultCard {
   const defender: BoardResultSide = { hero: f.defenderHero, side: f.attackerSide === 0 ? 1 : 0, hp: f.defenderHp };
   const [winner, loser] = f.attackerWins ? [attacker, defender] : [defender, attacker];
   const stage = stageName(f.band);
-  return { winner, loser, band: f.band, stage, hpLeft: winner.hp, headline: `${cap(winner.hero)} wins on ${stage}`, ...(f.gaveUp ? { gaveUp: true } : {}) };
+  return { winner, loser, band: f.band, stage, hpLeft: winner.hp, headline: `${cap(winner.hero)} wins on ${stage}`, ...(f.gaveUp ? { gaveUp: true } : {}), ...(f.drawn ? { drawn: true } : {}) };
+}
+
+/** Why the winner won, when the player saw no knockout by them; said on the card and aloud. */
+export function resultReason(card: BoardResultCard): string | undefined {
+  if (card.gaveUp) return GAVE_UP_LINE;
+  return card.drawn ? DRAW_KEEPS_LINE : undefined;
 }
 
 export interface BoardCardLayout {
@@ -75,5 +86,6 @@ const CARD_H = 150;
 /** Pure layout and text of the result card for a view of `width` x `height`; the scene only draws it. */
 export function boardCardLayout(card: BoardResultCard, width: number, height: number, pad = false): BoardCardLayout {
   const out = `${cap(card.loser.hero)} is out. ${cap(card.winner.hero)} has ${String(Math.ceil(card.hpLeft))} health left`;
-  return cardPanel(CARD_W, CARD_H, width, height, [card.headline, ...(card.gaveUp ? [GAVE_UP_LINE] : []), out, pad ? 'Press A to continue' : 'Press any key']);
+  const why = resultReason(card);
+  return cardPanel(CARD_W, CARD_H, width, height, [card.headline, ...(why === undefined ? [] : [why]), out, pad ? 'Press A to continue' : 'Press any key']);
 }

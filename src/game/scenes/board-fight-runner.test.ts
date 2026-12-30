@@ -101,7 +101,7 @@ describe('board fight in the Arena', () => {
     const view = { forEachCharacter: (f: (c: { id: number; hp: number }) => void) => { f({ id: 0, hp: mine }); f({ id: 1, hp: theirs }); } };
     options[0]?.onView?.(view as unknown as RenderView);
     options[0]?.onResult({ outcome: 'draw' } as ArcadeResult);
-    expect(done).toHaveBeenCalledWith({ attackerWins: false, attackerHp: 55, defenderHp: 36 });
+    expect(done).toHaveBeenCalledWith({ attackerWins: false, attackerHp: 55, defenderHp: 36, drawn: true });
   });
 
   it('takes the Versus flags', async () => {
