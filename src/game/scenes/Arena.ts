@@ -70,6 +70,7 @@ import { cameraArenaView, createSceneAudio, limitTextureBatch, mountStage, mount
 import { announceEarlyTags, pollLowHealth } from './arena-feeds';
 import { LIVE_TICK, TickPipeline } from './arena-tick-pipeline';
 import { ArenaPlayback } from './arena-playback';
+import { muteOnCtrlM } from './replay-mute';
 import { ArenaDraw } from './arena-draw';
 import type { ArenaLaunch } from './launch';
 import { playSceneWipe, playStageFadeIn, playStageFadeOut } from './scene-wipe';
@@ -291,6 +292,7 @@ export class Arena extends Phaser.Scene {
     } else this.cleanups.push(pauseOnHidden(counted(document), driver), pauseOnBlur(counted(window), driver, this.pauseDialog, () => { this.togglePause(); }));
     const audio = createSceneAudio(this);
     this.audio = audio;
+    if (isPlayback) this.cleanups.push(muteOnCtrlM(counted(window), () => this.audio));
     if (audio) this.cleanups.push(() => { audio.dispose(); this.audio = undefined; });
     this.music = mountStageMusic(audio, view, this.cleanups);
     if (arcade && this.launch && !isPlayback) {
