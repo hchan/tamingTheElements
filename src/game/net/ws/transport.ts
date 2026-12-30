@@ -63,6 +63,8 @@ export class WebSocketTransport implements Transport {
   /** Called after each `sendResult` (the client starts its own RESULT timers from it). */
   onResultSent: (() => void) | undefined;
   private lastResult: Extract<Frame, { t: 'result' }> | undefined;
+  /** The last BATCH handed to `send`, sent or not (the socket may be down): see `sayPausedAgain`. */
+  private lastBatch: Uint8Array | undefined;
   private seq = 0;
   private nonce = 0;
   /** The match is over (`endMatch`): late BATCH and PAUSE from a session that is still shutting down are dropped, not sent as a bad frame for the next lobby state. */
@@ -92,6 +94,7 @@ export class WebSocketTransport implements Transport {
     this.queue.length = 0;
     this.retries.clear();
     this.lastResult = undefined;
+    this.lastBatch = undefined;
     this.peerPause = undefined;
     this.peerConceded = false;
     this.peerFought = false;
@@ -105,7 +108,17 @@ export class WebSocketTransport implements Transport {
 
   send(packet: Uint8Array): void {
     if (this.ended || packet.length + 5 > MAX_BATCH_BYTES) return;
+    this.lastBatch = packet;
     this.raw({ t: 'batch', seq: this.nextSeq(), packet });
+  }
+
+  /**
+   * A hidden tab says so once and then sends nothing (no frames are drawn). A link cut on either side loses that word, and the
+   * peer then gives up after the ordinary timeout, so the client says it again with each ping. Nothing once the tab is shown again.
+   */
+  sayPausedAgain(): void {
+    const p = this.lastBatch;
+    if (p !== undefined && ((decodePacket(p)?.flags ?? 0) & PacketFlag.paused) !== 0) this.send(p);
   }
 
   /** Server-bound checkpoint frames (seq 0: only BATCH and PAUSE are numbered). DESYNC and RESULT are repeated until `stopRetry`. */
