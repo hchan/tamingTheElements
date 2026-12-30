@@ -143,6 +143,9 @@ describe('sfx gesture unlock failure paths', () => {
     t.sfx.play('click', 'water');
     await settle();
     expect(ctx.resume).toHaveBeenCalledTimes(2);
+    expect(t.plays).toHaveLength(0); // dropped, not queued for the resume
+    ctx.state = 'running';
+    t.sfx.play('click', 'water');
     expect(t.plays).toHaveLength(1);
   });
 });

@@ -3,7 +3,8 @@
 // Stage 1 tries every 2-move loop (1v1) or random ones (2v2), stage 2 mutates the longest to 3-4 moves;
 // `againstAll` replays one against every escape. One process, one core.
 // Usage: pnpm exec tsx tools/sim/lock-search.ts 1v1|2v2 [out.json]
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runLock, VICTIMS, type LockResult, type LockSetup, type Move, type Victim } from './lock-run';
 import { RELEASED_RACES } from './run-match';
@@ -55,6 +56,7 @@ function search(mode: '1v1' | '2v2', out: string): void {
   const found: Found[] = [];
   let runs = 0;
   const started = Date.now();
+  mkdirSync(dirname(out), { recursive: true });
   for (const [h, hero] of RELEASED_RACES.entries()) {
     for (const where of ['wall', 'mid'] as const) {
       const best = new Best(4);

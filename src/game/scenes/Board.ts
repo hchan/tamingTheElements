@@ -149,7 +149,7 @@ export class Board extends Phaser.Scene {
     leaveControl(document.activeElement);
     this.closeLive();
     this.keys.blur();
-    this.boardPad = createBoardPad(true); // a button still held on wake is not a new press
+    this.boardPad = createBoardPad(); // a button still held on wake is not a new press
     if (this.model !== undefined) this.model.concedeAskedAt = undefined;
     this.flashBand = this.flashAt = undefined;
     this.flashGfx?.clear();

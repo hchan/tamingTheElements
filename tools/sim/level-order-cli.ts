@@ -15,6 +15,7 @@ const fail = (why: string): never => {
   console.error(`usage: level-order-cli [seeds=2]; ${why}`);
   process.exit(2);
 };
+if (process.argv.length > 3) fail(`unexpected extra argument "${String(process.argv[3])}"`);
 const seeds = parseIntArg(process.argv[2], 'seeds', { min: 1, fallback: 2, fail });
 const MAX_TICKS = 30_000;
 

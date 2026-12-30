@@ -80,6 +80,7 @@ describe('AudioManager', () => {
   it('resumes once on first gesture and stays silent before it', () => {
     const { ctx, started, resume } = fakeCtx();
     const a = new AudioManager({ ctx, buffers });
+    resume.mockImplementation(() => { Object.assign(ctx, { state: 'running' }); return Promise.resolve(); });
     a.consume([ev(SimEventKind.damage, 0)]);
     expect(started).toHaveLength(0);
     void a.unlock();

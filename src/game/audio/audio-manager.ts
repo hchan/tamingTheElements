@@ -132,16 +132,20 @@ export class AudioManager {
   }
 
   /**
-   * Whether a sound started now is heard now: not muted, unlocked and the context running (or resuming from the
-   * unlock gesture). A held context (the window lost focus) would save every source up and burst them on return.
+   * Whether a sound started now is heard now: not muted, unlocked and the context running. A held context (no user
+   * activation yet, or the window lost focus) would save every source up and burst them later.
    */
   get canPlay(): boolean {
-    return !this.mutedFlag && this.unlocked && (this.ctx.state === 'running' || this.pendingUnlock !== undefined);
+    return !this.mutedFlag && this.unlocked && this.ctx.state === 'running';
   }
 
   /** Call from the first user gesture (pointerdown/keydown); resumes a suspended context once. */
   unlock(): Promise<void> {
-    if (this.pendingUnlock) return this.pendingUnlock;
+    if (this.pendingUnlock) {
+      // A first key without user activation (Escape) leaves the resume pending: a later gesture has to ask again.
+      if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => undefined);
+      return this.pendingUnlock;
+    }
     if (this.unlocked) return Promise.resolve();
     this.unlocked = true;
     if (this.ctx.state === 'running') return Promise.resolve();
