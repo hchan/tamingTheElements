@@ -9,6 +9,7 @@ import { resultBackdrop } from '@ui/screens/select-backdrop';
 import { applyBackdrop } from '../platform/splash-art';
 import { getPrefs } from '../platform/a11y/prefs';
 import { plural } from '../platform/text';
+import { showReason } from './gave-up-note';
 import { wireMatchEndMontage } from './vs-montage-wire';
 import { ARCADE_RACES, DEFAULT_PICK, partner2For, partnerFor } from './arcade-pick';
 import { anySnag, firstRunSeen } from './first-run-hint';
@@ -177,6 +178,7 @@ export function lostCard(r: TourRun, n: string, onContinue: () => void, onGiveUp
     ],
   });
   if (!none) askTwice(view, onGiveUp);
+  if (r.drawn) showReason(view, { outcome: 'draw' }); // also after a reload
   return view;
 }
 

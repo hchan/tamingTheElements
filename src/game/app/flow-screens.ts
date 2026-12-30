@@ -10,7 +10,7 @@ import {
 } from '@core/menu-index';
 import { el } from '@ui/dom';
 import { askConfirm } from '@ui/in-page-dialog';
-import { backTarget } from '@ui/keyboard';
+import { returnRoute } from '@ui/keyboard';
 import { defaultScreens, type ScreenTable } from '@ui/router';
 import { objectivesScreen } from '@ui/screens/objectives';
 import { keyBindingsScreen } from '@ui/screens/key-bindings';
@@ -55,7 +55,9 @@ export function flowScreens(ctx: FlowCtx): ScreenTable {
     ...base,
     newGame: () => newGameScreen(ctx),
     storyMode: () => cinematicScreen(ctx, 'Story', () => {
-      navigate(backTarget('storyMode').slice(1));
+      // Never a new entry: Back from the page the player lands on would play the story again.
+      if (returnRoute('storyMode', 'main') === 'help') window.history.back();
+      else replace('main');
     }),
     battleground: () => redirect(replace, 'garrison'),
     // Every fight's results, lost ones too, are on #victory: nothing leads here, so no fight is behind it.

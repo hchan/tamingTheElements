@@ -164,7 +164,7 @@ describe('cinematic screens', () => {
     expect(r.host.querySelector(`#${CINEMATIC_ID}`)).toBeNull();
   });
 
-  it('story mode creates the game and navigates to main once when the chain ends', async () => {
+  it('story mode creates the game and leaves for main once when the chain ends', async () => {
     const g = fakeGame();
     m.createGame.mockReturnValue(g);
     const r = await rig();
@@ -175,8 +175,7 @@ describe('cinematic screens', () => {
     const opts = m.createGame.mock.calls[0]?.[2] as { onEnd: () => void };
     opts.onEnd();
     opts.onEnd();
-    expect(r.navigate).toHaveBeenCalledTimes(1);
-    expect(r.navigate).toHaveBeenCalledWith('main');
+    expect(r.navigate).toHaveBeenCalledExactlyOnceWith('main');
     s.unmount();
     expect(g.destroy).toHaveBeenCalledWith(true);
     await flush();
@@ -187,11 +186,13 @@ describe('cinematic screens', () => {
     m.createGame.mockReturnValue(fakeGame());
     const r = await rig();
     noteRouteChange('help', 'storyMode');
+    const back = vi.spyOn(window.history, 'back').mockImplementation(() => undefined);
     const s = r.screens.storyMode(null);
     s.mount(r.host);
     await flush();
     (m.createGame.mock.calls[0]?.[2] as { onEnd: () => void }).onEnd();
-    expect(r.navigate).toHaveBeenCalledExactlyOnceWith('help');
+    expect(back).toHaveBeenCalledOnce();
+    back.mockRestore();
     s.unmount();
     noteRouteChange('main', 'storyMode');
   });
