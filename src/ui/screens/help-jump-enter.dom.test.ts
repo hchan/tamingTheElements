@@ -24,8 +24,8 @@ describe('Help: after a jump, Enter opens and closes the section', () => {
     for (const b of buttons) {
       b.click();
       const summary = document.getElementById(b.dataset['target'] ?? '')?.closest('summary');
-      expect(summary, b.textContent ?? '').toBeTruthy();
-      expect(document.activeElement, b.textContent ?? '').toBe(summary);
+      expect(summary, b.textContent).toBeTruthy();
+      expect(document.activeElement, b.textContent).toBe(summary);
       expect(summary?.getAttribute('tabindex')).toBeNull();
     }
   });
