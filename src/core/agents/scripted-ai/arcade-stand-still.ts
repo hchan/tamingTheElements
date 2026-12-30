@@ -7,6 +7,8 @@ import { Cmd, type Command } from '../../sim/commands';
 import {
   ARCADE_AI_BUFF_WALK_EDGE_PX, ARCADE_AI_BUFF_WALK_FAR_PX, ARCADE_AI_BUFF_WALK_ON, ARCADE_AI_ROCK_ROOM_ON, ARCADE_AI_SNAG_ROOM_ON, ARCADE_AI_WALL_REACH_ON, ARCADE_AI_WALL_NEAR_PX,
 } from './arcade-ai-knobs';
+import type { RockView } from '../agent';
+import { rockOnLine } from './arcade-steer';
 import { isInMeleeRange, type MeleeReach } from './attack';
 
 /**
@@ -79,9 +81,10 @@ function axisBits(dx: number, dy: number, near = 0): Command {
  * The walk of a hero whose first ability is neither a shot nor a strike (a buff, heal, omni or debuff), which the base AI leaves
  * without one: the movement bits that bring its second ability to bear, or 0 for every other hero and once it stands well.
  * A strike: walk at the foe until the press test passes (it compares the top-left corners, so the walk does too). A shot: step onto
- * the foe's row or column, whichever is nearer, and walk in from beyond ARCADE_AI_BUFF_WALK_FAR_PX.
+ * the foe's row or column, whichever is nearer, and walk in from beyond ARCADE_AI_BUFF_WALK_FAR_PX. With one of `rocks` across
+ * that line but not the other, it walks to the other; in line with a rock between, it steps along the longer axis.
  */
-export function buffWalk(hero: string | undefined, self: Aabb, opp: Aabb): Command {
+export function buffWalk(hero: string | undefined, self: Aabb, opp: Aabb, rocks: readonly RockView[] = []): Command {
   const [first, second] = firstTwo(hero);
   if (first === undefined || second === undefined || first.kind === 'range' || first.kind === 'melee') return 0;
   const edge = ARCADE_AI_BUFF_WALK_EDGE_PX;
@@ -92,14 +95,28 @@ export function buffWalk(hero: string | undefined, self: Aabb, opp: Aabb): Comma
   const ax = Math.abs(dx);
   const ay = Math.abs(dy);
   const offLine = ax > opp.w / 2 - edge && ay > opp.h / 2 - edge;
+  if (rocks.length > 0) {
+    const cut = (x: number, y: number): boolean => rockOnLine({ x, y, w: self.w, h: self.h }, opp, rocks) !== undefined;
+    if (offLine) {
+      // Where the walk onto the row, and onto the column, would end.
+      const rowCut = cut(self.x, self.y + Math.sign(dy) * Math.max(0, ay - (opp.h / 2 - edge)));
+      const colCut = cut(self.x + Math.sign(dx) * Math.max(0, ax - (opp.w / 2 - edge)), self.y);
+      if (ay <= ax ? rowCut && !colCut : colCut && !rowCut) return ay <= ax ? axisBits(dx, 0) : axisBits(0, dy);
+    } else if (cut(self.x, self.y)) return ay <= ax ? axisBits(dx, 0) : axisBits(0, dy);
+  }
   if (offLine) return ay <= ax ? axisBits(0, dy) : axisBits(dx, 0);
   if (Math.max(ax, ay) <= ARCADE_AI_BUFF_WALK_FAR_PX) return 0;
   return ax >= ay ? axisBits(dx, 0) : axisBits(0, dy);
 }
 
 /** The base command of a hero that has nothing to press and nowhere to walk, with `buffWalk` added; any other command as it is. */
-export function withBuffWalk(hero: string | undefined, self: Aabb, opp: Aabb, base: Command): Command {
-  return (base & (SIDEWAYS | UPRIGHT | Cmd.primary | Cmd.secondary)) !== 0 ? base : base | buffWalk(hero, self, opp);
+export function withBuffWalk(hero: string | undefined, self: Aabb, opp: Aabb, base: Command, rocks: readonly RockView[] = []): Command {
+  return (base & (SIDEWAYS | UPRIGHT | Cmd.primary | Cmd.secondary)) !== 0 ? base : base | buffWalk(hero, self, opp, rocks);
+}
+
+/** Do the rocks change the step of `buffWalk`? */
+export function buffDetour(hero: string | undefined, self: Aabb, opp: Aabb, rocks: readonly RockView[]): boolean {
+  return rocks.length > 0 && buffWalk(hero, self, opp, rocks) !== buffWalk(hero, self, opp);
 }
 
 /** Px between `self` and the wall of `pf` in the direction of `bit`. */

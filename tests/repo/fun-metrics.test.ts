@@ -161,7 +161,7 @@ describe('run-match rule options', () => {
   it('Arcade runs deterministically with fun metrics and attributes every hit', () => {
     const a = runMatch({ ...base, ruleset: 'arcade' });
     expect(runMatch({ ...base, ruleset: 'arcade' })).toEqual(a);
-    expect(a.fun?.hits).toBe(108); // Run boost and stun break live (run-boost-and-stun-break-1227, SIM_VERSION 192), was 100; SIM_VERSION 191 (effects-add-up-and-partners-aim-1228), was 104; SIM_VERSION 189 (the computer opponent hits instead of dancing; Morblass super 750, Ouroth life 7298); was 68; was 120 before Magma Vent went live (SIM_VERSION 167)
+    expect(a.fun?.hits).toBe(74); // SIM_VERSION 194 (computer-opponents-stand-still), was 108; Run boost and stun break live (run-boost-and-stun-break-1227, SIM_VERSION 192), was 100; SIM_VERSION 191 (effects-add-up-and-partners-aim-1228), was 104; SIM_VERSION 189 (the computer opponent hits instead of dancing; Morblass super 750, Ouroth life 7298); was 68; was 120 before Magma Vent went live (SIM_VERSION 167)
     expect(a.damageByAbility['unknown']).toBeUndefined();
   });
 

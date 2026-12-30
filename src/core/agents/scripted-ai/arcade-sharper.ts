@@ -188,6 +188,7 @@ export function closeForShot(level: ArcadeAiLevel, hpChangeAt: number, view: Obs
  * Normal and Hard: a ranged hero in a lone fight that the zoning (`zone`) leaves with no step and no attack, off the foe's row, column and
  * diagonal, steps across onto the nearer line, unless a rock is in the way of the step or lies between the foe and the spot the walk
  * ends on: `slide` drops every shot along such a line (`rockOnLine`), so the hero would only stand there with its moves ready.
+ * A hero with no step to take presses its ready unsteered shot if that would land, with no rock between.
  */
 export function lineStep(level: ArcadeAiLevel, hpChangeAt: number, view: ObservationView, a: ArcadeView, cmd: Command): Command {
   const self = view.self;
@@ -195,6 +196,14 @@ export function lineStep(level: ArcadeAiLevel, hpChangeAt: number, view: Observa
   if (self === undefined || opp === undefined || level < AI_NORMAL || a.chargeIn !== -1 || a.partnerPm >= 0) return cmd;
   if ((cmd & (BUSY | MOVE | ATTACK)) !== 0 || !acting(view, a, hpChangeAt) || diagonalLine(self, opp) !== 0) return cmd;
   const out = alignStep(self, opp, cmd);
+  if (out === cmd) {
+    // In line already: nothing to step onto, so press a ready unsteered shot that would land.
+    const dir = aimOf(self, opp, 0);
+    const def = slotDef(a.selfHero, 0);
+    const fire = dir >= 0 && def?.kind === 'range' && def.steerEveryTicks === undefined && slotReady(view, 0, a.snagSlot) && shotLands(def, self, opp, dir) &&
+      rockOnLine(self, opp, a.rocks) === undefined;
+    return fire ? avoidChord(a, cmd | Cmd.primary) : cmd;
+  }
   const [sx, sy] = stepOf(out & MOVE);
   if (a.rocks.some((r) => sweptHits(r, self.x, self.y, self.w, self.h, sx, sy))) return cmd;
   // The walk ends once the offset is half the foe's size (`alignStep`).

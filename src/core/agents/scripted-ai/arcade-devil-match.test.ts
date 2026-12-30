@@ -44,12 +44,13 @@ function play(on: boolean): { plants: number; firstPlant: number } {
 }
 
 describe('the Arcade AI Dust Devil plant over a stepped 1v1 match (rule forced on through the devilPlantWanted call)', () => {
-  it('flag on: cyclonius issues a plant command within the window; flag off: never', () => {
+  it('flag on: cyclonius issues a plant command at once; flag off: only the ordinary late one', () => {
     const on = play(true);
     expect(on.plants).toBe(1); // seeded SETUP, identical on two runs: one plant, then the stacked plant guards (own-trap, trapIn, team cap, spot) block a second within 120 ticks
     expect(on.firstPlant).toBe(0); // planted on the first AI tick
     expect(on.firstPlant).toBeLessThan(TICKS);
     expect(play(true)).toEqual(on); // same match, same plant tick
-    expect(play(false).plants).toBe(0);
+    // Rule off, no plant on sight: only the ordinary trap rule, near the end of the window (SIM_VERSION 194; none before).
+    expect(play(false)).toEqual({ plants: 1, firstPlant: 116 });
   });
 });
