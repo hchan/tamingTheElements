@@ -109,6 +109,9 @@ export const SWAP_MASK: Command = Cmd.swap1 | Cmd.swap2 | Cmd.swap3 | Cmd.swap4;
 /** How many observations a swap press may wait for a tick on which the sim actually runs its swap system (0.5 s). */
 export const SWAP_RETRY_TICKS = 25;
 
+/** Key-ups of a key an on-screen button still holds (app/touch-controls marks them): the fight keeps the key down. */
+export const keptDown = new WeakSet<Event>();
+
 type KeyEventSource = Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
 
 /** How far the right stick must be pushed to turn Tag into Tag 2: fixed and wide, so a drifting stick never does. */
@@ -330,6 +333,7 @@ export class KeyboardAgent implements Agent {
   attach(source: KeyEventSource): () => void {
     const onKey = (type: 'down' | 'up') => (e: Event) => {
       const k = e as KeyboardEvent;
+      if (type === 'up' && keptDown.has(k)) return;
       if (type === 'down' && (k.code === TAB ? !this.isRunTab(k) : pressesControl(k.code, k.target))) return;
       if (type === 'down' && (k.code === TAB || this.keptFromBrowser(k))) k.preventDefault();
       this.handle({ type, code: k.code, shiftKey: k.shiftKey, ctrlKey: k.ctrlKey, altKey: k.altKey, metaKey: k.metaKey, repeat: k.repeat });
