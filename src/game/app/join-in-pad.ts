@@ -51,8 +51,14 @@ function readPads(): PadSnapshot[] {
 const dialogUp = (root: HTMLElement): boolean =>
   [...document.querySelectorAll('[aria-modal="true"]')].some((m) => m !== root && m.closest('[hidden], [inert]') === null);
 
+interface Chooser {
+  drive(pad: PadSnapshot): void;
+  /** The pause screen or a notice is over the picker: nothing pressed before or under it is a choice after it. */
+  skip(pad: PadSnapshot | undefined): void;
+}
+
 /** One pad's choosing in the picker: the d-pad or stick moves between the heroes, A takes one and B leaves, both on release. */
-function createChooser(screen: JoinPadScreen, first: PadSnapshot): (pad: PadSnapshot) => void {
+function createChooser(screen: JoinPadScreen, first: PadSnapshot): Chooser {
   let was = read(first);
   const armed = new Set<Act>();
   const heroes = (): HTMLButtonElement[] => [...screen.root.querySelectorAll('button')];
@@ -66,7 +72,7 @@ function createChooser(screen: JoinPadScreen, first: PadSnapshot): (pad: PadSnap
     if (focused) focused.click();
     else move(1);
   };
-  return (pad) => {
+  const drive = (pad: PadSnapshot): void => {
     const now = read(pad);
     for (const a of now) {
       if (was.has(a)) continue;
@@ -78,6 +84,11 @@ function createChooser(screen: JoinPadScreen, first: PadSnapshot): (pad: PadSnap
     if (!now.has('a') && armed.delete('a')) take();
     else if (!now.has('b') && armed.delete('b')) screen.cancel();
   };
+  const skip = (pad: PadSnapshot | undefined): void => {
+    if (pad) was = read(pad);
+    armed.clear();
+  };
+  return { drive, skip };
 }
 
 /** Watches for Start on a free pad while the screen is up; returns the remover. */
@@ -86,7 +97,7 @@ export function watchJoinPads(screen: JoinPadScreen): () => void {
   const start = new Map<number | undefined, boolean>();
   // A Start still held from the screen before is not a press.
   for (const p of readPads()) start.set(p.index, p.buttons[PAD_START]?.pressed === true);
-  let choosing: { readonly index: number | undefined; readonly drive: ((pad: PadSnapshot) => void) | undefined } | undefined;
+  let choosing: { readonly index: number | undefined; readonly chooser: Chooser | undefined } | undefined;
   let said = '';
   let raf = 0;
 
@@ -100,7 +111,7 @@ export function watchJoinPads(screen: JoinPadScreen): () => void {
       screen.root.setAttribute('aria-modal', 'true');
       screen.root.setAttribute('aria-label', 'Pick your hero');
     }
-    choosing = { index: pad.index, drive: menuPad ? undefined : createChooser(screen, pad) };
+    choosing = { index: pad.index, chooser: menuPad ? undefined : createChooser(screen, pad) };
   };
 
   const poll = (): void => {
@@ -116,9 +127,11 @@ export function watchJoinPads(screen: JoinPadScreen): () => void {
     if (screen.phase() !== 'picking') choosing = undefined;
     const mine = pads.find((p) => p.index === choosing?.index);
     const covered = screenCovered();
-    if (choosing && !covered && !dialogUp(screen.root)) {
+    if (choosing && (covered || dialogUp(screen.root))) {
+      choosing.chooser?.skip(mine);
+    } else if (choosing) {
       // Unplugged: nobody is left to choose or leave, and Player 1's pad cannot close a second pad's picker.
-      if (mine) choosing.drive?.(mine);
+      if (mine) choosing.chooser?.drive(mine);
       else screen.cancel();
     }
     for (const p of pads) {

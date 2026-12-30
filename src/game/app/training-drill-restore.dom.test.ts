@@ -65,7 +65,7 @@ describe('Training: what a drill forced goes back', () => {
   });
 
   it('the ghost a drill turned off comes back when the drills go off', async () => {
-    const t = await openTraining([{ id: 1, savedAt: 0, replay: {} }]);
+    const t = await openTraining([{ id: 1, savedAt: 0, replay: { inputs: [[], []] } }]);
     await vi.waitFor(() => { expect(t.row('ghost')?.hasAttribute('disabled')).toBe(false); });
     t.click('ghost');
     const ghost = t.text('ghost');
@@ -77,7 +77,7 @@ describe('Training: what a drill forced goes back', () => {
   });
 
   it('a ghost turned on by hand ends the drill and leaves the earlier Dummy under it', async () => {
-    const t = await openTraining([{ id: 1, savedAt: 0, replay: {} }]);
+    const t = await openTraining([{ id: 1, savedAt: 0, replay: { inputs: [[], []] } }]);
     await vi.waitFor(() => { expect(t.row('ghost')?.hasAttribute('disabled')).toBe(false); });
     t.choose('drillCycle', 'drillStatus', 'Break the guard');
     t.click('ghost');

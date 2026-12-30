@@ -1,5 +1,6 @@
 import { createPadRelease } from '../platform/input/pad-hand';
 import { firstPad, type PadSnapshot } from '../platform/input/pad-select';
+import { createCoverWatch } from '../platform/input/screen-cover';
 
 /** The story's gamepad buttons: A turns the page, B skips the story (the menus' own "choose" and "back"). */
 const ACTIONS = [[0, 'advance'], [1, 'skip']] as const;
@@ -19,11 +20,14 @@ function listPads(): ArrayLike<PadSnapshot | null> {
 
 /**
  * One poll per frame. A button acts when let go, and must first be seen up, so one held from the screen before does not count
- * and a press never carries on to the next screen.
+ * and a press never carries on to the next screen, or past a notice that covered this one.
  */
 export function cinematicPad(): () => CinematicPadAction {
-  const released = createPadRelease(ACTIONS.map(([button]) => button));
+  const watch = (): ReturnType<typeof createPadRelease> => createPadRelease(ACTIONS.map(([button]) => button));
+  const covered = createCoverWatch();
+  let released = watch();
   return () => {
+    if (covered()) released = watch();
     const pads = listPads();
     const letGo = released(pads, firstPad(pads));
     // Both at once: the later one, skip.

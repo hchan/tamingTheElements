@@ -22,15 +22,41 @@ type Picker = 'versus' | 'tour' | 'online';
 
 const CARRY_KEY = 'tte.keptPick';
 
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+const only = <T>(v: unknown, is: (x: unknown) => x is T): Record<string, T> =>
+  Object.fromEntries(Object.entries(isRecord(v) ? v : {}).filter((e): e is [string, T] => is(e[1])));
+
+const isText = (v: unknown): v is string => typeof v === 'string';
+const isVariant = (v: unknown): v is number => Number.isInteger(v);
+
+/** A stored entry as a picker can use it: whatever is damaged is left out. */
+function sound(v: unknown): KeptPick | undefined {
+  if (!isRecord(v) || !isRecord(v['values']) || !Array.isArray(v['mine'])) return undefined;
+  const { assist, soloSize, board } = v;
+  return {
+    values: only(v['values'], isText),
+    mine: (v['mine'] as unknown[]).filter(isText),
+    ...(isRecord(assist) ? { assist: only(assist, isVariant) } : {}),
+    ...(isText(soloSize) && ['1', '2', '3'].includes(soloSize) ? { soloSize } : {}),
+    ...(typeof board === 'boolean' ? { board } : {}),
+  };
+}
+
 /** The picks the page before this one carried over its reload, if any. */
 function carried(): Map<Picker, KeptPick> {
+  const out = new Map<Picker, KeptPick>();
   try {
     const raw = sessionStorage.getItem(CARRY_KEY);
     sessionStorage.removeItem(CARRY_KEY);
-    return new Map(JSON.parse(raw ?? '[]') as [Picker, KeptPick][]);
+    for (const [picker, value] of JSON.parse(raw ?? '[]') as [Picker, unknown][]) {
+      const pick = sound(value);
+      if (pick) out.set(picker, pick);
+    }
   } catch {
-    return new Map(); // blocked storage or a damaged value: start fresh
+    // blocked storage or a damaged value: start fresh
   }
+  return out;
 }
 
 const kept = carried();

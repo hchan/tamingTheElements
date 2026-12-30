@@ -11,9 +11,11 @@ interface MatchEndOutcome {
 
 /**
  * Whether this tick ended the match. Online only: the session's tick limit stops the match without a sim `matchEnded`
- * (a draw, or the session's winner), which counts as a time-out.
+ * (a draw, or the session's winner), which counts as a time-out. A session that is out of step on that same tick (the last
+ * hash differs) has no end: its winner is one side's word only, and the desync line stands.
  */
 export function detectMatchEnd(events: readonly SimEvent[], session: { readonly status: string } | undefined): MatchEndOutcome | undefined {
+  if (session?.status === 'desync') return undefined;
   const over = events.find((e) => e.kind === SimEventKind.matchEnded);
   const timedOut = !over && session !== undefined && session.status === 'ended';
   if (!over && !timedOut) return undefined;
