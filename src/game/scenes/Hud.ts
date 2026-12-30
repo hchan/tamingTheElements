@@ -303,6 +303,6 @@ export class Hud extends Phaser.Scene {
 
   /** Low-life edge grain; the Arena calls this by name (duck-typed), so it stays on the scene and delegates. */
   edgeGrain(strength: number): void {
-    this.chrome.edgeGrain(strength);
+    this.chrome.edgeGrain(strength, viewWidth(this));
   }
 }
