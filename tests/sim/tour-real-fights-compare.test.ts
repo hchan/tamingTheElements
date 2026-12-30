@@ -65,4 +65,23 @@ describe('tour-real-fights-compare', () => {
     expect(r.stdout).toContain('survival easy | meanDiff95=[2.0,2.0] wins');
     expect(r.stdout).toContain('after  runs=1 wins mean=2.0');
   });
+
+  it('takes the tour range only from teams that are in both files', () => {
+    const before = file('u1.json', [fight(0, 'win')]);
+    const after = file('u2.json', [fight(0, 'win'), fight(1, 'win')]);
+    expect(runTool('tour-real-fights-compare.ts', [before, after]).stdout).toContain('easy 1 | win 1/1 -> 2/2 diff95=[0,0]pt');
+    const other = file('u3.json', [fight(5, 'win')]);
+    expect(runTool('tour-real-fights-compare.ts', [before, other]).stdout).toContain('easy 1 | win 1/1 -> 1/1 diff95=n/a');
+  });
+
+  it('takes the survival range only from runs that are in both files', () => {
+    const run = (seed: number, player = 'easy') => fight(0, 'win', { mode: 'survival', lead: 'fiara', seed, player });
+    const before = file('v1.json', [run(1)]);
+    const after = file('v2.json', [run(1), run(2), run(1, 'hard')]);
+    const r = runTool('tour-real-fights-compare.ts', [before, after]);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('survival easy | meanDiff95=[0.0,0.0] wins');
+    expect(r.stdout).toContain('survival hard | after only runs=1 wins mean=1.0');
+    expect(r.stdout).not.toMatch(/NaN|undefined/);
+  });
 });

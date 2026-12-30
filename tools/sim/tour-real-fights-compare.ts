@@ -52,6 +52,10 @@ function range(diffs: readonly number[]): [number, number] {
   return [means[100] ?? 0, means[3899] ?? 0];
 }
 
+/** The range as `[lo,hi]`; `n/a` when the two files share no team or run. */
+const shown = (diffs: readonly number[], scale: number, digits: number): string =>
+  diffs.length === 0 ? 'n/a' : `[${range(diffs).map((x) => (scale * x).toFixed(digits)).join(',')}]`;
+
 const shape = (rows: readonly Row[]): string => {
   const over = rows.filter((r) => r.timeOvers > 0).length;
   const bad = `${String(rows.filter((r) => r.outcome === 'draw').length)}/${String(rows.filter((r) => r.outcome === 'stuck').length)}`;
@@ -69,9 +73,10 @@ function tourTable(): void {
       continue;
     }
     const won = (rows: readonly Row[], team: number): number => rows.filter((r) => r.team === team && r.outcome === 'win').length / Math.max(1, rows.filter((r) => r.team === team).length);
-    const teams = [...new Set(b.map((r) => r.team ?? 0))];
-    const [lo, hi] = range(teams.map((t) => won(b, t) - won(a, t)));
-    console.log(`${key} | win ${String(a.filter((r) => r.outcome === 'win').length)}/${String(a.length)} -> ${String(b.filter((r) => r.outcome === 'win').length)}/${String(b.length)} diff95=[${(100 * lo).toFixed(0)},${(100 * hi).toFixed(0)}]pt\n    before ${shape(a)}\n    after  ${shape(b)}`);
+    const had = new Set(a.map((r) => r.team ?? 0));
+    const teams = [...new Set(b.map((r) => r.team ?? 0))].filter((t) => had.has(t));
+    const diff = shown(teams.map((t) => won(b, t) - won(a, t)), 100, 0);
+    console.log(`${key} | win ${String(a.filter((r) => r.outcome === 'win').length)}/${String(a.length)} -> ${String(b.filter((r) => r.outcome === 'win').length)}/${String(b.length)} diff95=${diff}${teams.length === 0 ? '' : 'pt'}\n    before ${shape(a)}\n    after  ${shape(b)}`);
   }
 }
 
@@ -92,9 +97,13 @@ function survivalTable(): void {
       const w = [...m.values()].sort((x, y) => x - y);
       return `runs=${String(w.length)} wins mean=${(sum(w) / w.length).toFixed(1)} q1=${String(w[w.length >> 2])} med=${String(median(w))} q3=${String(w[(3 * w.length) >> 2])} min=${String(w[0])} max=${String(w[w.length - 1])} at40=${String(w.filter((x) => x >= 40).length)}`;
     };
-    const [lo, hi] = range([...b.keys()].map((k) => (b.get(k) ?? 0) - (a.get(k) ?? 0)));
+    const diffs = [...b].filter(([k]) => a.has(k)).map(([k, wins]) => wins - (a.get(k) ?? 0));
     const fights = (rows: readonly Row[]): Row[] => rows.filter((x) => x.mode === 'survival' && x.player === player);
-    console.log(`survival ${player} | meanDiff95=[${lo.toFixed(1)},${hi.toFixed(1)}] wins\n    before ${line(a)} | ${shape(fights(before))}\n    after  ${line(b)} | ${shape(fights(after))}`);
+    if (a.size === 0) {
+      console.log(`survival ${player} | after only ${line(b)} | ${shape(fights(after))}`);
+      continue;
+    }
+    console.log(`survival ${player} | meanDiff95=${shown(diffs, 1, 1)} wins\n    before ${line(a)} | ${shape(fights(before))}\n    after  ${line(b)} | ${shape(fights(after))}`);
   }
 }
 
