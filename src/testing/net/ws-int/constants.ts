@@ -25,5 +25,5 @@ export const GOLDEN_BATCHES = 20;
 /** [choice] matchId the tests announce in MATCH_START. */
 export const TEST_MATCH_ID = 1;
 
-/** [estimate] Hang guard of the local conformance runner's wait for a sent frame to reach the server, real milliseconds. Only reached when the server closed the socket first (the frame is then dropped); never a wait on the normal path. */
+/** [estimate] Hang guard of the local conformance runner's wait for a sent frame or a close to reach the server, real milliseconds. Only reached when the server closed the socket before a frame arrived (the frame is then dropped); never a wait on the normal path. */
 export const DELIVERY_CAP_MS = 2000;

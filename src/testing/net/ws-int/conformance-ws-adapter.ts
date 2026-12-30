@@ -55,6 +55,11 @@ export interface WsConformanceDeps {
    * A remote run has no such signal and leaves it out.
    */
   readonly afterSend?: () => Promise<void>;
+  /**
+   * Awaited after a case closes a socket (`url` as given to the WebSocket). A local server uses it to wait until it has handled the close,
+   * so the next case cannot be paired with a player of this one who is still queued. A remote run leaves it out.
+   */
+  readonly afterClose?: (url: string) => Promise<void>;
 }
 
 interface WsConformanceOptions {
@@ -168,7 +173,7 @@ export function createWsConformance(o: WsConformanceOptions): {
       ...(o.noBinary === true ? {} : { sendBinary: async (b: Uint8Array): Promise<void> => { await pace(); ws.send(b); await d.afterSend?.(); } }),
       onText: (cb) => { onText = cb; for (const t of early.splice(0)) cb(t); },
       onClose: (cb) => { onClose = cb; if (closed !== undefined) cb(closed); },
-      close: () => { ws.close(); },
+      close: async () => { ws.close(); await d.afterClose?.(url); },
     };
     sessions.set(client, session);
     return client;
