@@ -56,7 +56,7 @@ export function helpBoardBody(): Node[] {
       `Arrows or ${['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(codeLabel).join('')} move the cursor; two keys at once move it diagonally.`,
       'Enter or Space picks a hero, then the square to move to.',
       'To change your pick, press Enter or Space on another of your heroes.',
-      'R shows or hides how far the hero under the cursor can move.',
+      `${codeLabel('KeyR')} shows or hides how far the hero under the cursor can move.`,
       'Backspace (gamepad: Back) asks to give up the whole game; press it again to do it.',
       'Gamepad: left stick or D-pad moves, A picks, B drops the pick, Y shows reach.',
       'Esc drops a picked hero. With none picked it leaves the Board, and the game is kept.',

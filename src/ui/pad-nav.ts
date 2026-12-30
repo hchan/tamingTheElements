@@ -8,7 +8,7 @@
  */
 import { menuStickThreshold } from '../game/platform/input/pad-bindings';
 import { createPressWatch, takeHand } from '../game/platform/input/pad-hand';
-import { mayTakeOver } from '../game/platform/input/pad-join';
+import { mayTakeOver, playerTwoSeats } from '../game/platform/input/pad-join';
 import { padClaimed } from '../game/platform/input/pad-owner';
 import { createPinnedPad, firstPad, type PadSeats, type PadSnapshot } from '../game/platform/input/pad-select';
 import { followPads, forgetLostPads, noteDevice, notePadUsed } from '../game/platform/input/pad-used';
@@ -209,6 +209,28 @@ function readPads(): readonly (Gamepad | null)[] | undefined {
   }
 }
 
+/** Two pads as one: a button down on either, and the stick pushed furthest. */
+function either(one: PadSnapshot, two: PadSnapshot): PadSnapshot {
+  const buttons = Array.from({ length: Math.max(one.buttons.length, two.buttons.length) }, (_, i) => ({
+    pressed: one.buttons[i]?.pressed === true || two.buttons[i]?.pressed === true,
+  }));
+  const far = (i: number): number => {
+    const [a, b] = [one.axes[i] ?? 0, two.axes[i] ?? 0];
+    return Math.abs(b) > Math.abs(a) ? b : a;
+  };
+  return { connected: true, ...(one.index === undefined ? {} : { index: one.index }), axes: [far(0), far(1)], buttons };
+}
+
+/**
+ * A two-player fight's pause menu (each has a Give up there), loading screen and result page are both players': their two pads,
+ * as the fight seats them, work them as one. Read so all through the fight, so a button held as it pauses or ends is no press.
+ */
+function bothPlayers(pads: readonly (PadSnapshot | null)[]): PadSnapshot | null {
+  const seats = playerTwoSeats();
+  const [one, two] = [0, 1].map((side) => createPinnedPad(side, seats)(pads));
+  return one && two ? either(one, two) : (one ?? two ?? null);
+}
+
 /**
  * The pad the menus read: Player 1's (`firstPad`), but a two-player picker's second pad stays Player 2's, also when the first goes away
  * or it comes back under another index (both pins as in a match).
@@ -218,6 +240,7 @@ function menuPadOf(doc: Document): (pads: readonly (PadSnapshot | null)[]) => Pa
   return (pads) => {
     const first = firstPad(pads);
     if (!first) return null;
+    if (doc.querySelector('#pauseGiveUpTwo, [data-two-players]') !== null) return bothPlayers(pads) ?? first;
     if (doc.querySelector('.vsCursor2') === null) {
       pins = undefined;
       return first;
