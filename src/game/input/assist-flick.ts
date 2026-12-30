@@ -3,6 +3,7 @@
  * assist cannot be sent on the push: it waits for a quick return to the deadzone with no Tag press. Pure; time is counted
  * in observations (sim ticks), never in frames or wall clock.
  */
+import { getPadDeadzone } from '../platform/input/pad-bindings';
 import { STICK_FLICK_DEADZONE, createStickFlick } from './stick-flick';
 import type { PadSnapshot } from './gamepad';
 
@@ -22,7 +23,9 @@ export interface AssistFlick {
 }
 
 export function createAssistFlick(): AssistFlick {
-  const flick = createStickFlick();
+  // Read when the fight's controls are made: Settings cannot be opened during a fight.
+  const dead = Math.max(STICK_FLICK_DEADZONE, getPadDeadzone());
+  const flick = createStickFlick(dead);
   /** Observations a waiting push has been out for; undefined: nothing waits. */
   let waited: number | undefined;
   return {
@@ -38,7 +41,7 @@ export function createAssistFlick(): AssistFlick {
         waited = 0;
         return false;
       }
-      if (waited === undefined || Math.abs(x) > STICK_FLICK_DEADZONE || Math.abs(y) > STICK_FLICK_DEADZONE) return false;
+      if (waited === undefined || Math.abs(x) > dead || Math.abs(y) > dead) return false;
       waited = undefined;
       return true;
     },
