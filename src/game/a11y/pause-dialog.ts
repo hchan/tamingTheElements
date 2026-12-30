@@ -18,6 +18,7 @@ export const PAUSE_GIVE_UP_TWO_ID = 'pauseGiveUpTwo';
 
 /** True while the pause backdrop is mounted and shown (other Escape handlers stand down so Escape only resumes). */
 export function isPauseDialogOpen(): boolean {
+  if (typeof document === 'undefined') return false; // the training session is tested without a page
   const backdrop = document.getElementById(PAUSE_OVERLAY_ID);
   return backdrop !== null && !backdrop.hidden;
 }
@@ -53,6 +54,18 @@ export function readingTimer(fn: () => void, ms: number): () => void {
   pauseWatchers.add(watch);
   if (!isPauseDialogOpen()) arm();
   return cancel;
+}
+
+/** Runs `fn` now, or when the pause screen that holds the fight (one with an aside up too) closes. Returns cancel. */
+export function afterPause(fn: () => void): () => void {
+  const watch = (open: boolean): void => {
+    if (open) return;
+    pauseWatchers.delete(watch);
+    fn();
+  };
+  if (isPauseDialogOpen()) pauseWatchers.add(watch);
+  else fn();
+  return () => { pauseWatchers.delete(watch); };
 }
 
 const FOCUSABLE ='a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';

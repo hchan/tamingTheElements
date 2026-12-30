@@ -21,7 +21,7 @@ export function gameSpeedControls(store: Storage | undefined = safeLocalStorage(
     row.append(input, ` ${s.label}`);
     set.append(row);
   }
-  const hint = el('div', 'info', 'Faster battles for solo play. Online matches always use Normal.');
+  const hint = el('div', 'info', 'Speeds up fights on this device, two players included. Online matches and replays always use Normal.');
   hint.id = `${set.id}-hint`;
   set.setAttribute('aria-describedby', hint.id);
   set.append(hint);

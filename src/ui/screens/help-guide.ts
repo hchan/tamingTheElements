@@ -96,10 +96,10 @@ export function actionBarKeys(b: Bindings): readonly BarKey[] {
 }
 
 /** Building a team on the hero picker, step by step (text only). */
-export const PICKER_STEPS: readonly string[] = [
+export const pickerSteps = (): readonly string[] => [
   'Select a hero tile (click or Enter) to fill the next slot.',
   'To take a hero out, select its slot (marked Remove), or focus it and press Delete or Backspace.',
-  'B on a gamepad, or Q on the keyboard (Player 2: O), takes out your last pick.',
+  `B on a gamepad, or ${codeLabel('KeyQ')} on the keyboard (Player 2: ${codeLabel('KeyO')}), takes out your last pick.`,
   'Once every slot holds a hero, press Fight! (in World Tour, Start tour).',
 ];
 

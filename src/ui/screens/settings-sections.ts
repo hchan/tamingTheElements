@@ -78,7 +78,8 @@ export function transferControls(
     void file
       .text()
       .then((text) =>
-        runImport(store, text, () => askConfirm('Overwrite your save?', 'Importing will overwrite your current save. Continue?', 'Overwrite save')),
+        // A slow file can arrive after the player has left: no question over another screen, and nothing is imported.
+        runImport(store, text, () => box.isConnected && askConfirm('Overwrite your save?', 'Importing will overwrite your current save. Continue?', 'Overwrite save')),
       )
       .then((out) => {
         if (out.status === 'imported') {

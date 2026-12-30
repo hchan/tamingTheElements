@@ -367,6 +367,7 @@ export function createTrainingPage(
       disposed = true;
       stopLoadingTimer?.();
       offExtra?.();
+      session?.dispose();
       session = undefined;
       match?.stop();
       detach();

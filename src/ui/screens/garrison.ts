@@ -5,6 +5,7 @@ import { showNotice } from '../in-page-dialog';
 import { focusHeading } from '../keyboard';
 import { createSaveStore } from '../../game/platform/storage/create-save-store';
 import { createPortalFx, type PortalFx } from './portal-fx';
+import { followSave, focusAgain } from './follow-save';
 import type { ScreenFactory } from './screen';
 import {
   EMPTY_SELECTION,
@@ -71,6 +72,11 @@ const BUTTONS: readonly { mode: MatchMode; id: string; label: string }[] = [
 ];
 
 type GarrisonRow = ReturnType<typeof displayOrder>[number];
+
+/** The parts of a save this screen draws. */
+function listKey(save: SaveV2 | null): string {
+  return JSON.stringify(save === null ? null : [save.chapter, save.garrisonSortOrder, save.garrison.map((g) => [g.id, g.characterName, g.experience])]);
+}
 
 /** The battle-order slot list: one li per slot, filled from the selection. */
 function fillSlots(slots: HTMLElement, rows: readonly GarrisonRow[], sel: Selection, slotCount: number): void {
@@ -170,6 +176,10 @@ export function garrisonScreen(deps?: GarrisonDeps): ScreenFactory {
   return () => {
     let node: HTMLElement | null = null;
     const fxs: PortalFx[] = [];
+    let unfollow: (() => void) | undefined;
+    let picked: Selection = EMPTY_SELECTION;
+    /** What the list on screen was built from; null until a save has been shown. */
+    let shown: string | null = null;
     return {
       mount(container) {
         const d = deps ?? browserDeps();
@@ -208,8 +218,17 @@ export function garrisonScreen(deps?: GarrisonDeps): ScreenFactory {
           });
         };
         start();
+        unfollow = followSave(d.load, (save) => {
+          if (node !== page || shown === null || (save !== null && 'loadFailed' in save) || listKey(save) === shown) return;
+          focusAgain(page, () => {
+            for (const fx of fxs.splice(0)) fx.dispose();
+            for (const child of [...page.children].slice(1)) child.remove();
+            showSave(d, page, save);
+          });
+        });
       },
       unmount() {
+        unfollow?.();
         for (const fx of fxs.splice(0)) fx.dispose();
         node?.remove();
         node = null;
@@ -218,12 +237,16 @@ export function garrisonScreen(deps?: GarrisonDeps): ScreenFactory {
 
     function showSave(d: GarrisonDeps, page: HTMLElement, save: SaveV2 | null): void {
         const back = backLink();
+        shown = listKey(save);
         if (save === null || save.garrison.length === 0) {
           page.append(el('div', undefined, 'No heroes yet.'), back);
           return;
         }
         const testerTeam = d.testerTeam?.() ?? false;
-        let sel: Selection = EMPTY_SELECTION;
+        // A pick survives a redraw as far as its heroes and the chapter's team size allow.
+        const slotCount = save.chapter <= 2 && !testerTeam ? 1 : 3;
+        let sel: Selection = { order: picked.order.filter((id) => save.garrison.some((g) => g.id === id)).slice(0, slotCount) };
+        picked = sel;
         const rows = displayOrder(save);
         const table = el('div');
         table.id = 'garrisonTable';
@@ -231,7 +254,6 @@ export function garrisonScreen(deps?: GarrisonDeps): ScreenFactory {
         table.setAttribute('aria-label', 'Heroes: select up to the allowed number, in battle order');
         const slots = el('ol', 'teamSlots');
         slots.setAttribute('aria-label', 'Battle order');
-        const slotCount = save.chapter <= 2 && !testerTeam ? 1 : 3;
         const buttons = el('div');
         page.append(slots, table, buttons, back);
         let refocus: string | null = null;
@@ -242,6 +264,7 @@ export function garrisonScreen(deps?: GarrisonDeps): ScreenFactory {
           fillSlots(slots, rows, sel, slotCount);
           const toggleRow = (id: string): void => {
             sel = toggleSelection(sel, id, save.chapter, testerTeam);
+            picked = sel;
             refocus = id;
             render();
           };

@@ -8,7 +8,7 @@ import { heroCueOf, playHeroCue, heroResolverOf, type HeroResolver, type HeroVie
 import { onSceneEnd } from '../views/scene-end';
 import { FreezeRoots } from '../hud/freeze-root';
 import { localSideOf, localTwoOf, teamFor } from '../platform/local-side';
-import { CUES, KO, ELEMENTAL_CAST, READY_PITCH, READY_TEAM, ROUND_STARTED, ReloadChime, KO_CUT_MS, KO_DUCK_MS, SUPER_STARTED, SUPER_DUCK_MS, BEAT_DUCK_MS, NOISE, heartbeatGap, ChimeRippleWatch, MovedStingers, Voices, WAVES, pickCues, type CueName, type IsRolling, type IsSuperJump, type Layer, type RippleTrap, type ChimeRingView, chimeRipples } from './arcade-cues';
+import { CUES, KO, ELEMENTAL_CAST, READY_PITCH, READY_TEAM, ROUND_STARTED, TIME_OVER, ReloadChime, KO_CUT_MS, KO_DUCK_MS, SUPER_STARTED, SUPER_DUCK_MS, BEAT_DUCK_MS, NOISE, heartbeatGap, ChimeRippleWatch, MovedStingers, Voices, WAVES, pickCues, type CueName, type IsRolling, type IsSuperJump, type Layer, type RippleTrap, type ChimeRingView, chimeRipples } from './arcade-cues';
 
 /**
  * Web Audio side of the Arcade audio layers (WP-arcade-audio-layers, FUN-DESIGN section 3): short synthesised cues
@@ -249,7 +249,7 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
         // Read by the caster's id: a tag on the cast tick has already changed the active hero.
         if (clock) reload.armAt(clock.elementalReadyAt(e.sourceId), e.sourceId);
         else reload.arm(e['element'] ?? 0, e.tick);
-      } else if (e.kind === ROUND_STARTED) for (const r of reloads) r.reset();
+      } else if (e.kind === ROUND_STARTED || e.kind === KO || e.kind === TIME_OVER) for (const r of reloads) r.reset(); // the round is over: nothing left to be ready for
       const freeze = freezes.record(e, events); // kept while muted too, so an unmuted end of a Freeze stays silent
       if (on && !freeze) pickCues(e, play, sudden, jumping, rolling, leech, heroes && ((id) => heroes.ofEntity(id)), tusks, urchin, maw, lavaPools);
       // Per-hero signature (hurt, KO, tag-in) over the element's voice, on the same sfx bus node.
