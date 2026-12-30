@@ -19,6 +19,7 @@ import { publishCardAvoid } from './tutorial-avoid';
 import { leaveLabel, padHint } from './tutorial-pad';
 import { ABILITY_CMD, tutorialLaunch } from './tutorial-setup';
 import { getBindings } from '../platform/input/bindings';
+import { followKeys } from '@ui/screens/follow-save';
 import { advance, initialProgress, tutorialSteps, type TutorialEvent, type TutorialProgress, type TutorialStep, type TutorialTarget } from './tutorial-steps';
 
 /**
@@ -170,7 +171,9 @@ export function mountTutorial(container: HTMLElement): void {
   const flags = getUiFlags(window.location.search);
   let epoch = 0;
   const drill = drillHeroFromHash(window.location.hash);
-  const steps: readonly TutorialStep[] = drill ? heroDrillSteps(drill, getBindings()) : tutorialSteps(getBindings());
+  // Each fight reads the keys saved when it starts, so the lessons are worded again with it.
+  const lessons = (): readonly TutorialStep[] => (drill ? heroDrillSteps(drill, getBindings()) : tutorialSteps(getBindings()));
+  let steps = lessons();
   const seenOnBar = barWatcher();
   const currentStep = (p: TutorialProgress): TutorialStep | undefined => steps[p.index];
   const isFinished = (p: TutorialProgress): boolean => p.index >= steps.length;
@@ -189,9 +192,11 @@ export function mountTutorial(container: HTMLElement): void {
   /** The leave button's words now: the card's, and the pause dialog's (the pad's way to it). */
   const leaveWords = (): string => (isFinished(progress) ? leaveLabel(exitPlace(drill).name) : skipLabel);
 
+  const showPadHint = (): void => { overlay?.setPadHint(padUsed() ? padHint(currentStep(progress), leaveWords()) : ''); };
+
   const refresh = (): void => {
     const step = currentStep(progress);
-    overlay?.setPadHint(padUsed() ? padHint(step, leaveWords()) : '');
+    showPadHint();
     // Only while lessons are left: the sim goes on after the last one, and an empty lesson would take the done card away.
     if (!isFinished(progress)) {
       overlay?.setLesson(step ?? null, progress.index, steps.length);
@@ -255,6 +260,7 @@ export function mountTutorial(container: HTMLElement): void {
     void retryLoad(() => import('../boot/phaser-config'))
       .then(({ createGame }) => {
         if (epoch !== mine) return;
+        steps = lessons();
         const launch = tutorialLaunch(flags.seed ?? (Date.now() >>> 0), launchScene(drill, currentStep(progress)), {
           onRestart: () => { if (epoch === mine) startBattle(); },
           // Once per lesson: the patch lessons want the player's own step, not a stage change under the hero.
@@ -263,6 +269,7 @@ export function mountTutorial(container: HTMLElement): void {
           onResult: () => { if (epoch === mine && !isFinished(progress)) startBattle(); },
         });
         ({ game, host: canvasHost, overlay } = bootGame(node, createGame, launch, (b, r) => { bar = b; registry = r; }, leave, skipLabel, reduced()));
+        followKeys(overlay.root, showPadHint);
         refresh();
       })
       .catch((err: unknown) => {

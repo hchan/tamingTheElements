@@ -3,7 +3,7 @@
 import { ChatChannel, type ChatLine } from '../net/ws/chat-channel';
 import { CHAT_EMOTES } from '../net/ws/chat-emotes';
 import type { ChatIn, ChatRefused, OnlineClient } from '../net/ws/online-client';
-import { actionForCode, getBindings } from '../platform/input/bindings';
+import { actionForCode, getBindings, type Bindings } from '../platform/input/bindings';
 import { CHAT_PREFS_KEY, loadChatPrefs, saveChatPrefs, type ChatPrefs, type PrefsStorage } from '../net/ws/chat-prefs';
 import type { ChatReportStorage } from '../net/ws/chat-report';
 import { reportPeerLines } from './online-chat-report';
@@ -156,7 +156,7 @@ function handleRefusal(view: ChatView, channel: ChatChannel, e: ChatRefused, upd
 }
 
 /** Dock Enter-to-leave, the document key that opens the dock and the press that leaves it in a fight; returns the unbinder. */
-function bindChatKeys(view: ChatView, getState: () => QuickState, open: () => void): () => void {
+function bindChatKeys(view: ChatView, getState: () => QuickState, keys: () => Bindings, open: () => void): () => void {
   const input = (): HTMLInputElement | null => view.root.querySelector<HTMLInputElement>('#chatInput');
   const onDockKey = (e: KeyboardEvent): void => {
     const el = input();
@@ -165,7 +165,7 @@ function bindChatKeys(view: ChatView, getState: () => QuickState, open: () => vo
   const onDocKey = (e: KeyboardEvent): void => {
     if (view.root.hidden || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || isTextTarget(e.target)) return;
     if (!chatKeyOpens(getState(), e)) return;
-    if (actionForCode(getBindings(), e.code) !== undefined) return;
+    if (actionForCode(keys(), e.code) !== undefined) return;
     if (e.key === 'Enter' && e.target instanceof Element && e.target.closest('button, a[href], summary') !== null) return; // it presses that control
     e.preventDefault();
     open();
@@ -192,6 +192,8 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
   let state: QuickState = 'idle';
   let away = false;
   let reconnect = false;
+  // A fight reads the keys it started with, whatever a second tab saves meanwhile.
+  let fightKeys = getBindings();
   const channel = new ChatChannel({ sendChat: (t) => client?.sendChat(t) }, now);
   parent.append(view.root);
   const emotes = createChatEmoteRow((t) => { sendText(t); });
@@ -229,7 +231,7 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
   view.onMute((m) => { channel.setMuted(m); });
   view.onFilter((on) => { channel.setFilter(on); });
 
-  const unbindKeys = bindChatKeys(view, () => state, open);
+  const unbindKeys = bindChatKeys(view, () => state, () => (state === 'playing' ? fightKeys : getBindings()), open);
   let shownPrefs: () => void = () => undefined;
   // Chat turned off (or back on) in a second tab holds here too, not only after a reload.
   const unwatch = watchStoredKey(CHAT_PREFS_KEY, () => {
@@ -254,6 +256,7 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
     show(s) {
       const fightStarts = s === 'playing' && state !== 'playing';
       state = s;
+      if (fightStarts) fightKeys = getBindings();
       view.root.toggleAttribute('data-live', s === 'playing'); // the dock's keys are the fight's
       updateInput();
       refreshDock();

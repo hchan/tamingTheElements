@@ -1,4 +1,5 @@
 import { el } from '@ui/dom';
+import { followKeys } from '@ui/screens/follow-save';
 import { readingTimer } from '../a11y/pause-dialog';
 import { controlsHint, P2_BINDINGS, playerOneForLocalTwo } from '../input/local-two';
 import { getBindings, type Bindings } from '../platform/input/bindings';
@@ -32,18 +33,24 @@ export function keysHint(fadeMs = KEYS_HINT_MS, team = 3): HTMLElement {
   // One line per player, core controls only (the full list stays on the pause screen and Help): at Smallest it was six wrapped lines.
   const p = el('p', undefined, '');
   const lines = [el('span', undefined, ''), el('span', undefined, '')] as const;
+  // The fight keeps the keys it starts with, whatever is saved later (another tab's rebind).
+  const keys = [playerOneForLocalTwo(getBindings()), P2_BINDINGS] as const;
+  const onPad: [boolean, boolean] = [startsOnPad(0), startsOnPad(1)];
   const write = (side: 0 | 1, byPad: boolean): void => {
+    onPad[side] = byPad;
     const who = `Player ${String(side + 1)}`;
-    lines[side].textContent = byPad ? padControlsHint(who, team) : controlsHint(who, forTeam(side === 0 ? playerOneForLocalTwo(getBindings()) : P2_BINDINGS), true);
+    lines[side].textContent = byPad ? padControlsHint(who, team) : controlsHint(who, forTeam(keys[side]), true);
   };
-  write(0, startsOnPad(0));
-  write(1, startsOnPad(1));
+  write(0, onPad[0]);
+  write(1, onPad[1]);
   p.append(lines[0], el('br', undefined, ''), lines[1]);
   const follow = (e: Event): void => {
     const { side, pad } = (e as CustomEvent<SeatDevice>).detail;
     if (side === 0 || side === 1) write(side, pad);
   };
   window.addEventListener(SEAT_DEVICE_EVENT, follow);
+  // A gamepad layout, unlike the keys, applies to the running fight at once.
+  followKeys(p, () => { write(0, onPad[0]); write(1, onPad[1]); });
   p.id = ARCADE_KEYS_HINT_ID;
   p.style.cssText =
     'position:absolute;left:4px;top:calc((100cqh - min(100cqh,56.25cqw)) / 2 + min(100cqh,56.25cqw) * 0.25);max-width:calc(100% - 8px);width:fit-content;margin:0;padding:3px 6px;box-sizing:border-box;background:rgba(10,10,14,.92);border-radius:4px;z-index:4;font-size:14px;font-size:max(14px,11px);line-height:1.25;pointer-events:none;color:#f6efe2;transition:opacity 1s';
