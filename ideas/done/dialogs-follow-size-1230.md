@@ -24,4 +24,5 @@ or shrank.
 ## Outcome
 
 Both take the menus' font size; the leave prompt widens with its text and scrolls in a short window. Test:
-`tests/repo/dialog-size-css.test.ts` (failed before the fix). CSS text test only: no browser run or screenshot.
+`tests/repo/dialog-size-css.test.ts` (failed before the fix). Checked in the real game at 1024x768, Smallest and Largest (PC run): both dialogs change
+size and fit. Screenshot: `docs/qa/leave-prompt-size-largest-1230.png`.
