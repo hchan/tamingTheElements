@@ -202,7 +202,7 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
   watchParent(env, stop);
 
   // Build once (async, so signals are still handled while it runs).
-  const started = Date.now();
+  const started = performance.now();
   const buildCode = await runBuild(viteBin, mode, outDir, base, (b) => {
     child = b;
   }, { ms: timing.buildLimitMs, over: () => log(`build did not finish within ${String(timing.buildLimitMs / 1000)} s; killing it`) });
@@ -212,7 +212,7 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
     log(`build failed status=${String(buildCode)}`);
     process.exit(buildCode);
   }
-  log(`build ok in ${((Date.now() - started) / 1000).toFixed(1)} s (mode ${mode}, outDir ${outDir}, base ${base})`);
+  log(`build ok in ${((performance.now() - started) / 1000).toFixed(1)} s (mode ${mode}, outDir ${outDir}, base ${base})`);
 
   let front: HoldFront | undefined;
   let previewPort = port;
@@ -229,7 +229,7 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
       stdio: ['pipe', 'inherit', 'pipe'], // stdin stays an open pipe: `ignore` would show a future vite an instant EOF
     });
     child = c;
-    const upSince = Date.now();
+    const upSince = performance.now();
     const lastStderr: string[] = [];
     log(`preview started pid=${String(c.pid)}`);
     const stderrEnded = new Promise<void>((res) => c.stderr.once('close', () => res()));
@@ -240,7 +240,7 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
     });
     c.on('exit', (code, signal) => {
       if (stopping || c !== child) return;
-      const uptimeMs = Date.now() - upSince;
+      const uptimeMs = performance.now() - upSince;
       // `exit` can come before the last of stderr, which says why it died; `close` alone could wait for ever.
       let bound: NodeJS.Timeout | undefined;
       const timedOut = new Promise<void>((res) => {
@@ -314,17 +314,17 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
   };
   const tick = async (due: number): Promise<void> => {
     if (stopping) return;
-    const late = Math.max(0, Date.now() - due); // how overdue this tick is: a starved machine, not a sick server
+    const late = Math.max(0, performance.now() - due); // how overdue this tick is: a starved machine, not a sick server
     const c = child;
     if (c && c.exitCode === null && c.signalCode === null) {
       if (c.pid !== lastPid) {
         lastPid = c.pid;
-        tracker.onStart(Date.now());
+        tracker.onStart(performance.now());
       }
       const outcome = await probe();
       // Only a hung server needs a kill; a dead one is handled by the exit handler.
       if (!stopping && c === child && c.exitCode === null && c.signalCode === null) {
-        const r = tracker.record(outcome, Date.now(), late, existsSync(join(outDir, 'index.html')) ? 'present' : 'MISSING');
+        const r = tracker.record(outcome, performance.now(), late, existsSync(join(outDir, 'index.html')) ? 'present' : 'MISSING');
         for (const l of r.logs) log(l);
         if (r.kill) {
           log(`killing pid=${String(c.pid)} (SIGKILL) so it restarts`);
@@ -332,10 +332,10 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
         }
       }
     }
-    const next = Date.now() + timing.probeMs;
+    const next = performance.now() + timing.probeMs;
     setTimeout(() => void tick(next), timing.probeMs);
   };
-  setTimeout(() => void tick(Date.now() + timing.probeMs), timing.probeMs);
+  setTimeout(() => void tick(performance.now() + timing.probeMs), timing.probeMs);
 }
 
 if (process.argv[1] && resolve(process.argv[1]).endsWith('e2e-server.ts')) {

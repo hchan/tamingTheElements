@@ -72,11 +72,11 @@ function spawnSup(port: number, log: string, extraEnv: Record<string, string>, e
       ...extraEnv,
     },
   });
-  const born = Date.now();
+  const born = performance.now();
   let stderr = '';
   let lastOutputAt: number | undefined;
   child.stderr.on('data', (d: Buffer) => {
-    lastOutputAt = Date.now();
+    lastOutputAt = performance.now();
     stderr = (stderr + d.toString()).slice(-20_000);
   });
   let result: { code: number | null; signal: NodeJS.Signals | null } | undefined;
@@ -408,6 +408,26 @@ describe('e2e-server test helper', () => {
       expect(failed).toMatch(/child's last output: \d+\.\d s ago: .*stop: parent gone/);
       expect(failed).toContain('--- processes of its group ---');
     } finally {
+      printed.mockRestore();
+    }
+  });
+
+  it('a wall clock that steps back (WSL) gives no negative duration', async () => {
+    const printed = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const real = Date.now.bind(Date);
+    let back = 0;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => real() - back);
+    try {
+      const s = await launch();
+      await waitLive(s, () => answers(s.port), 'port answers');
+      s.child.stdin?.end();
+      await waitFor(s, () => s.exited() !== undefined, 'supervisor exit');
+      expect(await answers(s.port)).toBe(false);
+      await waitFor(s, () => { back += 60_000; return true; }, 'a step across the clock step');
+      expect(report(s)).toContain('last failed probe of the port: TypeError');
+      expect(report(s)).not.toMatch(/-\d+\.\d s/);
+    } finally {
+      clock.mockRestore();
       printed.mockRestore();
     }
   });
