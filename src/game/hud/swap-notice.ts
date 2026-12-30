@@ -21,22 +21,21 @@ export function swapSlotOf(cmd: Command): number {
 export const swapSeconds = (ticks: number): string => (Number.isFinite(ticks) ? `${(Math.ceil(Math.max(0, ticks) / 5) / 10).toFixed(1)}s` : '0.0s');
 
 /**
- * The refusal line for a swap press from the sim's `SwapBlock` bits, hardest reason first; undefined when only `busy` (or
- * nothing) refuses it. `cooldownTicks`: game ticks left on the team's swap cooldown.
+ * The refusal line for a swap press from the sim's `SwapBlock` bits, hardest reason first; undefined when only `busy` or `frozen`
+ * (in Arcade the recovery after the hero's own attack, not a freeze), or nothing, refuses it. `cooldownTicks`: game ticks left on the team's swap cooldown.
  * `downedPick`: the slot pressed holds a knocked-out partner while another one is alive.
  */
 export function swapRefusalLine(bits: number, cooldownTicks: number, downedPick = false): string | undefined {
   if (downedPick && (bits & SwapBlock.noTarget) !== 0) return "Can't swap: that partner is knocked out";
   if ((bits & (SwapBlock.noTarget | SwapBlock.noActive)) !== 0) return "Can't swap: no partner to tag in";
   if ((bits & SwapBlock.wait) !== 0) return "Can't swap: round not started";
-  if ((bits & SwapBlock.frozen) !== 0) return "Can't swap: frozen";
   if ((bits & SwapBlock.stun) !== 0) return "Can't swap: stunned";
   if ((bits & SwapBlock.assisting) !== 0) return "Can't swap: assist running";
   if ((bits & SwapBlock.cooldown) !== 0) return `Swap ready in ${swapSeconds(Math.max(1, cooldownTicks))}`;
   return undefined;
 }
 
-/** The line for a press refused only by `busy` (block-stun, a dash or its recovery, a charge, hard crowd control, a super, weather recovery), or by a dash, charge or weather cast that the same press starts. */
+/** The line for a press refused only by `busy` (an attack's recovery, block-stun, a dash or its recovery, a charge, hard crowd control, a super, weather recovery), or by a dash, charge or weather cast that the same press starts. */
 export const SWAP_BUSY_LINE = "Can't tag right now";
 
 /** Game ticks a pressed swap may stay without a tag-in before the busy line shows (hit-stop does not count; online the input delay is added). */
@@ -73,28 +72,29 @@ export function orbsLine(name: string, spell: MagicSpell, magic: number): string
 /**
  * The refusal line for an elemental ability press (FUN-DESIGN 2.24), from the action bar's elemental slot (undefined: a
  * hero with none), or undefined when nothing the view can see would refuse it. `magic`: the team's pool in a match with
- * magic on (undefined with it off). The cooldown is named before the orbs, the order `castElemental` checks them.
+ * magic on (undefined with it off). The cooldown is named before the orbs, the order `castElemental` checks them; a cooldown
+ * of `held` ticks or fewer is not named, as the sim still runs that press.
  */
-export function elementalNotice(fighting: boolean, tick: number, e: { name: string; kind: number; readyTick: number } | undefined, magic?: number): string | undefined {
+export function elementalNotice(fighting: boolean, tick: number, e: { name: string; kind: number; readyTick: number } | undefined, magic?: number, held = 0): string | undefined {
   if (!fighting) return undefined;
   if (e === undefined) return 'No element ability for this hero';
   const spell = magic === undefined ? undefined : elementalSpell(e.kind);
   // With magic on, water's elemental casts Freeze instead of its cleanse.
   const name = spell === MagicSpell.Freeze ? 'Freeze' : elementalShown(e.name);
-  if (e.readyTick > tick) return `${name} ready in ${swapSeconds(e.readyTick - tick)}`;
+  if (e.readyTick - tick > held) return `${name} ready in ${swapSeconds(e.readyTick - tick)}`;
   return spell === undefined || magic === undefined ? undefined : orbsLine(name, spell, magic);
 }
 
 /**
  * Why a Cleanse press is refused with magic on: the wait left, or the orbs the team's `magic` is short of (undefined when
  * neither, and with magic off). `partner`: Down is held with a living partner, so the sim casts Partner Cleanse, which also
- * waits for the support pool. As in the sim, the waits are named before the orbs.
+ * waits for the support pool. As in the sim, the waits are named before the orbs; one of `held` ticks or fewer is not named.
  */
-export function cleanseNotice(c: { lockLeft: number; partner: boolean; supportIn: number }, magic: number | undefined): string | undefined {
+export function cleanseNotice(c: { lockLeft: number; partner: boolean; supportIn: number }, magic: number | undefined, held = 0): string | undefined {
   if (magic === undefined) return undefined;
   const spell = c.partner ? MagicSpell.PartnerCleanse : MagicSpell.Cleanse;
   const wait = Math.max(c.lockLeft, c.partner ? c.supportIn : 0);
-  return wait > 0 ? `Cleanse ready in ${swapSeconds(wait)}` : orbsLine('Cleanse', spell, magic);
+  return wait > held ? `Cleanse ready in ${swapSeconds(wait)}` : orbsLine('Cleanse', spell, magic);
 }
 
 /** Left inset (design px) of the line, matching the action bar inset so it never hugs the screen edge (QA r126). */

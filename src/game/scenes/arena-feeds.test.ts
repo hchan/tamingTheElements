@@ -11,7 +11,7 @@ const collectSide = vi.fn();
 vi.mock('../hud/bars', () => ({ collectSide: (...a: unknown[]): unknown => collectSide(...a) }));
 vi.mock('../hud/cleanse-clock', () => ({ cleanseClockOf: () => ({ consume }) }));
 
-import { LOW_HEALTH, lowHealthOf } from '../a11y/announcer';
+import { LOW_HEALTH, LowHealthWatch, lowHealthOf } from '../a11y/announcer';
 import { LOCAL_TWO_KEY } from '../platform/local-side';
 import { announceEarlyTag, announceEvents, feedCleanse, feedMotion, playCasts, pollLowHealth } from './arena-feeds';
 
@@ -263,7 +263,7 @@ describe('pollLowHealth', () => {
     const w = stubs(false);
     expect(poll(a, w, v)).toBe(v);
     expect(v.set).toHaveBeenCalledWith(0.25);
-    expect(w.update).toHaveBeenCalledWith(0.25);
+    expect(w.update).toHaveBeenCalledWith(0.25, undefined);
     expect(say).not.toHaveBeenCalled();
     w.update.mockReturnValue(true);
     poll(a, w, v);
@@ -298,6 +298,35 @@ describe('pollLowHealth', () => {
     const v = stubs(false);
     poll(a, stubs(false), v);
     expect(v.set).toHaveBeenCalledWith(undefined);
+  });
+});
+
+describe('pollLowHealth after a tag', () => {
+  /** Polls the real watch over a run of heroes in play; returns how often "Low health." was said after each. */
+  const saidAfterEach = (heroes: readonly (readonly [id: number, hp: number])[]): number[] => {
+    const { say, a } = fakeAnnouncer();
+    const watch = new LowHealthWatch();
+    return heroes.map(([id, hp]) => {
+      collectSide.mockReturnValue({ active: { id, hp, maxHp: 100 } });
+      pollLowHealth({} as never, a, {} as RenderView, watch, { set: vi.fn() } as never);
+      return say.mock.calls.length;
+    });
+  };
+
+  it('warns for the hero who comes in, though the one who left was already warned about', () => {
+    // Between the warning line (25) and the re-arm line (40), then below it.
+    expect(saidAfterEach([[0, 20], [1, 30], [1, 20], [1, 10]])).toEqual([1, 1, 2, 2]);
+    expect(saidAfterEach([[0, 20], [1, 15]])).toEqual([1, 2]);
+  });
+
+  it('still says it once for one hero, through a moment with nobody in play', () => {
+    const { say, a } = fakeAnnouncer();
+    const watch = new LowHealthWatch();
+    for (const active of [{ id: 0, hp: 20, maxHp: 100 }, undefined, { id: 0, hp: 30, maxHp: 100 }, { id: 0, hp: 20, maxHp: 100 }]) {
+      collectSide.mockReturnValue({ active });
+      pollLowHealth({} as never, a, {} as RenderView, watch, { set: vi.fn() } as never);
+    }
+    expect(say).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -25,7 +25,7 @@ function fakeText(): unknown {
 }
 
 it('a refusal line holds while effects are held, however long that takes, and ages only on live frames', () => {
-  const arcade = { frozen: false, gameTick: 0, phase: RoundPhase.fight, meter: [0, 0], weatherCharge: [0, 0], magic: [0, 0], benchHealState: () => ({ down: false, hasPartner: false, full: false }) };
+  const arcade = { active: () => 1, stunned: () => false, frozen: false, gameTick: 0, phase: RoundPhase.fight, meter: [0, 0], weatherCharge: [0, 0], magic: [0, 0], benchHealState: () => ({ down: false, hasPartner: false, full: false }) };
   const view = { arcade: () => arcade, actionBar: () => undefined } as unknown as RenderView;
   const time = { now: 0 };
   const fb = new SwapFeedback({ scene: { time, add: { text: fakeText }, scale: {}, game: {} } as never, view: () => view, audio: () => undefined, announcer: () => undefined, inputDelay: () => 0 });

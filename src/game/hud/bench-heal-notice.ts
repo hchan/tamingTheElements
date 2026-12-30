@@ -16,13 +16,15 @@ interface BenchHealView {
   readonly readyIn: number;
   /** The team's magic pool in a match with magic on; undefined with it off. */
   readonly magic?: number | undefined;
+  /** A wait of this many ticks or fewer is not named: the sim still runs the press. */
+  readonly held?: number;
 }
 
 /** The refusal line for a bench-heal press, or undefined when it is not the chord or nothing would refuse it. */
 export function benchHealNotice(v: BenchHealView): string | undefined {
   if (!v.down) return undefined;
   if (!v.hasPartner) return 'No partner to heal';
-  if (v.readyIn > 0) return `Heal ready in ${swapSeconds(v.readyIn)}`;
+  if (v.readyIn > (v.held ?? 0)) return `Heal ready in ${swapSeconds(v.readyIn)}`;
   if (v.full) return 'Partner already at full rest health';
   // Last: `castBenchHeal` asks for the magic only after the pool and the partner's health.
   return v.magic === undefined ? undefined : orbsLine('Heal', MagicSpell.Heal, v.magic);

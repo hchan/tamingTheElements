@@ -47,11 +47,11 @@ describe('swapRefusalLine', () => {
   it('names a running assist call, ahead of the cooldown', () => {
     expect(swapRefusalLine(B.assisting, 0)).toBe("Can't swap: assist running");
     expect(swapRefusalLine(B.assisting | B.cooldown, 90)).toBe("Can't swap: assist running");
-    expect(swapRefusalLine(B.assisting | B.frozen, 0)).toBe("Can't swap: frozen");
+    expect(swapRefusalLine(B.assisting | B.frozen, 0)).toBe("Can't swap: assist running");
   });
 
   it('prefers the harder refusals over the cooldown', () => {
-    expect(swapRefusalLine(B.frozen | B.cooldown, 90)).toBe("Can't swap: frozen");
+    expect(swapRefusalLine(B.frozen | B.cooldown, 90)).toBe('Swap ready in 1.8s');
     expect(swapRefusalLine(B.stun | B.cooldown, 90)).toBe("Can't swap: stunned");
     expect(swapRefusalLine(B.wait | B.frozen, 0)).toBe("Can't swap: round not started");
     expect(swapRefusalLine(B.noTarget | B.wait, 0)).toBe("Can't swap: no partner to tag in");

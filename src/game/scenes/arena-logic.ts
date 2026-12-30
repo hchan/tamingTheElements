@@ -38,21 +38,32 @@ export function activeHeroOf(view: Pick<RenderView, 'forEachCharacter'>, side: 0
   return found;
 }
 
-/** Why a Charge press does nothing, in the order the sim checks: frozen, stunned, rooted, guarding (undefined: none of them). */
-export function chargeBlockedBy(flags: number, a: { stunned: boolean; rooted: boolean; guarding: boolean }): string | undefined {
-  if ((flags & EntityFlag.frozen) !== 0) return 'frozen';
+/**
+ * Why a Charge press does nothing, in the order the sim checks: stunned, rooted, guarding (undefined: none of them). The
+ * recovery after the hero's own attack (`EntityFlag.frozen` in Arcade) is no reason to name: the fighter is not frozen.
+ */
+export function chargeBlockedBy(a: { stunned: boolean; rooted: boolean; guarding: boolean }): string | undefined {
   if (a.stunned) return 'stunned';
   if (a.rooted) return 'rooted';
   if (a.guarding) return 'guarding';
   return undefined;
 }
 
-/** The refusal line for a Charge press from the view (no living active hero: no line). */
-export function chargeLineFor(view: Pick<RenderView, 'forEachCharacter'>, arcade: RenderArcade, side: 0 | 1 = 0): string | undefined {
+/**
+ * The refusal line for a Charge press from the view (no living active hero: no line). As for Run, none when the hero is ready
+ * before the sim drops the press (`PRESS_HELD_TICKS` plus the online `inputDelay`): the charge still starts.
+ */
+export function chargeLineFor(view: Pick<RenderView, 'forEachCharacter'>, arcade: RenderArcade, side: 0 | 1 = 0, inputDelay = 0): string | undefined {
   const hero = activeHeroOf(view, side);
   if (!hero) return undefined;
-  const blocked = chargeBlockedBy(hero.flags, { stunned: arcade.stunned(hero.id), rooted: arcade.rooted(hero.id), guarding: arcade.guarding(hero.id) });
-  return chargeNotice({ fighting: arcade.phase === RoundPhase.fight, chargeIn: arcade.chargeIn(hero.id), blocked });
+  const stunned = arcade.stunned(hero.id);
+  const rooted = arcade.rooted(hero.id);
+  const guarding = arcade.guarding(hero.id);
+  const fighting = arcade.phase === RoundPhase.fight;
+  const chargeIn = arcade.chargeIn(hero.id);
+  const wait = Math.max(chargeIn, stunned ? arcade.stunLeft(hero.id) : 0, rooted ? arcade.rootLeft(hero.id) : 0);
+  if (fighting && chargeIn >= 0 && !guarding && wait <= PRESS_HELD_TICKS + inputDelay) return undefined;
+  return chargeNotice({ fighting, chargeIn, blocked: chargeBlockedBy({ stunned, rooted, guarding }) });
 }
 
 /** Ticks the sim holds a press it cannot run at once: a view copy of core's BUFFER_TICKS (run-refusal.dom.test.ts pins it on the sim). */
@@ -77,6 +88,16 @@ export function runLineFor(view: Pick<RenderView, 'forEachCharacter' | 'actionBa
   if (stunned) return "Can't run while stunned";
   if (rooted) return "Can't run while rooted";
   return left > 0 ? `${run.away ? RUN_AWAY_NAME : RUN_TOWARDS_NAME} in ${String(Math.ceil(left / TICKS_PER_SEC))} s` : undefined;
+}
+
+/**
+ * The longest ability wait (ticks) that needs no line, as the sim holds the press until then; 0 when a stun outlasts the
+ * press, so the press is dropped and still answered.
+ */
+export function heldTicksFor(arcade: Pick<RenderArcade, 'active' | 'stunned' | 'stunLeft'>, side: 0 | 1, inputDelay: number): number {
+  const id = arcade.active(side);
+  const held = PRESS_HELD_TICKS + inputDelay;
+  return arcade.stunned(id) && arcade.stunLeft(id) > held ? 0 : held;
 }
 
 /** Shown when Super is let go before its hold casts. */

@@ -22,7 +22,7 @@ import { SwapFeedback } from './swap-feedback';
 function make(side: 0 | 1 | undefined, bothPlayers = false) {
   const swapBlock = vi.fn<(team: number, slot: number) => undefined>(() => undefined);
   const actionBar = vi.fn<(team: number) => unknown>(() => ({ swapReadyTick: 0, tick: 0, swaps: [1] }));
-  const arcade = { frozen: false, gameTick: 0, phase: RoundPhase.fight, swapBlock, active: () => 0, meter: [3000, 0], weatherCharge: [0, 0] };
+  const arcade = { active: () => 0, stunned: () => false, frozen: false, gameTick: 0, phase: RoundPhase.fight, swapBlock, meter: [3000, 0], weatherCharge: [0, 0] };
   const view = { arcade: () => arcade, actionBar, forEachCharacter: () => undefined } as unknown as RenderView;
   const fb = new SwapFeedback({ scene: { time: { now: 0 } } as never, view: () => view, audio: () => undefined, announcer: () => undefined, inputDelay: () => 0, side: side === undefined ? undefined : () => side, bothPlayers: () => bothPlayers });
   return { fb, arcade, swapBlock, actionBar, view };
@@ -131,10 +131,10 @@ describe('SwapFeedback local two-player, Player 2', () => {
 
   it('names Player 2 on a swap the sim refuses, asking about team 1', () => {
     const g = two();
-    g.swapBlock.mockReturnValue(SwapBlock.frozen as never);
+    g.swapBlock.mockReturnValue(SwapBlock.stun as never);
     g.fb.noteSwap(Cmd.swap1, 1);
     expect(g.swapBlock).toHaveBeenCalledWith(1, 0);
-    expect(show).toHaveBeenCalledWith("Player 2: Can't swap: frozen", 0);
+    expect(show).toHaveBeenCalledWith("Player 2: Can't swap: stunned", 0);
   });
   it('shows the busy line to Player 2, unless their tag-in lands', () => {
     const g = two();

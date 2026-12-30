@@ -128,7 +128,7 @@ Health is never shown by colour alone (`src/game/hud/bars.ts`, `buffs.ts`, drawn
 
 `src/game/a11y/announcer.ts` feeds two visually hidden live regions created while a battle runs: `#liveRegion`
 (`role="status"`, polite) and `#liveRegionAssertive` (`role="alert"`). It announces match start, win, lose and draw, hero
-and enemy deaths, capture and failed capture, and low health (once at 25% or less, re-armed after recovering above 40%).
+and enemy deaths, capture and failed capture, and low health (once at 25% or less, re-armed after recovering above 40%) (again for each elemental that comes into play).
 Hits and movement are silent. Throttle: at least 1.5 s between lines, the same line not repeated within 6 s, at most 3
 waiting lines, and match start or end go out at once with any waiting line folded in.
 
