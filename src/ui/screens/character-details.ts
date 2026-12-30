@@ -13,6 +13,7 @@ import {
   describeAbility,
   renderAbilityDescription,
 } from '@core/menu-index';
+import { followSave, focusAgain } from './follow-save';
 import type { AbilityDef, AbilityDefB, ChapterNumber, CombatantStats, Element, GarrisonEntry, SaveV2 } from '@core/menu-index';
 import { createSaveStore } from '../../game/platform/storage/create-save-store';
 import { el } from '../dom';
@@ -172,6 +173,7 @@ function browserDeps(): CharacterDetailsDeps {
 export function characterDetailsScreen(deps?: CharacterDetailsDeps): ScreenFactory {
   return (param): Screen => {
     let node: HTMLElement | null = null;
+    let unfollow: (() => void) | null = null;
     return {
       mount(container) {
         const page = el('div', 'menuPage');
@@ -182,6 +184,9 @@ export function characterDetailsScreen(deps?: CharacterDetailsDeps): ScreenFacto
           back.setAttribute('href', '#garrison');
           return back;
         };
+        /** The parts of a save this page draws. */
+        const drawnKey = (save: SaveV2 | null): string => JSON.stringify(save === null ? null : [save.chapter, save.difficulty, findGarrisonEntry(save, param)]);
+        let shown: string | null = null;
         const draw = (save: SaveV2 | LoadFailure | null): void => {
           if (node !== page) return;
           if (save !== null && 'loadFailed' in save) {
@@ -197,6 +202,7 @@ export function characterDetailsScreen(deps?: CharacterDetailsDeps): ScreenFacto
             if (document.activeElement === document.body) retry.focus(); // the pressed Retry went away with the old page
             return;
           }
+          shown = drawnKey(save);
           const entry = save === null ? undefined : findGarrisonEntry(save, param);
           const v = save === null || entry === undefined ? undefined : characterDetails(entry, save.chapter as ChapterNumber, save.difficulty);
           if (v === undefined) {
@@ -240,8 +246,16 @@ export function characterDetailsScreen(deps?: CharacterDetailsDeps): ScreenFacto
           void d.load().then(draw, () => { draw(FAILED); });
         };
         start();
+        unfollow = followSave(d.load, (save) => {
+          if (node !== page || shown === null || (save !== null && 'loadFailed' in save) || drawnKey(save) === shown) return;
+          focusAgain(page, () => {
+            page.replaceChildren();
+            draw(save);
+          });
+        });
       },
       unmount() {
+        unfollow?.();
         node?.remove();
         node = null;
       },
