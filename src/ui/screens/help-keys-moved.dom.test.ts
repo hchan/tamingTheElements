@@ -37,14 +37,14 @@ describe('keys-moved note', () => {
     expect(mountHelp().querySelector('.helpKeysMoved')).toBeNull();
   });
 
-  it('Got it moves focus to the lessons heading, not body', () => {
+  it('Got it moves focus to the lessons section, not body', () => {
     decideKeysMovedNote({ slot3: ['Digit3'] });
     const root = mountHelp();
     const ok = root.querySelector<HTMLButtonElement>('.helpKeysMovedOk');
     ok?.focus();
     ok?.click();
     expect(document.activeElement).not.toBe(document.body);
-    expect(document.activeElement?.id).toBe('helpLessonsHeading');
+    expect(document.activeElement).toBe(document.getElementById('helpLessonsHeading')?.closest('summary'));
     expect(localStorage.getItem('tte.keysMovedNote')).toBe('done');
   });
 

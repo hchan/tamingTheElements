@@ -63,7 +63,8 @@ function button(id: string, label: string, onClick: () => void, weight: Weight =
   const b = el('button', `menuButton onlineBig ${weight}`.trim(), label);
   b.type = 'button';
   b.id = id;
-  b.addEventListener('click', onClick);
+  // The second half of a double-click lands on the button that took this one's place: it is no answer.
+  b.addEventListener('click', (e) => { if (e.detail <= 1) onClick(); });
   return b;
 }
 
@@ -266,6 +267,8 @@ export function createQuickView(h: QuickHandlers): QuickView {
       const lead = on[0];
       const before = shownState;
       shownState = state;
+      // So does a second Enter or pad press: a button that newly leads rests first (Cancel after Find, Play again as a fight ends).
+      if (before !== undefined && lead !== undefined && lead !== controlsFor(before)[0]) settlePresses(control(lead));
       if (before === undefined && state === 'idle') {
         settlePresses(buttons.quickFind); // a double press on the menu's Online must not start looking for a stranger
         buttons.quickFind.focus({ preventScroll: true }); // the gold action takes the keys, as on the World Tour cards

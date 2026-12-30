@@ -101,6 +101,7 @@ export const pickerSteps = (): readonly string[] => [
   'To take a hero out, select its slot (marked Remove), or focus it and press Delete or Backspace.',
   `B on a gamepad, or ${codeLabel('KeyQ')} on the keyboard (Player 2: ${codeLabel('KeyO')}), takes out your last pick.`,
   'Once every slot holds a hero, press Fight! (in World Tour, Start tour).',
+  'Y on a gamepad picks a random hero, and Start presses Fight! (in World Tour, Start tour).',
 ];
 
 /** Symbol keys get a word next to their chip, so "-" never reads as a dash or a typo. */
