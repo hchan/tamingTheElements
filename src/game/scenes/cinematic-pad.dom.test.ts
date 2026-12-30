@@ -276,3 +276,22 @@ describe('a story page and the mouse', () => {
     expect(s.texts.join('|')).not.toContain('Page two');
   });
 });
+
+/** "The graphics stopped." (boot/game-guard) covers the story: its keys are the notice's, and nothing unseen may move on. */
+describe('the story under the graphics notice', () => {
+  it('leaves Enter to the notice and turns no page unseen', () => {
+    const s = play();
+    const notice = document.createElement('div');
+    notice.dataset['padCover'] = '';
+    document.body.append(notice);
+    const enter = new KeyboardEvent('keydown', { code: 'Enter', cancelable: true });
+    window.dispatchEvent(enter);
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
+    notice.remove();
+    expect(enter.defaultPrevented).toBe(false); // the focused Reload page button still gets it
+    expect(s.ended).toEqual([]);
+    expect(s.texts.join('|')).not.toContain('Page two');
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
+    expect(s.texts.join('|')).toContain('Page two');
+  });
+});

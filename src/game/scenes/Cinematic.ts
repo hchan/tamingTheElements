@@ -10,6 +10,7 @@ import { counted, teardown } from '../platform/test-hook';
 import { getPrefs } from '../platform/a11y/prefs';
 import { claimPad } from '../platform/input/pad-owner';
 import { noteDevice, onPadUsed, padInHand, type Device } from '../platform/input/pad-used';
+import { screenCovered } from '../platform/input/screen-cover';
 import { planTween } from '../fx/motion';
 import { playSceneWipe } from './scene-wipe';
 
@@ -100,6 +101,7 @@ export class Cinematic extends Phaser.Scene {
 
     const win = counted(window);
     const onKey = (e: KeyboardEvent): void => {
+      if (screenCovered()) return; // "The graphics stopped." has the keys
       const action = cinematicKeyAction(e);
       if (action !== 'none') this.played('keys');
       if (action === 'skip') {
