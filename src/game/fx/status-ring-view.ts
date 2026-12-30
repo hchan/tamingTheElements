@@ -110,6 +110,7 @@ export function mountStatusRingView(arena: Phaser.Scene, view: RenderView, reduc
     const stage = view.arcade()?.stage ?? 0;
     const hc = highContrast();
     const now = view.tick;
+    const clock = view.gameClock?.tick ?? now; // status timers are on the game clock, which hit-stop holds
     const r = view.arcade()?.round ?? 0;
     if (r !== round) { // a new round takes every status away at once: no ring shrinks away in it
       round = r;
@@ -139,14 +140,14 @@ export function mountStatusRingView(arena: Phaser.Scene, view: RenderView, reduc
         const t = live.find((x) => x.payload.id === id && x.payload.status === status);
         if (!t) continue;
         const age = Number.isFinite(t.born) ? now - t.born : 99;
-        const alpha = loopAlpha(age, t.expire - now, reduced);
+        const alpha = loopAlpha(age, t.expire - clock, reduced);
         if (alpha <= 0) continue;
         rings.push({ id, status, scale });
         keys.add(`${String(id)}:${String(status)}`);
         lastScale.set(`${String(id)}:${String(status)}`, scale);
         const key = `${String(id)}:${String(status)}`;
         const textured = art.path(status) === 'texture';
-        const frame = ringFrame({ status, element: t.payload.element, id, body: t.payload, now, alpha, fraction: ringFraction(now, t.start, t.expire), scale, reduced, highContrast: hc, plate: textured, water: status === 6 && stage === WATER_STAGE });
+        const frame = ringFrame({ status, element: t.payload.element, id, body: t.payload, now, alpha, fraction: ringFraction(clock, t.start, t.expire), scale, reduced, highContrast: hc, plate: textured, water: status === 6 && stage === WATER_STAGE });
         if (textured) plate(key, status, frame, alpha);
         paint(frame);
       }
