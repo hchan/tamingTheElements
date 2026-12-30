@@ -8,6 +8,7 @@ import { settingsHeaderRows } from './settings-title';
 import { ARCADE_PREVIEW } from '../../game/platform/arcade-setting';
 import {
   applyPrefsToSave,
+  getPrefs,
   readOsPrefs,
   resolvePrefs,
   savedPrefs,
@@ -134,6 +135,8 @@ function checkbox(
   input.type = 'checkbox';
   input.name = name;
   input.id = id;
+  // The default is what the box showed, so Save can tell a box the player changed (see `readForm`).
+  input.defaultChecked = checked;
   input.checked = checked;
   input.setAttribute('aria-describedby', `${id}-hint`);
   const lab = el('label', undefined, label);
@@ -165,17 +168,38 @@ function accessibilityGroup(save: SaveV2): HTMLElement {
   return set;
 }
 
+/** While Settings is open the system setting may change: untouched boxes follow it. Returns the remover. */
+function followSystem(root: () => HTMLElement | null): () => void {
+  if (typeof window.matchMedia !== 'function') return () => undefined;
+  // Partial: a stubbed or old MediaQueryList has no listeners.
+  type Query = Partial<Pick<MediaQueryList, 'addEventListener' | 'removeEventListener'>>;
+  const queries: Query[] = ['(prefers-reduced-motion: reduce)', '(prefers-contrast: more)'].map((q) => window.matchMedia(q));
+  const follow = (): void => {
+    const prefs = getPrefs();
+    for (const name of ['reduceMotion', 'highContrast'] as const) {
+      const box = root()?.querySelector<HTMLInputElement>(`input[name=${name}]`);
+      if (box && box.checked === box.defaultChecked) box.defaultChecked = box.checked = prefs[name];
+    }
+  };
+  for (const q of queries) q.addEventListener?.('change', follow);
+  return () => {
+    for (const q of queries) q.removeEventListener?.('change', follow);
+  };
+}
+
 function readForm(form: HTMLFormElement): SettingsForm {
   const data = new FormData(form);
   const get = (k: keyof SettingsForm): string => {
     const v = data.get(k);
     return typeof v === 'string' ? v : '';
   };
-  return {
-    displaySettings: get('displaySettings'),
-    reduceMotion: data.has('reduceMotion'),
-    highContrast: data.has('highContrast'),
-  };
+  // Only a changed box is a choice; an untouched one only shows the system setting (`followSystem`).
+  const changed: { reduceMotion?: boolean; highContrast?: boolean } = {};
+  for (const name of ['reduceMotion', 'highContrast'] as const) {
+    const box = form.querySelector<HTMLInputElement>(`input[name=${name}]`);
+    if (box && box.checked !== box.defaultChecked) changed[name] = box.checked;
+  }
+  return { displaySettings: get('displaySettings'), ...changed };
 }
 
 /**
@@ -351,7 +375,8 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
       const page = el('div', 'menuPage');
       node = page;
       container.append(page);
-      offTab = installTabWrap(() => node);
+      const offs = [installTabWrap(() => node), followSystem(() => node)];
+      offTab = () => { for (const off of offs) off(); };
       // One heading node for the whole screen: the router focuses it, so replacing it later would drop focus to the body.
       const heading = el('h1', 'heading', 'Settings');
       screenBackdrop(heading, 'settings');

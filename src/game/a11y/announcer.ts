@@ -364,8 +364,8 @@ export class Announcer {
   readonly meterBars: number[] = [0, 0];
   private lastSent = Number.NEGATIVE_INFINITY;
   private readonly lastByKey = new Map<string, number>();
-  /** When a heal was last reported, spoken or not (see `say`). */
-  private lastHeal = Number.NEGATIVE_INFINITY;
+  /** When each heal line was last reported, spoken or not (see `say`); two players have a line each. */
+  private readonly lastHeal = new Map<string, number>();
   private queue: Announcement[] = [];
   /**
    * The Board square last read out, so going back to it is silent only while it is still the newest one heard. Told apart by
@@ -388,10 +388,10 @@ export class Announcer {
 
   say(a: Announcement): void {
     const t = this.now();
-    if (a.key === 'healed') {
+    if (a.key.startsWith('healed')) {
       // A water patch or a mend heals about once a second: read the steady heal once, again only after a quiet repeat window.
-      const heard = this.lastHeal;
-      this.lastHeal = t;
+      const heard = this.lastHeal.get(a.key) ?? Number.NEGATIVE_INFINITY;
+      this.lastHeal.set(a.key, t);
       if (this.queue.some((q) => q.key === a.key)) return;
       if (this.lastByKey.has(a.key) && t - heard < this.repeat) return;
     }
