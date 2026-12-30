@@ -116,6 +116,14 @@ export function rockStop(s: SimState, id: number, x0: number, y0: number): boole
   return true;
 }
 
+/** Copies the rocks that hold `id` (none for an earth hero or on another stage) to `out` as x, y, w, h each; returns how many. */
+export function rocksFor(s: SimState, id: number, out: Int32Array): number {
+  if (stageOf(s) !== EARTH || kindOf(s, id) === EARTH) return 0;
+  const n = s.arcade[COUNT] ?? 0;
+  for (let i = 0; i < n * 4; i++) out[i] = s.arcade[P0 + i] ?? 0;
+  return n;
+}
+
 /** A projectile that ends on a rock (every owner but an earth hero); the caller removes it. Emits `projectileBlocked`. */
 export function shotBlocked(s: SimState, sink: EventSink, id: number): boolean {
   if (stageOf(s) !== EARTH || kindOf(s, s.owner[id] ?? 0) === EARTH) return false;

@@ -70,7 +70,8 @@ export const noJobId = (s: StoredStatus): string => `${s.state ?? 'none'}-${(s.s
 
 const codeOf = (e: unknown): number => (e instanceof CtlError ? e.code : NOT_RUN_UNREACHABLE);
 
-export async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
+/** `requeue: false` (push-slot-pc-wait.ts) records a timed-out job as not-run without submitting it again. */
+export async function collect(d: Deps, s: StoredStatus, opts: { requeue?: boolean } = {}): Promise<StoredStatus> {
   const rawId = s.rawId;
   if (!rawId) {
     const nr: StoredStatus = { ...finish(s, { now: d.now(), sha: s.sha ?? '', rc: NOT_RUN_UNREACHABLE }), failure: s.failure, rawId: null, jobId: null, updatedAt: d.now().toISOString() };
@@ -129,7 +130,7 @@ export async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
   const out: StoredStatus = { ...next, rawId: null, jobId: rc === 0 || rc === 1 ? s.jobId : null, failure: rc === 0 ? null : (failure ?? s.failure), redClass, updatedAt: d.now().toISOString() };
   recordRun(d, out, s.jobId ?? rawId, fetchErr ? `fetch failed: ${fetchErr}` : undefined);
   if (out.state === 'pass') resolveReds(d, s.jobId ?? rawId, s.sha);
-  if (shouldRequeueTimeout({ rc, sha: s.sha, requeuedSha: s.timeoutRequeuedSha })) {
+  if (opts.requeue !== false && shouldRequeueTimeout({ rc, sha: s.sha, requeuedSha: s.timeoutRequeuedSha })) {
     d.out(`${TIMEOUT_REQUEUED_LINE}\n`);
     const again = await submitJob(d, { ...out, timeoutRequeuedSha: s.sha }, s.sha ?? '');
     return { ...again, timeoutRequeuedSha: s.sha };

@@ -147,10 +147,12 @@ describe('footsies', () => {
   });
 
   it('passes the tick and the previous command to the jitter hold', () => {
-    // A reversal from left to right is held to the old step except on a multiple of 8.
-    expect(run(Cmd.right, { prevCmd: Cmd.left }, 300, AI_HARD, 1)).toBe(Cmd.left);
-    expect(run(Cmd.right, { prevCmd: Cmd.left }, 300, AI_HARD, 8)).toBe(Cmd.right);
-    expect(run(Cmd.right, { prevCmd: Cmd.right }, 300, AI_HARD, 1)).toBe(Cmd.right);
+    // A melee hero's reversal from left to right is held to the old step except on a multiple of 8; a ranged hero's never is.
+    const melee = { chargeIn: 0 };
+    expect(run(Cmd.right, { ...melee, prevCmd: Cmd.left }, 300, AI_HARD, 1)).toBe(Cmd.left);
+    expect(run(Cmd.right, { ...melee, prevCmd: Cmd.left }, 300, AI_HARD, 8)).toBe(Cmd.right);
+    expect(run(Cmd.right, { ...melee, prevCmd: Cmd.right }, 300, AI_HARD, 1)).toBe(Cmd.right);
+    expect(run(Cmd.right, { prevCmd: Cmd.left }, 300, AI_HARD, 1)).toBe(Cmd.right);
   });
 });
 

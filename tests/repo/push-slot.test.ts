@@ -123,7 +123,7 @@ describe('pushSlot 23', () => {
     const waited: number[] = [];
     const calls: Call[] = [];
     pushSlot(mk(calls, { waited }), '23', NOW);
-    expect(waited).toEqual([100 * 60_000]);
+    expect(waited).toEqual([100 * 60_000, 40 * 60_000]); // wait-until.sh ends one call at 1 h
     expect(pushes(calls)).toBe(0);
     expect(readPushStatus(dir)?.pushed).toBe(false);
   });
