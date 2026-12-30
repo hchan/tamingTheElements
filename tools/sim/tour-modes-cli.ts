@@ -30,6 +30,13 @@ for (const flag of flags) {
   if (!m) usage(`unknown argument "${flag}"`);
   else opts.set(m[1] as string, m[2] as string);
 }
+const only: Readonly<Record<string, string>> = { from: 'daily', dates: 'daily', season: 'ladder', rungs: 'ladder', handicap: 'ladder', seeds: 'survival' };
+if (mode === 'daily' || mode === 'ladder' || mode === 'survival') {
+  for (const name of opts.keys()) {
+    const owner = only[name];
+    if (owner !== undefined && owner !== mode) usage(`--${name} is for ${owner} only`);
+  }
+}
 const known: readonly PlayerKind[] = ['masher', 'easy', 'hard'];
 const players = (opts.get('players')?.split(',') ?? known).map((v) => known.find((k) => k === v) ?? usage(`unknown player "${v}"`));
 const int = (name: string, fallback: number): number => parseIntArg(opts.get(name), name, { min: 1, fallback, fail: usage });
@@ -57,9 +64,10 @@ function daily(): void {
 
 function ladder(): void {
   const season = opts.get('season') ?? '2026-S4';
+  if (!/^\d{4}-S[1-4]$/.test(season)) usage(`bad --season "${season}"`);
   const handicap = opts.get('handicap') as ArcadeHandicap | undefined;
   if (handicap !== undefined && handicap !== 'even' && handicap !== 'player-up' && handicap !== 'enemy-up') usage(`unknown handicap "${String(handicap)}"`);
-  const rungs = opts.get('rungs')?.split(',').map((v) => parseIntArg(v, 'rung', { min: 1, fail: usage }))
+  const rungs = opts.get('rungs')?.split(',').map((v) => parseIntArg(v, 'rung', { min: 1, max: CLIMB_RUNGS, fail: usage }))
     ?? Array.from({ length: CLIMB_RUNGS }, (_, i) => i + 1);
   for (const rung of rungs) {
     row(`rung ${String(rung)}`, players.map((player) => {
