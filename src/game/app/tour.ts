@@ -373,7 +373,7 @@ class TourController {
       this.offSplash = undefined;
     };
     document.addEventListener('keydown', onKey);
-    view2.addEventListener('click', go);
+    view2.addEventListener('click', (e) => { if (e.detail <= 1) go(); }); // not the second half of a double-click on Fight
     this.offSplash = cleanup;
   }
 
