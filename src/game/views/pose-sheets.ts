@@ -14,8 +14,8 @@ import { scanFrameOpaque } from './opaque-scan';
 export class SheetBook {
   private readonly wanted = new Set<string>();
   private readonly ready = new Set<string>();
-  /** Texture each loaded sprite is drawn from: its graded copy (`sheet:<sprite>~grim`) or the plain sheet (portrait rigs). */
-  private readonly shown = new Map<string, string>();
+  /** Loaded sprites whose sheet takes the hero grade (not the portrait rigs). */
+  private readonly graded = new Set<string>();
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -47,7 +47,9 @@ export class SheetBook {
       this.ready.add(sprite);
       // Portrait rigs (boxed frames) are the painted portraits themselves: drawn as baked, never graded (the ink lift would
       // flatten their painted shadows), which also saves a canvas copy of a 4096 px atlas. The procedural rigs keep the grade.
-      this.shown.set(sprite, boxed ? key : gradedHeroTexture(this.scene, key));
+      if (boxed) return;
+      this.graded.add(sprite);
+      gradedHeroTexture(this.scene, key); // made at load, not on the first frame drawn
     };
     if (this.scene.textures.exists(key)) {
       register();
@@ -65,9 +67,9 @@ export class SheetBook {
     return r.source === 'legacy' ? undefined : r;
   }
 
-  /** The texture key to draw `sprite` with: the graded copy once made, else `plain` (the frame's own `sheet:<sprite>`). */
+  /** The texture key to draw `sprite` with now: the graded copy (not in high contrast), else `plain` (the frame's own `sheet:<sprite>`). */
   texture(sprite: string, plain: string): string {
-    return this.shown.get(sprite) ?? plain;
+    return this.graded.has(sprite) ? gradedHeroTexture(this.scene, sheetKey(sprite)) : plain;
   }
 
   has(sprite: string): boolean {

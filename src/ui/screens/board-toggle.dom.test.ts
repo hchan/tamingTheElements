@@ -176,6 +176,17 @@ describe('ticked Board locks the choices a board run ignores', () => {
     expect(cursor()).not.toBe(before);
   });
 
+  it('does not show its own AI level beside a saved game that keeps another', () => {
+    versus({ ...SPEC, subOn: 'Your saved game resumes (Hard AI)', resumes: true } as typeof SPEC);
+    const levelRow = (): HTMLElement => document.getElementById('arcadeLevel')?.closest('.settingsOption') as HTMLElement;
+    expect(levelRow().style.display).toBe('');
+    tick();
+    expect(levelRow().style.display).toBe('none');
+    tick();
+    expect(levelRow().style.display).toBe('');
+    expect(value('arcadeLevel')).toBe('1');
+  });
+
   it('starts with an empty hero slot, which still blocks the fight when unticked', () => {
     const onStart = vi.fn();
     const page = versus(SPEC, onStart);

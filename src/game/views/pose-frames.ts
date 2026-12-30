@@ -40,8 +40,10 @@ export function showFrame(x: FrameCtx, img: Phaser.GameObjects.Image, c: RenderC
       const set = frameSetFor(face);
       const count = framesOf(sprite, set).length;
       const name = frameName(set, m > 0.05 || walking ? (b > 0.5 && gait.reverse ? walkFrameBack(s.phase[i] ?? 0, count, gait.stridePx) : walkFrame(s.phase[i] ?? 0, count)) : 0);
-      if (img.texture.key.startsWith('sheet:')) img.setTexture(gradedHeroTexture(x.scene, `map:${c.sprite}`), name);
-      else img.setFrame(name);
+      // Asked every frame: coming off a sheet, or high contrast (which drops the grade) changing mid-fight.
+      const key = gradedHeroTexture(x.scene, `map:${c.sprite}`);
+      if (img.texture.key === key) img.setFrame(name);
+      else img.setTexture(key, name);
     }
     img.setFlipX(flipForDir(face));
     if (face !== 2 && face !== 6) s.hflip[i] = flipForDir(face) ? 1 : 0;
