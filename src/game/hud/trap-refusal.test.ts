@@ -116,6 +116,30 @@ describe('TrapPresses', () => {
     expect(due()).toBeUndefined();
   });
 
+  it('answers a press made free while one lost to a stun still waits', () => {
+    world.traps = aTrap();
+    world.block[0] = SwapBlock.stun;
+    watch();
+    pass(1);
+    due();
+    world.block[0] = 0;
+    pass(8);
+    watch();
+    pass();
+    expect(due()).toBe('Too close to another trap');
+  });
+
+  it('keeps the first wait for presses mashed while still stunned', () => {
+    bar.readyTick = NOW + 500;
+    world.block[0] = SwapBlock.stun;
+    watch();
+    pass(TRAP_ANSWER_TICKS);
+    due();
+    watch();
+    pass(1);
+    expect(due()).toMatch(/ ready in \d+s$/);
+  });
+
   it('waits the online input delay as well', () => {
     world.traps = aTrap();
     watch();

@@ -22,7 +22,7 @@ import { getPadOverrides, padButtonFor, padButtonLabel } from '../../game/platfo
 import type { SaveStore } from '../../game/platform/storage/save-store';
 import { notePendingBindings, withKeyRecord } from '../../game/platform/storage/pending-bindings';
 import { tester } from '../../game/platform/tester/session';
-import { reloadAdvice, reloadButton } from '../../game/platform/reload-advice';
+import { followConnection, reloadAdvice, reloadButton } from '../../game/platform/reload-advice';
 import { retryLoad } from '../../game/platform/retry-load';
 import { announceLater, asWritten, el, statusEl } from '../dom';
 import { backTarget } from '../keyboard';
@@ -396,7 +396,9 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
         padSlot.append(padSection.node);
       }, () => {
         const failed = statusEl('p');
-        announceLater(failed, reloadAdvice('This part could not load. Reload the page.'));
+        const words = 'This part could not load. Reload the page.';
+        announceLater(failed, reloadAdvice(words));
+        followConnection(failed, words);
         padSlot.append(failed, reloadButton());
       });
 

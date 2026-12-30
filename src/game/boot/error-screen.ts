@@ -1,4 +1,4 @@
-import { reloadAdvice, reloadButton } from '../platform/reload-advice';
+import { followConnection, reloadAdvice, reloadButton } from '../platform/reload-advice';
 
 export { reloadButton };
 
@@ -29,7 +29,8 @@ function showPage(root: HTMLElement, title: string, message: string, actions: re
   h.className = 'heading';
   h.textContent = title;
   const p = document.createElement('p');
-  p.textContent = message;
+  p.textContent = reloadAdvice(message);
+  followConnection(p, message);
   box.append(h, p, ...actions);
   root.replaceChildren(box);
   // The replace drops the focused element; focus the heading so keyboard players start here
@@ -56,7 +57,7 @@ export function showWebglError(root: HTMLElement): void {
  */
 export function showErrorScreen(root: HTMLElement, title: string, message: string, backHref = '#main', reload?: () => void): void {
   const missing = isMissingPart(message);
-  showPage(root, title, missing ? reloadAdvice(MISSING_PART_TEXT) : message, [...(missing ? [reloadButton(reload)] : []), menuLink(backHref)]);
+  showPage(root, title, missing ? MISSING_PART_TEXT : message, [...(missing ? [reloadButton(reload)] : []), menuLink(backHref)]);
   if (!missing) return;
   console.warn(`${title}: ${message}`);
   root.firstElementChild?.setAttribute('data-cause', message);
@@ -81,5 +82,5 @@ export function showCrashScreen(root: HTMLElement, title: string, cause: unknown
 
 /** An error page for something that only a page reload can fix. */
 export function showReloadScreen(root: HTMLElement, title: string, message: string): void {
-  showPage(root, title, reloadAdvice(message), [reloadButton(), menuLink()]);
+  showPage(root, title, message, [reloadButton(), menuLink()]);
 }

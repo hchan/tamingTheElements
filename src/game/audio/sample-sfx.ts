@@ -50,7 +50,10 @@ export function createSampler(
   const dropped = new Map<string, string>();
   const load = async (id: string, url: string): Promise<boolean> => {
     try {
-      buffers.set(id, await ctx.decodeAudioData(await fetchBytes(url)));
+      const data = await fetchBytes(url);
+      // Safari before 18.4 cannot decode Ogg Vorbis: take the AAC twin then.
+      const buf = await ctx.decodeAudioData(data).catch(async () => ctx.decodeAudioData(await fetchBytes(url.replace(/\.ogg$/, '.m4a'))));
+      buffers.set(id, buf);
       return true;
     } catch { return false; /* no sample: the synth covers it */ }
   };
