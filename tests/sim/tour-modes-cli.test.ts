@@ -10,6 +10,10 @@ describe('tour-modes-cli', () => {
     [['daily', '--from=2026-02-30', '--dates=1', '--players=masher'], 'bad --from date'],
     [['daily', '--dates=0'], 'dates: expected an integer'],
     [['ladder', '--handicap=huge'], 'unknown handicap "huge"'],
+    [['ladder', '--rungs=99'], 'rung: expected an integer in [1,'],
+    [['ladder', '--season=autumn'], 'bad --season "autumn"'],
+    [['daily', '--rungs=2'], '--rungs is for ladder only'],
+    [['survival', '--dates=1'], '--dates is for daily only'],
   ])('refuses %j', (args, why) => {
     const r = runTool('tour-modes-cli.ts', args);
     expect(r.stderr).toContain(why);

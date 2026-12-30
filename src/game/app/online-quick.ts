@@ -10,6 +10,7 @@ import { createLadderRecorder, showRankRow } from './online-ladder';
 import { showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { getUiFlags } from '../platform/flags';
+import { reloadPage } from '../platform/reload-advice';
 import { createSaveStore } from '../platform/storage/create-save-store';
 import type { SaveStore } from '../platform/storage/save-store';
 import { destroyGame } from './game-handle';
@@ -443,7 +444,7 @@ class QuickScreen implements Screen, QuickHost {
     this.state = 'idle';
     this.restAfter = false;
     this.liveWanted = false;
-    this.view = createQuickView({ find: this.find, cancel: this.cancel, ready: this.ready, retry: this.retry, reload: () => { window.location.reload(); }, again: this.again, leave: this.leave, report: this.saveReport });
+    this.view = createQuickView({ find: this.find, cancel: this.cancel, ready: this.ready, retry: this.retry, reload: () => { reloadPage(); }, again: this.again, leave: this.leave, report: this.saveReport });
     container.append(this.view.root);
     const x = mountQuickExtras({ view: this.view, deps: this.deps, nameNow: this.nameNow, setName: (n) => { this.myName = n; this.lobby?.rename(); this.live?.rename?.(); } });
     this.offTab = x.offTab;

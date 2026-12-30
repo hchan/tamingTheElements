@@ -3,8 +3,9 @@
 // with optional `--players=idle,masher,easy,hard` and, tour only, `--stages=2,3` to run a part of it and `--curve=easy,...`
 // (nine of `easy|normal|hard[+up|+foeup]`) to try another difficulty curve without editing the model, and `--retry=N` (0 to 3)
 // to play each stage as it is after N continues spent on it. `runs` plays whole tours, continues included, and counts stages cleared.
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { register } from 'node:module';
+import { dirname } from 'node:path';
 import { parseIntArg } from './cli-int.mjs';
 import type { PlayerKind } from './tour-real-fights';
 import type { FightStats } from './tour-real-fights-stats';
@@ -33,18 +34,30 @@ if (what !== 'tour' && what !== 'runs' && what !== 'challenges' && what !== 'sur
 if (extra.length > 0) usage(`unexpected extra argument "${String(extra[0])}"`);
 let players: readonly PlayerKind[] = PLAYERS;
 let stages: readonly number[] | undefined;
-let curveText: string | undefined;
+let curve: ReturnType<typeof parseCurve> | undefined;
 let retry = 0;
 for (const flag of flags) {
-  const [name, value = ''] = flag.split('=');
+  const eq = flag.indexOf('=');
+  const name = eq < 0 ? flag : flag.slice(0, eq);
+  const value = eq < 0 ? '' : flag.slice(eq + 1);
+  if (what !== 'tour' && (name === '--stages' || name === '--curve' || name === '--retry')) usage(`${name} is for tour only`);
   if (name === '--stages') stages = value.split(',').map((v) => parseIntArg(v, 'stage', { min: 1, max: TOUR_STAGES, fail: usage }));
-  else if (name === '--curve') curveText = value;
+  else if (name === '--curve') {
+    try {
+      curve = parseCurve(value);
+    } catch (e) {
+      usage((e as Error).message);
+    }
+  }
   else if (name === '--retry') retry = parseIntArg(value, 'retry', { min: 0, max: TOUR_CONTINUES, fail: usage });
   else if (name === '--players') {
     players = value.split(',').map((v) => PLAYERS.find((k) => k === v) ?? usage(`unknown player "${v}"`));
   } else usage(`unknown flag "${flag}"`);
 }
 const attacking = players.filter((p) => p !== 'idle');
+if (what !== 'tour' && attacking.length === 0) usage(`${what} needs a player other than idle`);
+// Made before the fights, so a new folder cannot lose their rows.
+if (out !== undefined) mkdirSync(dirname(out), { recursive: true });
 const rows: Record<string, unknown>[] = [];
 const keep = (key: Record<string, unknown>, r: FightStats): FightStats => {
   rows.push({ ...key, ...r });
@@ -57,7 +70,6 @@ const save = (): void => {
 };
 
 function tour(seeds: number): void {
-  const curve = curveText === undefined ? undefined : parseCurve(curveText);
   for (const player of players) {
     const n = player === 'idle' ? 1 : seeds;
     for (const stage of stages?.map((s) => s - 1) ?? Array.from({ length: TOUR_STAGES }, (_, i) => i)) {

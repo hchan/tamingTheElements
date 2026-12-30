@@ -18,14 +18,27 @@ interface Row {
   readonly quietTicks: number;
 }
 
-const load = (files: string): Row[] => files.split(',').flatMap((file) => JSON.parse(readFileSync(file, 'utf8')) as Row[]);
+const refuse = (why: string): never => {
+  console.error(`usage: tour-real-fights-compare before.json after.json; ${why}`);
+  process.exit(2);
+};
+function loadPart(file: string): Row[] {
+  let rows: unknown;
+  try {
+    rows = JSON.parse(readFileSync(file, 'utf8'));
+  } catch (e) {
+    return refuse(`cannot read "${file}": ${(e as Error).message}`);
+  }
+  return Array.isArray(rows) ? (rows as Row[]) : refuse(`"${file}" is not a list of rows`);
+}
+const load = (files: string): Row[] => files.split(',').flatMap(loadPart);
 const [beforeFile, afterFile, ...extra] = process.argv.slice(2);
 if (beforeFile === undefined || afterFile === undefined || extra.length > 0) {
-  console.error('usage: tour-real-fights-compare before.json after.json');
-  process.exit(2);
+  refuse('expected two files');
 }
-const before = load(beforeFile);
-const after = load(afterFile);
+const before = load(beforeFile as string);
+const after = load(afterFile as string);
+if (!after.some((r) => r.mode === 'tour' || r.mode === 'survival')) refuse('no tour or survival rows in the after file');
 
 const sum = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0);
 const median = (xs: readonly number[]): number => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
