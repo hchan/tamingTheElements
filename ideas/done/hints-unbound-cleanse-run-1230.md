@@ -16,4 +16,4 @@ key (\\) still cleansed. With Run's key taken, the same sheet read "Run: unbound
 
 ## Outcome
 
-Both name only the keys that work. Test: `src/ui/screens/arcade-versus-keys-unbound.dom.test.ts`.
+Both name only the keys that work. Test: `src/game/app/arcade-versus-keys-unbound.dom.test.ts`.

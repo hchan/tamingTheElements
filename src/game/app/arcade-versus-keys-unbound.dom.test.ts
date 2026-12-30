@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
 import { Cmd } from '@core/index';
-import { tourKeysDesktop } from '../../game/app/tour-controls';
-import { commandFromHeld } from '../../game/input/key-map';
-import { DEFAULT_BINDINGS, rebind, setBindings } from '../../game/platform/input/bindings';
-import { change, mount, sel } from './arcade-versus-kit';
+import { tourKeysDesktop } from './tour-controls';
+import { commandFromHeld } from '../input/key-map';
+import { DEFAULT_BINDINGS, rebind, setBindings } from '../platform/input/bindings';
+import { change, mount, sel } from '../../ui/screens/arcade-versus-kit';
 
 // Key Bindings can leave Cleanse or Run with no key of its own while another key still does it: the hints name that key.
 
