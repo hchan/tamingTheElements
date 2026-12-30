@@ -18,11 +18,12 @@ import type { FrameData, TrainingPanelState } from './training-panel-model';
 import { CancelWindowTracker, cancelWindowText } from '../hud/cancel-window';
 import { trainingPanel } from './training-panel-view';
 import { destroyGame, type GameHandle } from './game-handle';
-import { showErrorScreen, showWebglError } from '../boot/error-screen';
+import { MISSING_PART_TEXT, showErrorScreen, showWebglError } from '../boot/error-screen';
 import { SLOW_LOAD_MS } from '../boot/game-guard';
 import { detectWebgl } from '../boot/webgl-check';
 import { getUiFlags } from '../platform/flags';
 import { retryLoad } from '../platform/retry-load';
+import { notify } from '../platform/storage/notices';
 import type { ArenaLaunch } from '../scenes/launch';
 import type { TrainingSession } from './training-setup';
 import '../../ui/styles/training-panel.css';
@@ -168,7 +169,7 @@ function attachViewProbes(
   panel.setFrameData(undefined, 1);
   void retryLoad(() => import('../fx/hitbox-overlay')).then(({ mountHitboxOverlay }) => {
     if (!isDisposed()) mountHitboxOverlay(arena, view, alpha, () => panel.state().showHitboxes);
-  }, () => undefined); // optional decoration: carry on without the overlay if its chunk fails
+  }, () => { notify(MISSING_PART_TEXT); }); // training goes on, but the Hitboxes option would silently do nothing
   const onUpdate = (): void => {
     if (isDisposed()) { stop(); return; }
     const fd = casts.poll(view);
