@@ -1,5 +1,6 @@
 /** Best Daily Challenge result per UTC date: local only (localStorage, synchronous), default none. Read and written through daily-best-line. */
 import { safeLocalStorage } from './storage/local-save-store';
+import { DAILY_UNREADABLE, setAside } from './storage/set-aside';
 import { tester } from './tester/session';
 export const DAILY_KEY = 'tte.dailyChallengeBest';
 
@@ -34,15 +35,31 @@ function isResult(v: unknown): v is DailyResult {
 }
 
 function read(store: Store | undefined): Record<string, DailyResult> {
+  let records: Store | undefined;
+  let text: string | null;
   try {
-    const v: unknown = JSON.parse(tester.recordStorage(store)?.getItem(DAILY_KEY) ?? '{}');
-    if (typeof v !== 'object' || v === null || Array.isArray(v)) return {};
-    const out: Record<string, DailyResult> = {};
-    for (const [k, r] of Object.entries(v)) if (isResult(r)) out[k] = { won: r.won, timeSec: r.timeSec };
-    return out;
+    records = tester.recordStorage(store);
+    text = records?.getItem(DAILY_KEY) ?? null;
   } catch {
     return {};
   }
+  if (text === null) return {};
+  const out: Record<string, DailyResult> = {};
+  let damaged = true;
+  try {
+    const v: unknown = JSON.parse(text);
+    if (typeof v === 'object' && v !== null && !Array.isArray(v)) {
+      damaged = false;
+      for (const [k, r] of Object.entries(v)) {
+        if (isResult(r)) out[k] = { won: r.won, timeSec: r.timeSec };
+        else damaged = true;
+      }
+    }
+  } catch {
+    // not JSON
+  }
+  if (damaged) setAside(records, DAILY_KEY, text, DAILY_UNREADABLE);
+  return out;
 }
 
 /**
