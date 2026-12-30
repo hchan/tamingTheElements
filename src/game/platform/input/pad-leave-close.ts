@@ -14,7 +14,8 @@ const BACK = 1;
 export function createLeaveClose(): (pads: ArrayLike<PadSnapshot | null> | null | undefined, pad: PadSnapshot | null) => PadSnapshot | null {
   const read = createPadMemory<{ readonly down: boolean; readonly taken: boolean }>((p, was) => {
     const down = p.buttons[BACK]?.pressed === true;
-    const fresh = was?.down === false && document.getElementById(LEAVE_PROMPT_ID) !== null;
+    // No DOM where the fight's input runs headless (the unit tests), so no prompt either.
+    const fresh = was?.down === false && typeof document !== 'undefined' && document.getElementById(LEAVE_PROMPT_ID) !== null;
     return { down, taken: down && (was?.taken === true || fresh) };
   });
   return (pads, pad) => {
