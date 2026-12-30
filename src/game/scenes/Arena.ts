@@ -204,7 +204,7 @@ export class Arena extends Phaser.Scene {
     const arcade = view.arcade() !== undefined;
     const hud = arcade ? new ArcadeHudModel() : undefined;
     this.arcadeHud = hud;
-    this.fx = createArenaFx({ scene: this, world, view, pool, hud, arcade, held: () => effectsHeld(driver.isPaused, this.fxAges, this.ended) });
+    this.fx = createArenaFx({ scene: this, world, view, pool, hud, arcade, held: () => effectsHeld(driver.isPaused, this.fxAges || !!this.playbackCtl?.stepped, this.ended) });
 
     this.mountInputAndAudio(world, view, arcade, driver, playback !== undefined);
 
@@ -420,7 +420,7 @@ export class Arena extends Phaser.Scene {
     this.draw.samplePos(view, alpha);
     // Effects hold their frame while the sim is paused (and so in e2e manual stepping, where captures need them), unless the
     // test hook's ageFx lets them age; the fx sink's pause check above uses the same rule.
-    const live = !effectsHeld(driver.isPaused, this.fxAges, this.ended);
+    const live = !effectsHeld(driver.isPaused, this.fxAges || !!this.playbackCtl?.stepped, this.ended);
     const arcade = this.arcadeHud && view.arcade();
     if (arcade) part('the fight meters', () => { this.arcadeHud?.update(live ? this.game.loop.delta : 0, arcade.comboHits, arcade.comboDamage, arcade.meter, foeChips(view.actionBar(1 - this.localSide()), arcade, 1 - this.localSide())); });
     if (arcade && this.arcadeHud) syncSuperHold(this.arcadeHud.meters, arcade, this.localSide(), !!this.launch?.local2);
