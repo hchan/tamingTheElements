@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ArenaLaunch } from '../scenes/launch';
 import { DEFAULT_UI_FLAGS } from '../platform/flags';
 import { DEFAULT_PICK } from './arcade-pick';
+import { todayUtc } from './daily-pick';
 import { dailyFight, ladderFight } from './tour-challenges';
 import { browserTourStorage } from './tour-store';
 import { tourScreen } from './tour';
@@ -120,6 +121,24 @@ describe('Daily Challenge card after the clock jumps', () => {
     expect($('.dailyResultLine').textContent).toBe('Daily Challenge 2026-12-27: Defeat in 30s');
     expect($('.dailyResultNote').textContent).toBe('Your best for 2026-12-27 is still Victory in 30s.');
     expect(cardText()).toContain('No result yet today.');
+  });
+});
+
+describe('Daily Challenge card: when the next one starts', () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it.each([
+    ['Asia/Kolkata', /\b0?5[:.]30\b/],
+    ['America/Los_Angeles', /\b(0?4|16)[:.]00\b/],
+  ])('says the local time in %s of the moment the day changes', (zone, clock) => {
+    vi.stubEnv('TZ', zone);
+    at('2026-12-27T23:00:00Z');
+    openChallenges();
+    const next = Date.UTC(2026, 11, 28);
+    expect([todayUtc(next - 1), todayUtc(next)]).toEqual(['2026-12-27', '2026-12-28']);
+    const local = new Date(next).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    expect(local).toMatch(clock);
+    expect(cardText()).toContain(`The next one starts at ${local} your time.`);
   });
 });
 

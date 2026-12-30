@@ -11,6 +11,11 @@ export function todayUtc(nowMs: number): string {
   return new Date(nowMs).toISOString().slice(0, 10);
 }
 
+/** The first millisecond for which `todayUtc` no longer says `dateUtc`: when the next day's pick starts. */
+export function nextDailyStartMs(dateUtc: string): number {
+  return Date.parse(`${dateUtc}T00:00:00Z`) + 86_400_000;
+}
+
 /** The hero, foe (never the same race) and stage for a UTC date; throws on a malformed date, as `dailyChallenge` does. */
 export function dailyPick(dateUtc: string): ArcadePick {
   const { seed } = dailyChallenge(dateUtc);

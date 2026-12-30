@@ -8,7 +8,7 @@ import { browserStorage, createLocalSaveStore } from '../platform/storage/local-
 import { survivalBest } from '../platform/survival-best';
 import { tester } from '../platform/tester/session';
 import { ARCADE_RACES } from './arcade-pick';
-import { BONUS_KEY } from './bonus-stage-store';
+import { BONUS_KEY, grantReward } from './bonus-stage-store';
 import { FIRST_RUN_KEY } from './first-run-hint';
 import { tourScreen } from './tour';
 import { ladderSeason } from './tour-challenges';
@@ -158,6 +158,27 @@ describe('a cheated World Tour run', () => {
     smashBonus();
     expect($('.bonusMedals').textContent).toContain('Not saved: cheats were used.');
     expect(data.has(BONUS_KEY)).toBe(false);
+  });
+
+  it.each([
+    ['gold medal', smashBonus, 'Gold medal earned. Not saved: cheats were used.'],
+    ['no medal', () => { vi.advanceTimersByTime(21_000); }, 'No medal this time.'],
+  ])('shows only the saved medals while tester mode is on (%s)', async (_name, play, words) => {
+    data.set(BONUS_KEY, JSON.stringify({ gold: 0, silver: 2, bronze: 0 }));
+    storeRun(2);
+    tester.enable();
+    open();
+    // A first tester medal, held in page memory only, must not be counted either.
+    grantReward(storage, 'bronze', 'earlier');
+    const fight = await stageFight();
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    win(fight);
+    play();
+    vi.useRealTimers();
+    expect($('.bonusMedals').textContent).toContain(words);
+    expect($('.bonusMedals').textContent).toContain(' 0 gold, 2 silver, 0 bronze.');
+    expect(data.get(BONUS_KEY)).toBe(JSON.stringify({ gold: 0, silver: 2, bronze: 0 }));
   });
 
   it('records with "Keep cheat progress" on', async () => {
