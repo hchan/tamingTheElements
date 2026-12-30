@@ -6,6 +6,7 @@ import { orPageStorage, safeLocalStorage } from '../platform/storage/local-save-
 import { leadAbilityNames } from './lead-names';
 import { padFirstRunLines, padFirstRunShortLine } from './pad-hints';
 import { padInHand } from '../platform/input/pad-used';
+import { screenCovered } from '../platform/input/screen-cover';
 import { watchPadMoves } from './first-run-pad';
 import { P2_BINDINGS } from '../input/local-two';
 import { isPauseDialogOpen, readingTimer } from '../a11y/pause-dialog';
@@ -301,6 +302,36 @@ function watchBusy(busy: () => boolean, ended: () => boolean, fadeNow: () => voi
   afterMs(watch, IDLE_POLL_MS);
 }
 
+/** `readingTimer` that also stands still under a covering notice: once the notice goes, the full `ms` starts again. Returns cancel. */
+function uncoveredTimer(fn: () => void, ms: number): () => void {
+  let stop = (): void => undefined;
+  let covered = true;
+  let poll = 0;
+  const check = (): void => {
+    const now = screenCovered();
+    if (now !== covered) {
+      covered = now;
+      stop();
+      if (!now) {
+        stop = readingTimer(() => {
+          // Covered since the last poll: the next uncovered one starts the time again.
+          if (screenCovered()) covered = true;
+          else {
+            window.clearTimeout(poll);
+            fn();
+          }
+        }, ms);
+      }
+    }
+    poll = afterMs(check, IDLE_POLL_MS);
+  };
+  check();
+  return () => {
+    window.clearTimeout(poll);
+    stop();
+  };
+}
+
 /** The card, or null when it was already seen. */
 export function firstRunHint(
   store: Store | undefined = safeLocalStorage(),
@@ -369,7 +400,7 @@ export function firstRunHint(
   const onInput = (e: Event): void => {
     // What works the pause screen is not a move, the Pause button included (its press comes before the screen is up); a click on
     // Got it is handled by the button.
-    if (isNotAMove(e) || isPauseDialogOpen()) return;
+    if (isNotAMove(e) || isPauseDialogOpen() || screenCovered()) return; // "The graphics stopped." has them
     // Two players: the card names Player 1's controls, so Player 2's keys do not take it from them.
     if (oneLine && e instanceof KeyboardEvent && PLAYER_TWO_CODES.has(e.code)) return;
     if (e.target instanceof Element && (card.contains(e.target) || e.target.closest('#pauseButton'))) return;
@@ -382,7 +413,7 @@ export function firstRunHint(
     card.classList.remove('firstRunWait');
     // A super cut or tag call that begins after the reveal (its event can lag the registry key) removes the card on the spot.
     if (busy) watchBusy(busy, () => ended, fadeNow);
-    stopTimer = readingTimer(fade, fadeMs);
+    stopTimer = uncoveredTimer(fade, fadeMs);
     window.addEventListener('keydown', onInput, true);
     window.addEventListener('pointerdown', onInput, true);
     // Two players with Player 1 on keys: the pads are the other player's.
