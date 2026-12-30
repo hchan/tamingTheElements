@@ -64,7 +64,7 @@ describe('Training: drills against the dummy that is really there', () => {
     await vi.waitFor(() => { expect(t.row('ghost')?.hasAttribute('disabled')).toBe(false); });
     t.choose('drillCycle', 'drillStatus', 'Break the guard');
     t.click('ghost');
-    expect(t.text('dummyMode')).toBe('Dummy: Guard (the ghost replaces it)');
+    expect(t.text('dummyMode')).toBe('Dummy: Stand (the ghost replaces it)');
     expect(t.text('drillStatus')).toBe('Drill: off');
     t.click('drillCycle');
     expect(t.text('ghost')).toBe('Ghost: Off');

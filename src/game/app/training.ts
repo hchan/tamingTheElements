@@ -11,7 +11,8 @@ import { createReplayStore, type ReplayStore } from '../platform/storage/replay-
 import { DEFAULT_TRAINING_PANEL } from './training-panel-model';
 import { createClipController } from './training-clip';
 import { ComboTracker } from './training-combo';
-import { cycleDrill, DrillTracker, type Drill } from './training-drills';
+import { drillControl } from './training-drill-control';
+import { DrillTracker } from './training-drills';
 import { assistFrameData, LastCastTracker, superFrameData, teamHyperFrameData, type AssistRules, type TeamHyperRules } from './training-frame-data';
 import { DEFAULT_PICK, type ArcadePick } from './arcade-pick';
 import type { FrameData, TrainingPanelState } from './training-panel-model';
@@ -289,11 +290,7 @@ export function createTrainingPage(
     session?.setGhost(list.length > 0 && side !== 'off' ? () => pickGhostAgent(list, id, side) : undefined);
   };
   const drills = new DrillTracker();
-  const selectDrill = (next: Drill | undefined): void => {
-    drills.select(next);
-    panel.setDrill(drills.progress());
-    session?.setForceHitStun(next?.forceHitStun === true);
-  };
+  const drillHold = drillControl(drills, () => panel, () => session);
   const panel = trainingPanel({
     initial,
     onChange: (s) => {
@@ -307,20 +304,10 @@ export function createTrainingPage(
       }
       history.setVisible(s.showInputs);
       motion.hidden = !s.showInputs;
-      // A drill holds only while the dummy does what it asks for.
-      const drill = drills.progress().drill;
-      if (drill && (s.dummyMode !== drill.dummy || s.ghost !== 'off')) selectDrill(undefined);
+      drillHold.changed(s);
     },
     onClipRequest: (req) => { clips.request(req); },
-    onDrillCycle: () => {
-      const next = cycleDrill(drills.progress().drill);
-      drills.select(undefined); // the dummy is set up first, so the change does not end the new drill
-      if (next) {
-        panel.dispatch({ type: 'ghostOff' });
-        panel.dispatch({ type: 'setDummyMode', mode: next.dummy });
-      }
-      selectDrill(next);
-    },
+    onDrillCycle: () => { drillHold.cycle(); },
     onReset: () => { session?.reset(); },
   });
   const arena = el('div', 'trainingArena');
@@ -385,6 +372,8 @@ export function createTrainingPage(
     root,
     dispose: () => {
       disposed = true;
+      const left = drillHold.leaving(); // the route keeps the player's Dummy, not a drill's
+      if (left) opts.onOptions?.(left);
       stopLoadingTimer?.();
       offExtra?.();
       session?.dispose();
