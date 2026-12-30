@@ -15,7 +15,7 @@ import { getBindings, type Bindings } from '../platform/input/bindings';
 import { getPadDeadzone } from '../platform/input/pad-bindings';
 import { screenCovered } from '../platform/input/screen-cover';
 import { SEAT_DEVICE_EVENT, type SeatDevice } from '../platform/battle-window-events';
-import { cameByPad, createPlayerOneClaim, notePlayerOneKey, notePlayerOnePad, playerOnePad, playersPads, playerTwoSeats } from '../platform/input/pad-join';
+import { cameByPad, createPlayerOneClaim, keepSeats, notePlayerOneKey, notePlayerOnePad, playerOnePad, playersPads, playerTwoSeats } from '../platform/input/pad-join';
 import { followPads, forgetLostPads, lastDevice, padsAtStart, padUsed } from '../platform/input/pad-used';
 import { counted } from '../platform/test-hook';
 import { readPads } from './arena-faults';
@@ -286,9 +286,10 @@ function createActionBar2(ctx: ArenaInputContext, seat: Seat): ActionBarView {
 export function mountArenaInput(ctx: ArenaInputContext): ArenaInput {
   const { launch, world, cleanups } = ctx;
   const local2 = launch.local2 === true;
-  // A friend who joined by gamepad keeps that pad, whichever order the pads are in.
+  // Two players keep their pads through Rematch and Restart, and a friend who joined by pad keeps it whatever the order.
   const seats = playerTwoSeats();
-  if (!local2) seats.clear();
+  if (local2) keepSeats(seats);
+  else seats.clear();
   const pads: FightPads = { seats, held: new Set<number>() };
   // Filled in below, once the players exist; read when the dialog opens.
   const playing: PauseKeysSeat[] = [];
