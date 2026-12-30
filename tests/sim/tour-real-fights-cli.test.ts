@@ -42,7 +42,7 @@ describe('tour-real-fights-cli', () => {
     }
   });
 
-  it('has the finished fights on disk while a challenges run is still on its first line', { timeout: 40_000 }, async () => {
+  it('has the finished fights on disk while a challenges run is still on its first line', async () => {
     mkdirSync(resolve('.scratch'), { recursive: true });
     const dir = mkdtempSync(join(resolve('.scratch'), 'tte-tour-cli-'));
     const out = join(dir, 'rows.json');
