@@ -6,10 +6,24 @@ export function replayFilename(r: ReplayFile): string {
   return `tte-${String(r.header.seed)}-${String(r.header.tickCount)}.replay.json`;
 }
 
-/** Saves the replay as a JSON file through a temporary object URL (local only, nothing is uploaded). */
-export async function downloadReplay(r: ReplayFile): Promise<void> {
+const saving = new WeakMap<ReplayFile, Promise<void>>();
+
+async function saveReplay(r: ReplayFile): Promise<void> {
   const { serializeReplay } = await import('@core/lazy-index');
   downloadText(replayFilename(r), serializeReplay(r));
+}
+
+/**
+ * Saves the replay as a JSON file through a temporary object URL (local only, nothing is uploaded).
+ * A press while the same replay is still being prepared joins that download instead of starting another.
+ */
+export function downloadReplay(r: ReplayFile): Promise<void> {
+  let run = saving.get(r);
+  if (!run) {
+    run = saveReplay(r).finally(() => saving.delete(r));
+    saving.set(r, run);
+  }
+  return run;
 }
 
 /** Saves the report as a JSON file through a temporary object URL (local only, nothing is uploaded). */

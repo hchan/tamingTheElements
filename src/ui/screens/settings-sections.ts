@@ -62,7 +62,11 @@ export function transferControls(
 
   const exportBtn = el('button', 'menuButton', 'Export save');
   exportBtn.type = 'button';
+  // Presses while storage is still answering are ignored (not `disabled`: that would drop keyboard focus).
+  let exporting = false;
   exportBtn.addEventListener('click', () => {
+    if (exporting) return;
+    exporting = true;
     void prepareExport(store)
       .then((r) => {
         if (r.ok) {
@@ -75,6 +79,9 @@ export function transferControls(
       .catch((e: unknown) => {
         console.warn('export failed', e);
         status.textContent = 'Export failed. Try again.';
+      })
+      .finally(() => {
+        exporting = false;
       });
   });
 
