@@ -44,7 +44,7 @@ export function tourKeysDesktop(b: Bindings, lead: string | undefined, snag: boo
       { keys: [key(b, 'guard')], action: 'Guard (hold)' },
       { keys: [key(b, 'super')], action: 'Super' },
       { keys: [cleanseKey(b)], action: 'Cleanse' },
-      { keys: [key(b, 'run'), 'Tab'], action: 'Run' },
+      { keys: [...(b.run.length === 0 ? [] : [key(b, 'run')]), 'Tab'], action: 'Run' },
       { keys: [key(b, 'slot3'), key(b, 'slot4')], action: 'Tag' },
     ],
   ];
