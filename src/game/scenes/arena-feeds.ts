@@ -107,10 +107,10 @@ export function announceEvents(announcer: Announcer | undefined, world: SimWorld
   for (const a of announcementsFor(heard, (id) => team?.[id] ?? 0, nameOf, (id) => CHARACTERS[defId?.[id] ?? -1]?.id, magic, side, localTwo, announcer.meterBars)) announcer.say(a);
 }
 
-/** The share of health the side's active hero has left; undefined without one. */
-function activeFraction(view: RenderView, side: 0 | 1): number | undefined {
+/** The share of health the side's active hero has left, and who that is; both undefined without one. */
+function activeHealth(view: RenderView, side: 0 | 1): [fraction: number | undefined, hero: number | undefined] {
   const hero = collectSide(view, side).active;
-  return hero === undefined ? undefined : hero.hp / Math.max(1, hero.maxHp);
+  return hero === undefined ? [undefined, undefined] : [hero.hp / Math.max(1, hero.maxHp), hero.id];
 }
 
 /** Low-health watch: polled every few frames rather than every 50 Hz tick; returns the (lazily made) vignette. */
@@ -123,18 +123,18 @@ export function pollLowHealth(
   side: 0 | 1 = 0,
 ): LowLifeVignette | undefined {
   if (!announcer) return vignette;
-  const fraction = activeFraction(view, side);
+  const [fraction, hero] = activeHealth(view, side);
   // Two players at one screen: the darkened screen edge cannot say whose health is low, so both are only told by name.
   if (localTwoOf(scene)) {
-    if (watch.update(fraction)) announcer.say(lowHealthOf(0));
-    if (watch.playerTwo.update(activeFraction(view, 1))) announcer.say(lowHealthOf(1));
+    if (watch.update(fraction, hero)) announcer.say(lowHealthOf(0));
+    if (watch.playerTwo.update(...activeHealth(view, 1))) announcer.say(lowHealthOf(1));
     return vignette;
   }
   const lowLife = vignette ?? new LowLifeVignette(scene.cameras.main, () => getPrefs().reduceMotion, (st) => {
     (scene.scene.get(HUD_SCENE) as Hud | undefined)?.edgeGrain(st);
   });
   lowLife.set(fraction);
-  if (watch.update(fraction)) announcer.say(LOW_HEALTH);
+  if (watch.update(fraction, hero)) announcer.say(LOW_HEALTH);
   return lowLife;
 }
 

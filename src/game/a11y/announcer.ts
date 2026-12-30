@@ -286,9 +286,10 @@ export const LOW_HEALTH: Announcement = { key: 'lowHealth', text: 'Low health.',
 /** The same line for one of two players at one screen; a key each, so neither silences the other. */
 export const lowHealthOf = (team: 0 | 1): Announcement => ({ ...LOW_HEALTH, key: team === 0 ? 'lowHealth' : 'lowHealth2', text: `${playerName(team)}: low health.` });
 
-/** Fires once when health drops to the critical line and re-arms only after it recovers past `rearmAbove`. */
+/** Fires once when health drops to the critical line and re-arms only after it recovers past `rearmAbove`, or for another hero. */
 export class LowHealthWatch {
   private armed = true;
+  private hero: number | undefined;
   private second: LowHealthWatch | undefined;
 
   constructor(
@@ -301,9 +302,11 @@ export class LowHealthWatch {
     return (this.second ??= new LowHealthWatch(this.criticalAt, this.rearmAbove));
   }
 
-  /** `fraction` is 0..1, or undefined when there is no active hero. True exactly when to announce. */
-  update(fraction: number | undefined): boolean {
+  /** `fraction` is 0..1, or undefined when there is no active hero; `hero` is who is in play. True exactly when to announce. */
+  update(fraction: number | undefined, hero?: number): boolean {
     if (fraction === undefined) return false;
+    if (hero !== this.hero) this.armed = true;
+    this.hero = hero;
     if (fraction > this.rearmAbove) this.armed = true;
     if (this.armed && fraction <= this.criticalAt && fraction > 0) {
       this.armed = false;
