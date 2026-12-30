@@ -190,6 +190,7 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
   const moved = new MovedStingers();
   // One reload chime per player: Player 2's is armed only when two people share the screen (`both`).
   const reloads = [new ReloadChime(), new ReloadChime()];
+  const lavaPools = new Set<number>();
   let lastEventTick = 0;
   const ripple = new ChimeRippleWatch();
   // A Freeze root (magic on) is no rope: its cast has its own cue, so the rope sound stays off its start and end.
@@ -250,7 +251,7 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
         else reload.arm(e['element'] ?? 0, e.tick);
       } else if (e.kind === ROUND_STARTED) for (const r of reloads) r.reset();
       const freeze = freezes.record(e, events); // kept while muted too, so an unmuted end of a Freeze stays silent
-      if (on && !freeze) pickCues(e, play, sudden, jumping, rolling, leech, heroes && ((id) => heroes.ofEntity(id)), tusks, urchin, maw);
+      if (on && !freeze) pickCues(e, play, sudden, jumping, rolling, leech, heroes && ((id) => heroes.ofEntity(id)), tusks, urchin, maw, lavaPools);
       // Per-hero signature (hurt, KO, tag-in) over the element's voice, on the same sfx bus node.
       const hc = on && heroes && heroVoice ? heroCueOf(e, heroes) : undefined;
       if (hc && heroVoice) playHeroCue(heroVoice, hc.hero, hc.cue, hc.cue === 'hurt' ? 0.7 : 1);
