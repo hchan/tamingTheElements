@@ -130,6 +130,9 @@ export class KeyboardAgent implements Agent {
   private readonly queue = createPressQueue();
   /** Pad buttons and d-pad held at the last poll, as command bits. All set at first, as `padSwapDown`. */
   private padDown: Command = -1;
+  /** Buttons held all through the pause dialog now up (undefined: none is up), and those pressed in it and still down. */
+  private heldSincePause: Command | undefined;
+  private fromMenu: Command = 0;
   /** True at first: a Start still held from the screen that started the fight is not a press. */
   private startDown = true;
   /** Swap presses waiting for the next observation (a press shorter than a tick, or a retry after a held clock). */
@@ -222,7 +225,19 @@ export class KeyboardAgent implements Agent {
     const buttons = commandFromPad(p, true, cfg) & ~this.swapMask();
     this.queue.add(buttons & ~this.padDown);
     this.padDown = buttons;
+    this.markMenuPresses(buttons | down);
     return down;
+  }
+
+  /** A button first pressed in the pause menu is the menu's: the fight does not see it until it is let go. */
+  private markMenuPresses(buttons: Command): void {
+    if (this.opts.dialogOpen?.() === true) {
+      this.heldSincePause = (this.heldSincePause ?? buttons) & buttons;
+      return;
+    }
+    if (this.heldSincePause !== undefined) this.fromMenu = buttons & ~this.heldSincePause;
+    this.heldSincePause = undefined;
+    this.fromMenu &= buttons;
   }
 
   /** Under a covering notice: drops all input, and takes buttons still down afterwards as held from before. */
@@ -259,7 +274,7 @@ export class KeyboardAgent implements Agent {
     this.partner2Up = (view.arcade?.partner2Pm ?? -1) >= 0;
     this.latchPad();
     this.assistFlick.tick();
-    const pad = commandFromPad(this.opts.gamepad?.() ?? null, capturable, padConfigFor(arcade === true));
+    const pad = commandFromPad(this.opts.gamepad?.() ?? null, capturable, padConfigFor(arcade === true)) & ~this.fromMenu;
     // Movement and abilities follow the held keys; a swap is an edge: only keys pressed since the last tick (not repeats).
     const swapMask = this.swapMask();
     const snagCmd = arcade ? snagCommand(view.arcade?.snagSlot) : 0;
