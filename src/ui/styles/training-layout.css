@@ -68,3 +68,11 @@
   top: auto;
   bottom: 4px;
 }
+
+/* Smaller still (a 1024 px window): the boxes grow, the bar wraps and has no empty end. The button goes under the foe's portrait, as in a fight. */
+@container game (max-width: 760px) {
+  #menu .trainingPage > .trainingArena #fullscreenToggle {
+    top: calc(50cqh - min(100cqw / 1280, 100cqh / 720) * 298);
+    bottom: auto;
+  }
+}
