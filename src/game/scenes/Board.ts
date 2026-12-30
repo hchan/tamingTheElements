@@ -32,6 +32,7 @@ import { Announcer, createLiveRegion, isBoardCursorLine, type LiveRegion } from 
 import { SLEPT_MS } from '../platform/wake-watch';
 import { isMissingPart, MISSING_PART_TEXT } from '../boot/error-screen';
 import { reloadAdvice } from '../platform/reload-advice';
+import { loadPicture } from '../assets/load-picture';
 
 /** The card stays at least this long before a key dismisses it, and at most this long. */
 const CARD_MIN_MS = 300;
@@ -168,7 +169,7 @@ export class Board extends Phaser.Scene {
   preload(): void {
     for (const hero of BOARD_ROSTER) {
       const p = heroPortrait(hero.id);
-      if (p !== undefined && !this.textures.exists(p.key)) this.load.image(p.key, `${import.meta.env.BASE_URL}assets/${p.url}`);
+      if (p !== undefined && !this.textures.exists(p.key)) loadPicture(this.load, p.key, `${import.meta.env.BASE_URL}assets/${p.url}`);
     }
   }
 

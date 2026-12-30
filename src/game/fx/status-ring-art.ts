@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { loadPicture } from '../assets/load-picture';
 
 /**
  * Optional painted plates for the feet rings (idea status-effect-ring-art): freeze (5), slow (6), speed (7), tide (9) and daze (10). A plate is loaded
@@ -68,7 +69,7 @@ export function createRingArt(scene: Phaser.Scene, base: string): RingArt {
     scene.load.once(`filecomplete-image-${art.key}`, () => {
       if (states.get(status) === 'loading') states.set(status, scene.textures.exists(art.key) ? 'ready' : 'error');
     });
-    scene.load.image(art.key, `${root}${art.url}`);
+    loadPicture(scene.load, art.key, `${root}${art.url}`);
     if (!scene.load.isLoading()) scene.load.start();
   };
   return {
