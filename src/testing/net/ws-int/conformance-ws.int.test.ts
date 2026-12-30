@@ -14,6 +14,9 @@ import { startWsServer, type Delivery, type WsServer } from './server';
 /** [choice] Test-only: every second client frame leaves its socket this many real ms late, modelling a starved worker. Wider than the few ms two sends need to cross. */
 const LAG_MS = 15;
 let lagOn = false;
+/** [choice] Test-only: a socket's close leaves this many real ms late, longer than the next case needs to connect and join on loopback. */
+const CLOSE_LAG_MS = 250;
+let closeLagOn = false;
 let sentN = 0;
 
 const FAST = ['--timeout-ms', '30000', '--settle-ms', '30', '--json'] as const;
@@ -21,6 +24,7 @@ const FAST = ['--timeout-ms', '30000', '--settle-ms', '30', '--json'] as const;
 let srv: WsServer | undefined;
 afterEach(async () => {
   lagOn = false;
+  closeLagOn = false;
   await srv?.close();
   srv = undefined;
 });
@@ -40,14 +44,16 @@ function localDeps(s: WsServer): WsConformanceDeps {
       const lag = lagOn && sentN % 2 === 0 ? LAG_MS : 0;
       if (lag === 0) super.send(data); else setTimeout(() => { super.send(data); }, lag);
     }
+    override close(code?: number, reason?: string): void {
+      if (closeLagOn) setTimeout(() => { super.close(code, reason); }, CLOSE_LAG_MS); else super.close(code, reason);
+    }
   }
-  /** Resolves when the server has received every frame the client wrote and handled it (or the server closed the socket, which drops the frame). */
-  const afterSend = (): Promise<void> => new Promise<void>((resolve) => {
-    const received = (): number => s.conns.reduce((n, c) => n + c.received.length, 0);
+  /** Resolves when `done` holds (checked on every server change) and the server's handlers have finished; gives up after the hang guard. */
+  const serverHas = (done: () => boolean): Promise<void> => new Promise<void>((resolve) => {
     let off: () => void = () => undefined;
     const cap = setTimeout(() => { off(); resolve(); }, DELIVERY_CAP_MS);
     const check = (): void => {
-      if (received() < sentN) return;
+      if (!done()) return;
       off();
       clearTimeout(cap);
       void s.settled().then(resolve);
@@ -55,7 +61,13 @@ function localDeps(s: WsServer): WsConformanceDeps {
     off = s.watch(check);
     check();
   });
-  return { afterSend, fetch: (input, init) => fetch(map(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, LOCAL_HTTP_SCHEME), init), WebSocket: Local };
+  /** The server has received every frame the client wrote (or closed the socket, which drops the frame: then the hang guard ends the wait). */
+  const afterSend = (): Promise<void> => serverHas(() => s.conns.reduce((n, c) => n + c.received.length, 0) >= sentN);
+  const afterClose = (url: string): Promise<void> => {
+    const u = new URL(url);
+    return serverHas(() => s.conns.some((c) => c.url === u.pathname + u.search && c.closed));
+  };
+  return { afterSend, afterClose, fetch: (input, init) => fetch(map(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, LOCAL_HTTP_SCHEME), init), WebSocket: Local };
 }
 
 async function run(args: readonly string[], delivery: Delivery = 'text', closeCodeOverride?: number, relayOptions?: RelayOptions): Promise<{ code: number; out: string; err: string }> {
@@ -88,6 +100,15 @@ describe('relay:conformance runner', () => {
     const fails = j.report.results.filter((x) => x.status === 'fail').map((x) => `${x.id}: ${x.message ?? ''}`);
     expect(fails, `failing cases: ${fails.join(', ')}`).toEqual([]);
     expect(j.report.passed).toBe(2);
+  });
+
+  it('a closed socket has left the queue before the next case joins, even when its close is slow', async () => {
+    closeLagOn = true; // before the fix: queue.pairing and queue.disconnect-leaves were paired with the previous case's still queued player
+    const r = await run(['--only', 'queue.', ...FAST]);
+    const j = JSON.parse(r.out) as { report: { passed: number; results: { id: string; status: string; message?: string }[] } };
+    const fails = j.report.results.filter((x) => x.status === 'fail').map((x) => `${x.id}: ${x.message ?? ''}`);
+    expect(fails, `failing cases: ${fails.join(', ')}`).toEqual([]);
+    expect(j.report.passed).toBe(5);
   });
 
   it('counts binary delivery and still passes when ASCII binary is accepted', async () => {
