@@ -11,7 +11,8 @@ import { seedForStage } from './tour-match';
 import { SURVIVAL_LINEUP, survivalBestCaption, type SurvivalCtx } from './arcade-survival';
 import { survivalFoes } from './survival-run';
 import { CLIMB_RUNGS, climbFoes, climbMove, climbSeason, climbTier, climbYouUp } from './climb-model';
-import { climbRung, recordClimbRung } from '../platform/climb-record';
+import { CLIMB_KEY, climbRung, recordClimbRung } from '../platform/climb-record';
+import { watchStoredKey } from '../platform/storage/watch-stored-key';
 import { fnv1a } from './daily-challenge';
 import { dailyTwist } from './daily-twist';
 
@@ -134,6 +135,21 @@ interface ChallengesOptions {
   readonly onBack: () => void;
 }
 
+function ladderText(season: string | undefined, rung: number): string {
+  const climb = rung >= CLIMB_RUNGS ? 'you are at the top' : 'climb one rung per win';
+  return `Ladder${season ? ` ${season}` : ''}: ${climb}, a loss drops you one, never below your tier. Rung ${String(rung)} of ${String(CLIMB_RUNGS)}${climbYouUp(rung) ? ', You up' : ''}.`;
+}
+
+/** Keeps the open card's Ladder line on the rung the fight will use when another tab climbs. Returns a function that stops. */
+export function followRung(card: HTMLElement, season: string, rung: () => number): () => void {
+  return watchStoredKey(CLIMB_KEY, () => {
+    const line = card.querySelectorAll('p')[2];
+    if (!line) return;
+    const moved = line.id === MOVED_ID ? `${MOVED.season.words} ` : '';
+    line.textContent = `${moved}${ladderText(season, rung())}`;
+  });
+}
+
 export function challengesCard(o: ChallengesOptions): HTMLElement {
   const day = o.lead ? dailyFight(o.lead, o.date) : undefined;
   const dailyBest = dailyBestLine(o.date, o.store) ?? '';
@@ -141,9 +157,7 @@ export function challengesCard(o: ChallengesOptions): HTMLElement {
   const best = dailyBest === o.result ? '' : dailyBest;
   const streak = survivalBestCaption(o.survivalBest ?? 0) ?? '';
   const survivalBest = o.resultNote?.endsWith(streak) ? '' : streak; // a run that did not beat it says it on its result row
-  const rung = o.ladderRung ?? 1;
-  const climb = rung >= CLIMB_RUNGS ? 'you are at the top' : 'climb one rung per win';
-  const ladderLine = `Ladder${o.season ? ` ${o.season}` : ''}: ${climb}, a loss drops you one, never below your tier. Rung ${String(rung)} of ${String(CLIMB_RUNGS)}${climbYouUp(rung) ? ', You up' : ''}.`;
+  const ladderLine = ladderText(o.season, o.ladderRung ?? 1);
   const lines = [
     day
       ? `Daily Challenge: ${raceLabel(day.pick.player)} against ${raceLabel(day.pick.enemy)}. ${dailyTwist(o.date).label}. ${best}`.trim()

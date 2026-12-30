@@ -21,7 +21,7 @@ import { focusCardAction, focusPlayed, settleStageFight, tourBonus } from './tou
 import { appendEarnedTitle } from './tour-summary';
 import { lostCard, overCard, pickCard, resumeCard, splashView, stageCard, victoryCard } from './tour-cards';
 import { appendTourClearTitle, finishPendingTourClear, recordTourClear } from './tour-clears';
-import { LadderClimb, beginTourSurvival, challengesCard, dailyFight, focusMoved, ladderFight, ladderNote, ladderSeason, leadHero, storedOnce, survivalRoundSeed } from './tour-challenges';
+import { LadderClimb, beginTourSurvival, challengesCard, dailyFight, focusMoved, followRung, ladderFight, ladderNote, ladderSeason, leadHero, storedOnce, survivalRoundSeed } from './tour-challenges';
 import { climbShareLine } from './climb-model';
 import type { climbRung } from '../platform/climb-record';
 import { dailyResultNote, saveDailyResult } from './daily-best-line';
@@ -91,7 +91,6 @@ class TourController {
     this.showPick();
   };
 
-  /** Saves the run after a transition and shows the card it lands on. */
   private readonly set = (next: TourRun): void => {
     this.keep(next);
     this.showRun();
@@ -111,8 +110,8 @@ class TourController {
   private clearCounted: Promise<unknown> = Promise.resolve();
 
   /** A win saves the next stage first, then, after every third win, runs a Bonus Stage before the next card. */
-  private afterFight(r: TourRun, win: boolean): void {
-    this.keep(win ? winFight(r) : advance(r, false));
+  private afterFight(r: TourRun, win: boolean, drawn: boolean): void {
+    this.keep(win ? winFight(r) : advance(r, false, drawn));
     if (win && !this.saves.stale() && bonusStageDue(r.stage + 1)) this.showBonus(r.stage + 1);
     else this.showRun();
     settleStageFight(this.view); // Space and Enter attack
@@ -164,6 +163,7 @@ class TourController {
       onBack: back,
     });
     this.show(card);
+    this.offSplash = followRung(card, season, () => this.ladder.rung(season));
     focusMoved(card);
   }
 
@@ -422,11 +422,11 @@ class TourController {
       buttons,
       // The fight is stored at the knockout, so leaving before the result screen keeps it: a win, or a defeat (a draw is one).
       onDecided: (outcome) => {
-        if (this.epoch === mine) this.keep(outcome === 'win' ? winFight(r) : advance(r, false));
+        if (this.epoch === mine) this.keep(outcome === 'win' ? winFight(r) : advance(r, false, outcome === 'draw'));
       },
       onResult: (res) => {
         if (this.epoch !== mine) return;
-        this.afterFight(r, res.outcome === 'win');
+        this.afterFight(r, res.outcome === 'win', res.outcome === 'draw');
         showReason(this.view, res);
       },
     });
