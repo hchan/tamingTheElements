@@ -416,7 +416,7 @@ export class Arena extends Phaser.Scene {
     // Phaser's rAF timestamp for this frame (loop.now, the performance.now clock; `update`'s own argument is game time, not that)
     // rather than a second wall-clock read per frame; the driver then snaps its jitter to the display period.
     const raf = this.game.loop.now;
-    const alpha = raf > 0 ? driver.frame(raf) : driver.frame();
+    const real = raf > 0 ? driver.frame(raf) : driver.frame(), alpha = this.playbackCtl?.alpha(real) ?? real;
     const tick = view.tick;
     this.draw.samplePos(view, alpha);
     // Effects hold their frame while the sim is paused (and so in e2e manual stepping, where captures need them), unless the
