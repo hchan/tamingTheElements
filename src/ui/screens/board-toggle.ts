@@ -38,6 +38,21 @@ export function boardToggleRow(spec: BoardToggleSpec, on: boolean): HTMLElement 
   return row;
 }
 
+/**
+ * The saved Board game changed in another tab: `spec` (the one the row was built with) takes `next`'s words, and the form
+ * locks or unlocks its choices. The keyboard goes to the toggle only when its own control just went out of use.
+ */
+export function redrawBoardLine(page: ParentNode, spec: BoardToggleSpec, next: BoardToggleSpec): void {
+  const box = page.querySelector<HTMLInputElement>(`#${spec.id}`);
+  const sub = page.querySelector(`#${spec.id}Sub`);
+  if (!box || !sub) return;
+  const held = document.activeElement;
+  Object.assign(spec, { resumes: false }, next);
+  sub.textContent = box.checked ? spec.subOn : spec.sub;
+  box.form?.dispatchEvent(new Event('change'));
+  if (held instanceof HTMLElement && box.form?.contains(held) && held.closest('[data-locked]')) box.focus();
+}
+
 /** What a screen reader hears when the toggle flips. */
 export function boardAnnouncement(spec: BoardToggleSpec, on: boolean): string {
   if (!on) return 'Board off. Your choices are back.';

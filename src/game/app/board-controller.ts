@@ -36,7 +36,7 @@ const NONE = { fight: undefined, pending: undefined } as const;
 function cursorLine(run: BoardRun, c: BoardCursor): string {
   const p = pieceAt(run.state, c.x, c.y);
   const band = bandOf(c.x, c.y);
-  return boardLine(p === undefined ? { kind: 'cursor', band } : { kind: 'cursor', band, hero: p.hero.id, health: p.hp });
+  return boardLine(p === undefined ? { kind: 'cursor', band } : { kind: 'cursor', band, hero: p.hero.id, health: p.hp, ...(p.side === 1 && { theirs: true }) });
 }
 
 function endLine(run: BoardRun): string | undefined {
@@ -46,8 +46,8 @@ function endLine(run: BoardRun): string | undefined {
   return boardLine({ kind: 'win', endedBy: s.endedBy, winner: s.winner });
 }
 
-/** How long `side` has held the Nexus, while the game is on; a fight advances the count as a step does. */
-export function holdLine(run: BoardRun, side: 0 | 1, named = false): string | undefined {
+/** How long `side` has held the Nexus, while the game is on; a fight advances the count as a step does. The computer is always named. */
+export function holdLine(run: BoardRun, side: 0 | 1, named = side === 1): string | undefined {
   const turns = run.state.endedBy !== null ? 0 : run.state.hold[side];
   return turns > 0 ? boardLine({ kind: 'nexus-hold', turns, ...(named && { by: side }) }) : undefined;
 }

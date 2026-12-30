@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { PadSnapshot } from '../input/gamepad';
+import { setPadDeadzone, PAD_DEADZONE_DEFAULT } from '../platform/input/pad-bindings';
 import { newCursor } from './board-cursor';
 import { frameStep, newBoardFrameModel } from './board-frame';
 import { createBoardPad, padFrameInput } from './board-pad-poll';
@@ -76,5 +77,22 @@ describe('createBoardPad', () => {
     expect(read([at(0, [8])])?.pressed).toEqual([]);
     expect(read([at(0, [])])?.pressed).toEqual([]);
     expect(read([at(0, [8])])?.pressed).toEqual([8]);
+  });
+});
+
+describe('the stick deadzone from Settings on the Board', () => {
+  afterEach(() => { setPadDeadzone(PAD_DEADZONE_DEFAULT); });
+
+  it('a drifting stick inside a raised deadzone does not move the cursor, and a push past it does', () => {
+    setPadDeadzone(0.8);
+    const m = newBoardFrameModel(newBoardRun(1), newCursor(2, 2));
+    const read = createBoardPad();
+    const frame = (x: number, nowMs: number): void => {
+      frameStep(m, { width: 800, height: 600, held: [], pressed: [], nowMs, pad: read([snap([], [x, 0])]) });
+    };
+    frame(0.7, 0);
+    expect(m.cursor).toMatchObject({ x: 2, y: 2 });
+    frame(0.9, 1000);
+    expect(m.cursor).toMatchObject({ x: 3, y: 2 });
   });
 });
