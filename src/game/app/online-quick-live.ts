@@ -54,7 +54,10 @@ export function openQuickLive(o: LiveOptions): QuickLobby {
         if (failure?.kind === 'resting') { o.rest(failure); return; }
         if (failure && failureView(failure).state === 'update') { o.outdated(); return; }
         // The list is gone (connect failed or the socket closed): say so and offer it again; Find an opponent still works.
-        const n = el('div', 'onlineNote', 'Open games unavailable');
+        const n = el('div', 'onlineNote');
+        const words = el('span', undefined, 'Open games unavailable');
+        words.setAttribute('role', 'alert'); // it takes the "Connecting..." line's place: without this nothing is spoken
+        n.append(words);
         n.append(showListButton(() => { note = undefined; askAgain(n); }));
         note = n;
         view.root.querySelector(`#${QUICK_BACK_ID}`)?.before(n);
