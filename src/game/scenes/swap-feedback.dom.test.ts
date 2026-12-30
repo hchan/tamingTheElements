@@ -129,10 +129,10 @@ describe('SwapFeedback local two-player, Player 2', () => {
 
   it('names Player 2 on a swap the sim refuses, asking about team 1', () => {
     const g = two();
-    g.swapBlock.mockReturnValue(SwapBlock.frozen as never);
+    g.swapBlock.mockReturnValue(SwapBlock.stun as never);
     g.fb.noteSwap(Cmd.swap1, 1);
     expect(g.swapBlock).toHaveBeenCalledWith(1, 0);
-    expect(show).toHaveBeenCalledWith("Player 2: Can't swap: frozen", 0);
+    expect(show).toHaveBeenCalledWith("Player 2: Can't swap: stunned", 0);
   });
   it('shows the busy line to Player 2, unless their tag-in lands', () => {
     const g = two();
