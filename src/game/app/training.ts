@@ -2,7 +2,7 @@ import { el } from '@ui/dom';
 import type { Command } from '@core/index';
 import { setPauseExtra } from '../a11y/pause-dialog';
 import { isMeta } from '../input/key-map';
-import { getBindings } from '../platform/input/bindings';
+import { getBindings, type Bindings } from '../platform/input/bindings';
 import { createInputDisplay, INPUT_DISPLAY_LABEL } from './input-display';
 import { collapseHistory, formatHistory } from '../hud/input-history';
 import { heldInput } from './training-input-model';
@@ -116,10 +116,10 @@ function buildKeysDisplay(): { display: HTMLElement; keys: HTMLElement } {
 }
 
 /** Tracks the keys held on `doc` and writes them into the "Keys held" output; returns the detach. */
-function watchHeldKeys(doc: Document, keys: HTMLElement): () => void {
+function watchHeldKeys(doc: Document, keys: HTMLElement, fightKeys: () => Bindings): () => void {
   const held = new Set<string>();
   const show = (): void => {
-    const h = heldInput(held, getBindings());
+    const h = heldInput(held, fightKeys());
     keys.textContent = h.text;
     keys.setAttribute('aria-label', h.spoken);
     keys.dataset['empty'] = String(held.size === 0);
@@ -337,7 +337,8 @@ export function createTrainingPage(
   root.append(title, el('p', 'trainingHint', 'Hold keys to see what the game reads.'), arena, panel.root, display, history.root, motion, back);
 
   let disposed = false;
-  const detach = watchHeldKeys(doc, keys);
+  let fightKeys = getBindings(); // a fight reads the keys saved when it was launched; Reset launches again
+  const detach = watchHeldKeys(doc, keys, () => fightKeys);
   // Once per tick of the live fight, with what the sim got: your keys, pad or action bar, and the dummy's command. A held
   // fight (pause dialog, hidden tab) plays no tick, so nothing is recorded then.
   const onCommands = (cmds: readonly [Command, Command]): void => {
@@ -363,7 +364,7 @@ export function createTrainingPage(
     const seed = getUiFlags(window.location.search).seed ?? Date.now() >>> 0;
     void retryLoad(() => import('./training-setup')).then(({ trainingSession }) => {
       if (disposed) return;
-      session = trainingSession(match.run, seed, undefined, (arena, view, alpha) => {
+      session = trainingSession((l) => { fightKeys = getBindings(); match.run(l); }, seed, undefined, (arena, view, alpha) => {
         attachViewProbes(drills, arena, view, alpha, panel, () => disposed);
       }, onCommands);
       // Hand over what the panel chose while the session was loading.

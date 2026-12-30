@@ -225,10 +225,11 @@ export function startRouter(
   };
   const show = (): void => {
     const route = resolveRoute(window.location.hash);
-    // A reload forgets what was opened from where; the history entry still says.
+    // Memory forgets what was opened from where on a reload; the history entry still says.
     const { openedFrom: kept, watched } = entryState();
-    if (shown) noteRouteChange(current, route.name);
-    else if (typeof kept === 'string') noteRouteChange(kept, route.name);
+    // An entry that says where it was opened from wins over the screen just left: browser Back can land here from anywhere.
+    if (typeof kept === 'string') noteRouteChange(kept, route.name);
+    else if (shown) noteRouteChange(current, route.name);
     shown = true;
     current = route.name;
     // Old #arcade / #tour links keep working, but the address bar shows the neutral name.

@@ -10,6 +10,7 @@ import { watchPadMoves } from './first-run-pad';
 import { isPauseDialogOpen, readingTimer } from '../a11y/pause-dialog';
 import { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT } from '../platform/battle-window-events';
 import { actionKeyLabel, actionKeyOrUnbound as key, codeLabel, getBindings, type Bindings, type GameAction } from '../platform/input/bindings';
+import { followKeys } from '@ui/screens/follow-save';
 
 export { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT };
 
@@ -258,8 +259,14 @@ function buildCard(keys: Bindings | undefined, snag: boolean, snagSlot: number |
   // both action bars, where three lines reach the heroes (tips-card-large-windows-1228).
   // Two players read one card, and it names only the first player's controls.
   const whose = oneLine ? 'Player 1: ' : '';
-  if (short) card.append(el('p', 'firstRunOne', `${whose}${pad ? padFirstRunShortLine(snagSlot, partner, names) : firstRunShortLine(bindings, snag, partner, names, snagSlot)}`));
-  else for (const line of pad ? padFirstRunLines(snagSlot, partner, names) : firstRunLines(bindings, snag, snagSlot, partner, names)) card.append(el('p', undefined, line));
+  const texts = (): readonly string[] => {
+    if (short) return [`${whose}${pad ? padFirstRunShortLine(snagSlot, partner, names) : firstRunShortLine(bindings, snag, partner, names, snagSlot)}`];
+    return pad ? padFirstRunLines(snagSlot, partner, names) : firstRunLines(bindings, snag, snagSlot, partner, names);
+  };
+  const lines = texts().map((line) => el('p', short ? 'firstRunOne' : undefined, line));
+  card.append(...lines);
+  // A gamepad layout saved in another tab applies to the running fight; its keys do not.
+  if (pad) followKeys(card, () => { texts().forEach((line, i) => { const p = lines[i]; if (p) p.textContent = line; }); });
   if (!short) card.append(el('p', 'firstRunMore', `Every ${pad ? 'button' : 'key'} is listed under Help, Controls.`));
   const done = el('button', 'firstRunDone', 'Got it');
   done.setAttribute('type', 'button');
