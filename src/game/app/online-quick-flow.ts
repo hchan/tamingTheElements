@@ -250,6 +250,8 @@ export function handleQuickEvent(h: QuickHost, e: OnlineEvent, c: OnlineClient, 
     case 'peer':
       if (e.status === 'gone') h.goneMatch = e.matchId; // noted even after the end, where applyPeer changes nothing
       applyPeer(h, e);
+      // The result card keeps its end line, but a peer lost before both results were in is not there to chat to.
+      if (h.state === 'ended' && e.matchId === h.current?.matchId) h.chat?.peerAway(e.status !== 'back');
       break;
     case 'result-ack':
       // The relay compared both RESULTs (or the hashes): 0 agreed, 2 the games disagree; 1 (waiting) changes nothing.

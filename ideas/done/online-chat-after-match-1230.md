@@ -19,10 +19,13 @@ them. On the result card, "Your opponent left." stood above a message box that s
 - `src/game/app/online-chat.ts`
 - `src/game/app/online-quick-rematch.ts`
 - `src/game/app/online-quick.ts`
+- `src/game/app/online-quick-flow.ts`
+- `src/game/app/online-result-card-drop.dom.test.ts`
 - `src/game/app/online-chat-after-match.dom.test.ts`
 
 ## Outcome
 
 A new match with another opponent empties the box (a rematch keeps it). The result card's "opponent left" also closes the
-message box with "Opponent is away". Test: `src/game/app/online-chat-after-match.dom.test.ts` (2 of 3 cases failed before).
+message box with "Opponent is away", as does a link lost there before both results were in
+(`src/game/app/online-result-card-drop.dom.test.ts`; Play again already worked). Test: `src/game/app/online-chat-after-match.dom.test.ts` (2 of 3 cases failed before).
 Run on the mock service only.
