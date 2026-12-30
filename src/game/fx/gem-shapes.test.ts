@@ -36,7 +36,7 @@ describe('gem shapes', () => {
     }
   });
 
-  it.each(['fire', 'water', 'air'] as const)('the %s gem is a muted cut stone on a dark bed, not one flat bright shape', (element) => {
+  it.each(GEM_ELEMENTS)('the %s gem is a muted cut stone on a dark bed, not one flat bright shape', (element) => {
     const r = recordGfx();
     drawGem(r.gfx, element, 400, 300, 32, 30, false);
     const fills: number[] = [];
@@ -50,6 +50,15 @@ describe('gem shapes', () => {
     expect(new Set(fills).size).toBeGreaterThanOrEqual(3); // bed, lit face, shaded face
     expect(Math.min(...fills.map((c) => Math.max((c >> 16) & 255, (c >> 8) & 255, c & 255)))).toBeLessThan(40); // the dark bed
     expect(r.calls.filter((c) => c.fn === 'fillPath').length).toBeGreaterThanOrEqual(gemOutline(element, 0, 0, 1).length + 1);
+  });
+
+  it('the earth stone is a lopsided stepped boulder on a flat base, unlike the other three', () => {
+    const pts = gemOutline('earth', 0, 0, 10);
+    for (const e of ['fire', 'water', 'air'] as const) expect(pts.length, e).not.toBe(gemOutline(e, 0, 0, 10).length);
+    expect(pts.filter((p) => p.y === Math.max(...pts.map((q) => q.y)))).toHaveLength(2);
+    // Not mirrored left to right: a symmetric two-peak outline reads as the missing-picture icon.
+    const keys = new Set(pts.map((p) => `${String(p.x)},${String(p.y)}`));
+    expect(pts.every((p) => keys.has(`${String(-p.x)},${String(p.y)}`))).toBe(false);
   });
 
   it('paints the same stone for the same place', () => {
