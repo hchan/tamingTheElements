@@ -21,4 +21,4 @@ but the action bar kept its normal slot frames until the next fight.
 ## Outcome
 
 The bar re-reads high contrast with Reduce motion (every 30 frames). Test: `src/game/hud/action-bar-view.test.ts`, seen
-failing before the fix. Not seen in a browser.
+failing before the fix. Screenshot: `docs/qa/high-contrast-bar-frames-live-1229.png` (PC browser run, frames heavier after the setting came on; the router flagged the tested snapshot sha as differing from HEAD, so it is a picture, not a gate proof).
