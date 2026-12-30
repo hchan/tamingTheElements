@@ -65,7 +65,9 @@ async function shot(page: Page, name: string): Promise<void> {
 async function dismissCard(page: Page): Promise<void> {
   await page.evaluate('window.__cardAt = performance.now()');
   await waitFor(page, 'the result card has been up 450 ms', 'performance.now() - window.__cardAt >= 450');
-  await hold(page, ['Space']);
+  // The card closes by itself after 8 s, which slow software-renderer shots can use up. A Space after that is a press on the
+  // player's next turn: the Board answers it ("That is a computer hero."), replacing the computer's move line.
+  if (await page.evaluate<boolean>('window.__TTE__.board.cardShown()')) await hold(page, ['Space']);
   await page.evaluate(raf2);
 }
 
