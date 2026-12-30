@@ -69,6 +69,29 @@ async function unsavedPage(): Promise<{ page: HTMLElement; calls: () => number; 
   return { page, calls: () => calls, settle: (res) => { deferred = false; resolve(res); } };
 }
 
+describe('presses still coming after Retry saving', () => {
+  it('do not leave the results screen', async () => {
+    let now = 10_000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const t = await unsavedPage();
+    const btn = t.page.querySelector<HTMLButtonElement>(`#${RETRY_SAVE_ID}`);
+    btn?.focus();
+    btn?.click();
+    await flush();
+    t.settle({ ok: true, value: {} as SaveV2 });
+    await flush();
+    const link = document.activeElement as HTMLAnchorElement;
+    expect(link.matches('a.menuButton')).toBe(true);
+    const press = (key: string): boolean => link.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    for (const key of ['Enter', ' ', 'Enter']) {
+      now += 200;
+      expect(press(key)).toBe(false);
+    }
+    now += 600;
+    expect(press('Enter')).toBe(true);
+  });
+});
+
 describe('Retry saving button', () => {
   it('ignores a second click while the save is in flight', async () => {
     const t = await unsavedPage();
