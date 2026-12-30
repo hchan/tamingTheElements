@@ -30,6 +30,8 @@ import { probeContest } from '../app/board-probe';
 import { powerBannerFrame, powerBannerSide } from '../app/board-power-banner';
 import { Announcer, createLiveRegion, isBoardCursorLine, type LiveRegion } from '../a11y/announcer';
 import { SLEPT_MS } from '../platform/wake-watch';
+import { isMissingPart, MISSING_PART_TEXT } from '../boot/error-screen';
+import { reloadAdvice } from '../platform/reload-advice';
 
 /** The card stays at least this long before a key dismisses it, and at most this long. */
 const CARD_MIN_MS = 300;
@@ -348,7 +350,7 @@ export class Board extends Phaser.Scene {
     }
   }
 
-  /** A fight runner or save that threw: logs it, tells the player, and clears the contest so the move can be tried again (it is not re-run by itself). */
+  /** A fight runner or save that threw: logs it, tells the player, and clears the contest so the move can be tried again (it is not re-run by itself). Fight code that did not load asks for a reload instead, as trying again cannot work. */
   private failFight(e: unknown): void {
     console.error('board fight failed', e);
     this.pending = undefined;
@@ -356,7 +358,8 @@ export class Board extends Phaser.Scene {
     this.flashBand = this.flashAt = undefined;
     const theirs = this.model !== undefined && isAiTurn(this.model.run);
     if (theirs) this.ai.hold();
-    this.events.emit('board-line', `The contest could not finish. ${theirs ? 'Press confirm to try again.' : 'Try the move again.'}`);
+    const again = `The contest could not finish. ${theirs ? 'Press confirm to try again.' : 'Try the move again.'}`;
+    this.events.emit('board-line', isMissingPart(e instanceof Error ? e.message : String(e)) ? reloadAdvice(MISSING_PART_TEXT) : again);
   }
 
   /** Finishes the contest kept from the last `board-fight` event: plays it, saves the run, announces it. Does nothing when none is pending. */
