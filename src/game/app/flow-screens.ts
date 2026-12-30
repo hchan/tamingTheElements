@@ -36,6 +36,7 @@ import { persist, resultsScreen } from './flow-results';
 import { addOwed, type WriteOutcome } from './owed-fights';
 import { enemyAgent, toCoreSetup, toOutcome } from './flow-helpers';
 import { capGarrison, noteUnkept } from './garrison-cap';
+import { dropPendingTourClear } from './tour-clears';
 import { FlowState, type FlowCtx, type FlowDeps, type Pending } from './flow-ctx';
 
 export { FlowState };
@@ -131,6 +132,7 @@ function newGameScreen(ctx: FlowCtx): Screen {
           applySaveChoices(r.value);
           withdraw(SAVE_UNREADABLE); // the save that could not be read is gone
           ctx.state.owed.drop(throwaway); // and so is the game any unsaved fight belonged to
+          if (!throwaway) dropPendingTourClear(); // or any uncounted World Tour win
         }
         if (life.disposed) return;
         if (r.ok) ctx.deps.replace('garrison'); // Back must not run the intro, and write another new save, again
