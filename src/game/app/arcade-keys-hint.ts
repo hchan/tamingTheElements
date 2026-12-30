@@ -1,11 +1,11 @@
 import { el } from '@ui/dom';
 import { followKeys } from '@ui/screens/follow-save';
-import { readingTimer } from '../a11y/pause-dialog';
 import { controlsHint, P2_BINDINGS, playerOneForLocalTwo } from '../input/local-two';
 import { getBindings, type Bindings } from '../platform/input/bindings';
 import { FIGHT_OVER_EVENT, ROUND_OVER_EVENT, SEAT_DEVICE_EVENT, type SeatDevice } from '../platform/battle-window-events';
 import { startsOnPad } from '../platform/input/pad-join';
 import { padControlsHint } from './pad-hints';
+import { uncoveredTimer } from './uncovered-timer';
 
 /** DOM id of the battle key hint paragraph. */
 export const ARCADE_KEYS_HINT_ID = 'arcadeKeysHint';
@@ -68,7 +68,7 @@ export function keysHint(fadeMs = KEYS_HINT_MS, team = 3): HTMLElement {
     window.clearTimeout(fallback);
     p.style.visibility = '';
     // Harmless if the battle view has gone by then (the timer only touches this detached node).
-    stopFade = readingTimer(() => {
+    stopFade = uncoveredTimer(() => {
       p.style.opacity = '0';
     }, fadeMs);
   };
