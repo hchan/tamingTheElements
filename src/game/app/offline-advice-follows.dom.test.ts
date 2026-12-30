@@ -4,12 +4,12 @@ import { mountNoticeBanner } from './notice-banner';
 import { showErrorScreen, showReloadScreen } from '../boot/error-screen';
 import { OFFLINE_ADVICE } from '../platform/reload-advice';
 import { notify } from '../platform/storage/notices';
-import { startRouter, type ScreenTable } from '../../ui/router';
-import { helpScreen } from '../../ui/screens/help';
-import { keyBindingsScreen } from '../../ui/screens/key-bindings';
+import { startRouter, type ScreenTable } from '@ui/router';
+import { helpScreen } from '@ui/screens/help';
+import { keyBindingsScreen } from '@ui/screens/key-bindings';
 
-vi.mock('../../ui/screens/help-board', () => { throw new Error('chunk gone'); });
-vi.mock('../../ui/screens/pad-bindings-section', () => { throw new Error('chunk gone'); });
+vi.mock('@ui/screens/help-board', () => { throw new Error('chunk gone'); });
+vi.mock('@ui/screens/pad-bindings-section', () => { throw new Error('chunk gone'); });
 
 const stops: (() => void)[] = [];
 afterEach(() => {
