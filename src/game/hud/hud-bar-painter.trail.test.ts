@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HudBarPainter } from './hud-bar-painter';
 import type { BarGeometry, HudCharacter } from './bars';
 import type { HudFlags } from './hud-ctx';
@@ -82,5 +82,23 @@ describe('HudBarPainter.drawTrail (life-bar ghost segment)', () => {
     trailLines(p, hero(100));
     trailLines(p, hero(50));
     expect(trailLines(p, hero(50, { benched: true }))).toHaveLength(1);
+  });
+});
+
+describe('HudBarPainter.drawTrail while the pause dialog is up', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('holds the ghost for as long as the pause lasts, and drains it after Resume', () => {
+    const backdrop = { hidden: true };
+    vi.stubGlobal('document', { getElementById: () => backdrop });
+    const p = painter();
+    trailLines(p, hero(100));
+    const first = trailLines(p, hero(60));
+    backdrop.hidden = false;
+    for (let i = 0; i < 600; i++) trailLines(p, hero(60));
+    expect(trailLines(p, hero(60))).toEqual(first);
+    backdrop.hidden = true;
+    for (let i = 0; i < 600; i++) trailLines(p, hero(60));
+    expect(trailLines(p, hero(60))).toEqual([]);
   });
 });

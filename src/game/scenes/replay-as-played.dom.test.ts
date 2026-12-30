@@ -12,6 +12,17 @@ vi.mock('phaser', () => {
   return { default: Phaser, ...Phaser };
 });
 
+/** The "hold your frame" question the Arena's sparks, flashes and rings ask on every drawn frame. */
+const effects = vi.hoisted(() => ({ held: undefined as (() => boolean) | undefined }));
+vi.mock('../fx/event-fx', async (original) => {
+  const real = await original<typeof import('../fx/event-fx')>();
+  const createPhaserFxSink: typeof real.createPhaserFxSink = (...args) => {
+    effects.held = args[3];
+    return real.createPhaserFxSink(...args);
+  };
+  return { ...real, createPhaserFxSink };
+});
+
 import { ARCADE_RACES, type ArcadePick } from '../app/arcade-pick';
 import { arcadeBot, arcadeLaunch, type ArcadeResult } from '../app/arcade-setup';
 import { decodeShareText, encodeShareText } from '../app/replay-share';
@@ -201,5 +212,33 @@ describe('the verdicts of a watched replay', () => {
     expect(back.verdicts[0]).toContain('PLAYER 2 WINS ROUND 1 | PLAYER 2 WINS');
     expect(back.verdicts.at(-1)).toMatch(/^PLAYER 2 WINS \| .* \| PLAYER 2 WINS$/);
     expect(back.verdicts.join('\n')).not.toMatch(/\bYOU\b|VICTORY|DEFEAT/);
+  }, 240_000);
+});
+
+describe('stepping through a watched replay', () => {
+  it('ages the effects and damage numbers for one drawn frame per step, so they do not pile up', async () => {
+    const live = await startLive({ ...teams(2, 6), level: 'normal' }, 7, 'stepping', 'idle');
+    live.inner.agents = [live.inner.agents[0] as Agent, arcadeBot(live.launch.setup, 1, 2)];
+    live.finish();
+    await vi.waitFor(async () => { expect((await live.store.list()).length).toBe(1); }, { timeout: 60_000 });
+    live.shutdown();
+    const replay = (await live.store.list())[0]?.replay;
+    if (!replay) throw new Error('nothing saved');
+    let controls: PlaybackControls | undefined;
+    const m = await mount({ setup: setupFromHeader(replay.header), playback: { replay, onStatus: () => undefined, attach: (c) => { controls = c; } } });
+    const hud = (m.arena as unknown as { arcadeHud: { update: (dt: number, ...rest: unknown[]) => void } }).arcadeHud;
+    const aged = vi.spyOn(hud, 'update');
+    controls?.setPaused(true);
+    m.arena.update();
+    expect([effects.held?.(), aged.mock.lastCall?.[0]]).toEqual([true, 0]);
+    controls?.step();
+    expect(effects.held?.(), 'the frame that follows the step').toBe(false);
+    m.arena.update();
+    expect(aged.mock.lastCall?.[0]).toBeGreaterThan(0);
+    // Still paused: the frames after that one hold again.
+    expect(effects.held?.()).toBe(true);
+    m.arena.update();
+    expect(aged.mock.lastCall?.[0]).toBe(0);
+    m.shutdown();
   }, 240_000);
 });

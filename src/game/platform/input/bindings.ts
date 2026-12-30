@@ -161,8 +161,11 @@ export function codeLabel(code: string): string {
   // The extra keys of a Japanese keyboard, named by what is printed on them.
   if (code === 'IntlRo') return 'Ro';
   if (code === 'IntlYen') return '¥';
-  // Media, volume and launch keys as words: `MediaPlayPause` -> `Media Play Pause`, `AudioVolumeUp` -> `Volume Up`.
-  if (/^(Media|AudioVolume|Volume|Launch)/.test(code)) return code.replace(/^Audio/, '').replace(/([a-z0-9])([A-Z])/g, '$1 $2');
+  // Keys that are only ever named when a capture refuses them.
+  const modifier = /^(Shift|Control|Alt|Meta)(Left|Right)$/.exec(code);
+  if (modifier) return `${modifier[2] ?? ''} ${modifier[1] === 'Meta' ? 'Command/Windows' : (modifier[1] ?? '')}`;
+  // Media, volume, launch and browser keys as words: `MediaPlayPause` -> `Media Play Pause`, `AudioVolumeUp` -> `Volume Up`.
+  if (/^(Media|AudioVolume|Volume|Launch|CapsLock|ContextMenu|Browser)/.test(code)) return code.replace(/^Audio/, '').replace(/([a-z0-9])([A-Z])/g, '$1 $2');
   return code;
 }
 
