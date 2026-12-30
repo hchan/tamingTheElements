@@ -3,7 +3,7 @@ import { cap, plural } from '../platform/text';
 
 /** Board events that get a live-region announcer line (docs/design/archon-board.md slice D). */
 export type BoardLineEvent =
-  | { readonly kind: 'cursor'; readonly band: BoardBand; readonly hero?: string; readonly health?: number }
+  | { readonly kind: 'cursor'; readonly band: BoardBand; readonly hero?: string; readonly health?: number; readonly theirs?: boolean }
   | { readonly kind: 'selected'; readonly hero: string; readonly targets: number }
   | { readonly kind: 'unselected'; readonly hero: string }
   | { readonly kind: 'step'; readonly hero: string; readonly band: BoardBand }
@@ -50,7 +50,7 @@ export function boardLine(e: BoardLineEvent): string {
     case 'cursor':
       return e.hero === undefined
         ? `${cap(bandName(e.band))}, empty.`
-        : `${cap(bandName(e.band))}, ${heroName(e.hero)}, ${String(e.health ?? 0)} health.`;
+        : `${cap(bandName(e.band))}, ${e.theirs === true ? "computer's " : ''}${heroName(e.hero)}, ${String(e.health ?? 0)} health.`;
     case 'selected':
       return `${heroName(e.hero)} selected, ${plural(e.targets, 'target')}.`;
     case 'unselected':

@@ -392,8 +392,6 @@ export class Board extends Phaser.Scene {
     const card = boardEndCard(this.model.run.state);
     const k = resolutionOf(this);
     this.repaint();
-    this.bannerText?.destroy(); // it draws above the cards and would never fade here
-    this.bannerText = undefined;
     this.showCard(boardEndLayout(card, this.scale.width / k, this.scale.height / k));
     this.over = true;
     this.cardAt = time;
@@ -415,6 +413,8 @@ export class Board extends Phaser.Scene {
   private showCard(lay: BoardCardLayout): void {
     if (this.cardGfx === undefined) return;
     this.hideCard();
+    this.bannerText?.destroy(); // it draws above the cards and would never fade under one
+    this.bannerText = undefined;
     const k = resolutionOf(this);
     const nominal = { x: lay.rect.x * k, y: lay.rect.y * k, w: lay.rect.w * k, h: lay.rect.h * k };
     const pad = 16 * k;
