@@ -195,6 +195,12 @@ function appendResultBody(ctx: FlowCtx, page: HTMLElement, r: ResultReport): voi
     );
     note.id = 'objectivesMet';
     page.append(note);
+    // Browser Back draws these results again, maybe after that chapter was begun.
+    const chapter = ctx.state.objectivesChapter;
+    void ctx.deps.store.load().then(
+      (l) => { if (l.ok && l.value.chapter !== chapter) note.remove(); },
+      () => undefined,
+    );
   }
   // The winner's line after a win; after a loss, one of the defeat lines, picked by the fight's seed.
   const quote = r.victory
