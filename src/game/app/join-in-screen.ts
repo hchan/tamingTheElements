@@ -103,14 +103,17 @@ function heroTile(hero: CharacterId, label: string, pick: () => void): HTMLButto
   return tile;
 }
 
-/** Mounts the prompt and hero overlay on the battle host; returns a dispose. `onJoin` gets the confirmed hero. */
+/** The mounted offer: call it to dispose; `decided` withdraws it (a join now would restart the fight and drop its result). */
+export type JoinInMount = (() => void) & { readonly decided: () => void };
+
+/** Mounts the prompt and hero overlay on the battle host. `onJoin` gets the confirmed hero. */
 export function mountJoinIn(
   host: HTMLElement,
   heroes: readonly CharacterId[],
   label: (h: CharacterId) => string,
   onJoin: (hero: CharacterId) => void,
   place: JoinInPlace = 'fight',
-): () => void {
+): JoinInMount {
   let state: JoinInState = JOIN_IN_START;
   const root = el('div');
   root.id = JOIN_IN_ID;
@@ -125,8 +128,8 @@ export function mountJoinIn(
   let byKey = false;
   let banded = false;
   let padWords = '';
-  // Only the prompt steps aside: the open hero picker keeps its buttons on screen.
-  const show = (): void => { root.style.visibility = banded && state.phase === 'open' ? 'hidden' : ''; };
+  // Only the prompt steps aside: the open hero picker keeps its buttons on screen. A withdrawn offer shows nothing.
+  const show = (): void => { root.style.visibility = state.phase === 'closed' || (banded && state.phase === 'open') ? 'hidden' : ''; };
   const onBand = (e: Event): void => {
     const band = (e as CustomEvent<CutBand | undefined>).detail ?? undefined;
     banded = band !== undefined && band.top < PROMPT_TOP + PROMPT_H && band.bottom > PROMPT_TOP;
@@ -166,7 +169,7 @@ export function mountJoinIn(
     }
   };
   const step = (e: JoinInEvent): void => {
-    if (e.type === 'cancel') cancelPadPick();
+    if (e.type === 'cancel' || e.type === 'fightEnd') cancelPadPick();
     state = joinInStep(state, e);
     const hero = joinedHero(state);
     if (hero) {
@@ -208,7 +211,7 @@ export function mountJoinIn(
   window.addEventListener(SUPER_BAND_EVENT, onBand);
   host.append(root);
   step({ type: 'fightStart', vsAi: true });
-  return () => {
+  const dispose = (): void => {
     stopPads();
     closeOffer();
     offFighterKeys();
@@ -217,4 +220,5 @@ export function mountJoinIn(
     root.remove();
     state = joinInStep(state, { type: 'fightEnd' });
   };
+  return Object.assign(dispose, { decided: () => { step({ type: 'fightEnd' }); } });
 }

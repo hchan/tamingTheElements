@@ -14,7 +14,7 @@ export const AI_ICON_SLOTS = [
   'kelp_lash', 'molten_hide', 'whirlpool',
   'bell_pulse', 'heal_spring', 'scorch_breath', 'wyrm_coil', 'spore_burst',
   'cinder_spray', 'static_mote', 'quake', 'mist_veil', 'kelp_whip', 'gust', 'bristle_stomp',
-  'wind_wall', 'talon_rake', 'skitter', 'abyssal_pull', 'abyss_flash', 'tentacle_lash',
+  'wind_wall', 'talon_rake', 'skitter', 'abyssal_pull', 'abyss_flash', 'tentacle_lash', 'hoof_crash',
 ] as const;
 type AiIconSlot = (typeof AI_ICON_SLOTS)[number];
 
@@ -43,6 +43,7 @@ const BY_SPRITE: Readonly<Record<string, AiIconSlot>> = {
   abyssalPull: 'abyssal_pull',
   tentacleLash: 'tentacle_lash',
   abyssFlash: 'abyss_flash',
+  hoofCrash: 'hoof_crash',
 };
 
 /** Phaser texture key of an icon slot. */
