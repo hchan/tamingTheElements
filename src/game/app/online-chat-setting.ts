@@ -47,6 +47,10 @@ export function createChatSetting(chat: OnlineChat): HTMLElement {
   const showHint = (): void => { hint.textContent = CHAT_MODE_HINTS[sel.value as ChatMode]; };
   showHint();
   sel.addEventListener('change', showHint);
+  chat.onStoredPrefs(() => {
+    sel.value = chatModeOf(chat.prefs());
+    showHint();
+  });
   row.append(lab, ' ', sel, hint);
   return row;
 }
