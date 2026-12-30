@@ -16,7 +16,7 @@ import { repoRoot as ROOT } from './helpers/repo-root';
  * This paints the real drawing calls over the real floor pixels and counts the pixels that differ from the bare floor under
  * them by a WCAG luminance ratio of at least 1.3. The old art measured 1-2 % on the edge band and 2-4 % on the whole patch.
  * In play the earth floor is lit far brighter than the painted atlas, so both are measured: the atlas pixels, and the flat colour
- * sampled from a real 1280x720 game picture. The same applies to the earth element gem, a square pickup of the same tan.
+ * sampled from a real 1280x720 game picture. The same applies to the earth element gem, a pickup of the same tan.
  * The patch colours, floor veils and layer depth are pinned in src/game/fx/terrain-props.test.ts (their modules need DOM types).
  */
 const FLOOR_W = 1920;

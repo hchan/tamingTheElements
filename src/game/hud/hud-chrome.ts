@@ -36,9 +36,10 @@ export class HudChrome {
 
   /**
    * Low-life edge grain: still dark flecks (integer hash, nothing random or flickering) thickest at the screen edge, shown at an
-   * alpha that follows the vignette strength. Drawn once, on first need, below the HUD.
+   * alpha that follows the vignette strength. Drawn once, on first need, below the HUD; stretched each call over the view as it
+   * is now (`viewW` logical px, centred on the 1280 frame), so the dense edge stays on the screen's edge on a wide view.
    */
-  edgeGrain(strength: number): void {
+  edgeGrain(strength: number, viewW = HUD_WIDTH): void {
     if (strength <= 0) {
       this.grainGfx?.setVisible(false);
       return;
@@ -48,7 +49,7 @@ export class HudChrome {
       for (const f of edgeGrainFlecks()) g.fillStyle(f.color, f.alpha).fillRect(f.x, f.y, 2, 2);
       this.grainGfx = g;
     }
-    this.grainGfx.setVisible(true).setAlpha(Math.min(1, strength / 0.45));
+    this.grainGfx.setScale(viewW / HUD_WIDTH, 1).setPosition((HUD_WIDTH - viewW) / 2, 0).setVisible(true).setAlpha(Math.min(1, strength / 0.45));
   }
 
   /** Destroy both layers (the scene's shutdown). */

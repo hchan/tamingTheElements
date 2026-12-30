@@ -43,9 +43,10 @@ export class HudBarPainter {
     const v = stepTrail(t, c.hp, c.maxHp, this.flags.reduceMotion, paused ? 0 : this.flags.frameMs);
     if (c.dead || v <= c.hp || c.maxHp <= 0) return;
     const w = g.maxX - g.minX;
-    const l0 = Math.ceil(w * Math.max(0, c.hp) / c.maxHp);
-    // At least 3 px, so a light chip (7 on a 571 bar) still reads.
-    const l1 = Math.max(l0 + 3, Math.ceil(w * Math.min(1, v / c.maxHp)));
+    const fillEnd = Math.ceil(w * Math.max(0, c.hp) / c.maxHp);
+    // At least 3 px, so a light chip (7 on a 571 bar) still reads; near full it grows back over the fill, never past the bar's end.
+    const l1 = Math.min(w, Math.max(fillEnd + 3, Math.ceil(w * Math.min(1, v / c.maxHp))));
+    const l0 = Math.min(fillEnd, l1 - 3);
     const [x0, x1] = g.mirror ? [g.maxX - l1, g.maxX - l0] : [g.minX + l0, g.minX + l1];
     gfx.lineStyle(g.line, TRAIL_COLOR, 0.95).lineBetween(x0, g.y, x1, g.y);
     gfx.lineStyle(Math.max(2, Math.round(g.line / 3)), 0xfff3c4, 0.9).lineBetween(x0, g.y - g.line / 4, x1, g.y - g.line / 4);
