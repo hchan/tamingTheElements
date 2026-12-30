@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { frameStep, newBoardFrameModel, swallowHeldDir, type BoardFrameModel, type FrameInput } from '../app/board-frame';
 import { enableDemoPowerPoints } from '../app/board-demo-points';
-import { cancel, newCursor } from '../app/board-cursor';
+import { cancel, dirFromPad, newCursor } from '../app/board-cursor';
 import { BoardAiTurn, isAiTurn } from '../app/board-ai-turn';
 import { BoardKeys, watchLostKeyUps } from '../app/board-held';
 import { boardTakesKey, holdEscape, leaveControl } from '../app/board-keys';
@@ -14,7 +14,7 @@ import { BoardArt, hudStyle } from './board-art';
 import { resolutionOf } from '../boot/viewport';
 import { isMeta } from '../input/key-map';
 import { readPads } from './arena-faults';
-import { padUsed } from '../platform/input/pad-used';
+import { noteDevice, padInHand } from '../platform/input/pad-used';
 import { finishFight } from '../app/board-fight';
 import { holdLine, pointLine } from '../app/board-controller';
 import { boardLine } from '../app/board-lines';
@@ -234,6 +234,8 @@ export class Board extends Phaser.Scene {
     const pads = readPads();
     let pressed = this.keys.drain();
     let pad = this.boardPad(pads);
+    // The Board holds the pad, so the menus do not note it.
+    if (pad !== undefined && (pad.pressed.length > 0 || dirFromPad(...(pad.axes ?? [0, 0])) !== undefined)) noteDevice('pad');
     // A contest is waiting for its fight: nothing on the board moves until the result is in.
     if (this.fighting) return;
     if (this.greeting !== undefined) {
@@ -382,7 +384,7 @@ export class Board extends Phaser.Scene {
     const won = boardLine({ kind: 'fight-won', winner: card.winner.hero, loser: card.loser.hero, health: card.hpLeft });
     this.events.emit('board-line', [card.gaveUp ? GAVE_UP_LINE : undefined, won, attackerWins ? pointLine(this.points, move, fight.attackerHero) : undefined, holdLine(this.model.run, mover.side)].filter((l) => l !== undefined).join(' '));
     const k = resolutionOf(this);
-    this.showCard(boardCardLayout(card, this.scale.width / k, this.scale.height / k, padUsed()));
+    this.showCard(boardCardLayout(card, this.scale.width / k, this.scale.height / k, padInHand()));
   }
 
   /** The end of the game: who won, why, and the two choices. */

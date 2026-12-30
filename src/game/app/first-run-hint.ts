@@ -5,7 +5,7 @@ import { ARCADE_SNAG_SLOT } from '@core/index';
 import { orPageStorage, safeLocalStorage } from '../platform/storage/local-save-store';
 import { leadAbilityNames } from './lead-names';
 import { padFirstRunLines, padFirstRunShortLine } from './pad-hints';
-import { padUsed } from '../platform/input/pad-used';
+import { padInHand } from '../platform/input/pad-used';
 import { watchPadMoves } from './first-run-pad';
 import { isPauseDialogOpen, readingTimer } from '../a11y/pause-dialog';
 import { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT } from '../platform/battle-window-events';
@@ -238,7 +238,7 @@ export function afterArenaCreate(game: object): (go: (busy?: () => boolean) => v
 /** The card element with its text and Got it button (listeners are wired by `firstRunHint`). */
 function buildCard(keys: Bindings | undefined, snag: boolean, snagSlot: number | undefined, partner: boolean, names: readonly [string, string] | undefined, oneLine: boolean): { card: HTMLElement; done: HTMLElement } {
   // Keys handed in (two players at one keyboard) are always named; otherwise a player who has used a pad is told its buttons.
-  const pad = keys === undefined && padUsed();
+  const pad = keys === undefined && padInHand();
   const bindings = keys ?? getBindings();
   const card = el('div', FIRST_RUN_HINT_ID);
   card.id = FIRST_RUN_HINT_ID;

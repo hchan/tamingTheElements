@@ -23,6 +23,9 @@ export const padUsed = (): boolean => used;
 /** What the player last played with, menus included; undefined while they have only used the mouse. */
 export const lastDevice = (): Device | undefined => last ?? (used ? 'pad' : undefined);
 
+/** Whether words for the player name pad buttons: only while the pad is what they last played with. */
+export const padInHand = (): boolean => lastDevice() === 'pad';
+
 export function noteDevice(device: Device): void {
   last = device;
 }
