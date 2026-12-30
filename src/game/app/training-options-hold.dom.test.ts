@@ -53,6 +53,15 @@ describe('Training options in the pause menu', () => {
     expect(t.fight().launch).not.toBe(first);
   });
 
+  it('"Reset position" is not forgotten when the drills are cycled past one that needs a fresh match', async () => {
+    const { t, d, first } = await pausedOnOptions();
+    t.click('reset');
+    t.choose('drillCycle', 'drillStatus', 'Break the guard');
+    d.close();
+    expect(t.fight().launch).not.toBe(first);
+    expect(hitStun(t)).not.toBe(true);
+  });
+
   it('Restart takes the waiting choice with it, once', async () => {
     const { t, d } = await pausedOnOptions();
     t.choose('drillCycle', 'drillStatus', 'Standing 5-hit');
