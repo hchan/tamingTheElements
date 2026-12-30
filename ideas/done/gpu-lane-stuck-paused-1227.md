@@ -27,6 +27,6 @@ The pueue group `gpu` is Paused without a recorded reason. `watchdog_tick` only 
 - A lane paused with no recorded reason is now named by `status`, `gpu:status` and `pc:probe`.
 - The watchdog starts such a gpu group (group only, never a task), not under a recorded thermal, RAM or admin hold, nor while over 80 C or under the RAM floor. A failed start is retried; `pause.lock` keeps a mid-tick admin pause.
 - The watchdog execs the new ctl.py between ticks after a later `gpu:setup`.
-- The live cause is unconfirmed: nothing was deployed. The watchdog already running on the PC has no reload code, so it needs one restart after this deploy. Follow-up: `ideas/brainstorm/gpu-lane-deploy-check-1227.md`.
+- The live cause is unconfirmed: nothing was deployed. The watchdog already running on the PC has no reload code, so it needs one restart after this deploy. Follow-up: `ideas/done/gpu-lane-deploy-check-1227.md`.
 
 A stashed or locked entry, or a group parallel limit of 0, could also leave a lane idle with queued jobs; `gpu:status` cannot rule either out.

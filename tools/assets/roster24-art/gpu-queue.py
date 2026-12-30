@@ -92,6 +92,15 @@ def _is_v2_script(pid, parts):
     return False  # unreadable: treat as not v2
 
 
+def _runs_generator(parts):
+    """True when a pgrep line runs a script or -m module with "gen" in its name. Other arguments do not count: the job
+    server's own "ctl.py list --owner agent-..." contains "gen"."""
+    args = parts[2:]
+    scripts = [os.path.basename(a) for a in args if a.endswith(".py")]
+    scripts += [m for flag, m in zip(args, args[1:]) if flag == "-m"]
+    return any("gen" in n for n in scripts)
+
+
 def stray_gpu_procs():
     """(GPU compute pids, other python command lines that look like GPU jobs).
 
@@ -110,7 +119,7 @@ def stray_gpu_procs():
             if "gpu-queue" in l:
                 if not _is_v2_script(parts[0], parts):
                     others.append(l)
-            elif "diffusers" in l or "gen" in parts[-1] or "sd-bench" in l:
+            elif "diffusers" in l or _runs_generator(parts) or "sd-bench" in l:
                 others.append(l)
         return pids, others
     r = scan()
