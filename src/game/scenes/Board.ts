@@ -34,6 +34,8 @@ import { SLEPT_MS } from '../platform/wake-watch';
 /** The card stays at least this long before a key dismisses it, and at most this long. */
 const CARD_MIN_MS = 300;
 const CARD_MAX_MS = 8000;
+/** How long confirm and cancel must rest before the end card takes one (as `app/settle-presses.ts`). */
+const END_REST_MS = 500;
 /** Standard-mapping Start: a pad's way out of the Board, as Escape is the keyboard's. */
 const PAD_START = 9;
 const NEW_GAME_LINE = 'New game. Your turn.';
@@ -80,6 +82,7 @@ export class Board extends Phaser.Scene {
   /** The card on screen (a fight's result, or the end of the game); input waits on it. */
   private cardText: Phaser.GameObjects.Text | undefined;
   private cardAt: number | undefined;
+  private endPressAt = 0;
   /** Wall clock at the last frame. */
   private seenAt = 0;
   /** Plays a board fight in the Arena; replaceable in tests (`runBoardFight` is the headless one). */
@@ -394,11 +397,16 @@ export class Board extends Phaser.Scene {
     this.repaint();
     this.showCard(boardEndLayout(card, this.scale.width / k, this.scale.height / k));
     this.over = true;
-    this.cardAt = time;
+    this.cardAt = this.endPressAt = time;
     this.events.emit('board-line', card.spoken, true);
   }
 
   private choose(choice: ReturnType<typeof endChoice>, pad: FrameInput['pad'], time: number): void {
+    if (choice === undefined) return;
+    // The card follows the last fight by itself: a mashed attack key must not start a new game or leave.
+    const mashed = time - this.endPressAt < END_REST_MS;
+    this.endPressAt = time;
+    if (mashed) return;
     if (choice === 'menu') this.leave();
     if (choice !== 'new' || this.model === undefined) return;
     this.hideCard();
