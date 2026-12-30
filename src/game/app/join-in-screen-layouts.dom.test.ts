@@ -40,7 +40,8 @@ describe('join-in on a keyboard that does not type Latin letters', () => {
   it('a Latin layout goes by the printed letter, wherever it sits (Dvorak)', () => {
     press('h', 'KeyJ');
     expect(picking()).toBe(false);
-    press('j', 'KeyC');
+    // Not KeyC, where Dvorak has J: that is Player 1's Snag key (join-in-other-layout.dom.test.ts).
+    press('j', 'KeyN');
     expect(picking()).toBe(true);
   });
 });

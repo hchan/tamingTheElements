@@ -2,7 +2,7 @@ import { el } from '@ui/dom';
 import { keptDown } from '../input/keyboard-agent';
 import { ALL_ABILITIES, CHARACTERS, GUARD_MAX, METER_BAR, RUN_AWAY_NAME, RUN_TOWARDS_NAME, WEATHER_CHARGE_FULL, WEATHER_RANGED_KINDS, heroStyleOf, type CharacterId, type RenderView } from '@core/index';
 import { touchHaptic } from '../platform/a11y/touch-layout';
-import { actionKeyLabel, getBindings } from '../platform/input/bindings';
+import { actionKeyLabel, getBindings, type Bindings } from '../platform/input/bindings';
 import { cleanseClockOf } from '../hud/cleanse-clock';
 import { fillPercent } from '../hud/meter-math';
 import { ceilSecs } from '../hud/stun-secs';
@@ -29,8 +29,8 @@ const TOUCH_KEY = {
  * for a team without a melee hero never renumbers the others. An unbound action wears none: any fixed number would name a key
  * that does something else, or nothing.
  */
-export function touchKeyLabel(label: TouchLabel): string {
-  return actionKeyLabel(getBindings(), TOUCH_KEY[label]) ?? '';
+export function touchKeyLabel(label: TouchLabel, bindings: Bindings = getBindings()): string {
+  return actionKeyLabel(bindings, TOUCH_KEY[label]) ?? '';
 }
 
 /**
@@ -105,13 +105,14 @@ function fill(v: number, full: number): string {
 export function setTouchText(b: HTMLButtonElement, label: TouchLabel, status = '', run?: boolean): void {
   // The Run button is named for the hero: Run Away (ranged) or Run Towards (melee); plain "Run" until the view says which.
   const name = label === 'Tag2' ? 'Tag 2' : label === 'Run' ? (run === undefined ? 'Run' : run ? RUN_AWAY_NAME : RUN_TOWARDS_NAME) : label;
-  const text = `${touchKeyLabel(label)}\n${name}`;
+  const key = touchKeyLabel(label, fightKeys.get(b)?.());
+  const text = `${key}\n${name}`;
   // Only write what changed: rewriting identical text or a label makes screen readers re-announce the control.
   const shown = status === '' ? text : `${text}\n${status}`;
   if (b.textContent === shown) return;
   b.textContent = shown;
   // The visible key stays in the accessible name (WCAG 2.5.3 label in name): "9 Super, 40%".
-  const spoken = `${touchKeyLabel(label)} ${name}`;
+  const spoken = `${key} ${name}`;
   b.setAttribute('aria-label', status === '' ? spoken : `${spoken}, ${status}`);
 }
 
@@ -139,6 +140,9 @@ export function watchTouch(buttons: readonly HTMLButtonElement[], view: RenderVi
   }, 250);
 }
 
+/** The key set of the fight a button was made for, when that is not simply the saved one. */
+const fightKeys = new WeakMap<HTMLButtonElement, () => Bindings>();
+
 /** Releases whatever a button still holds (pointer, key, min-hold timer); see `touchButton`. */
 const releasers = new WeakMap<HTMLButtonElement, () => void>();
 
@@ -155,15 +159,16 @@ export const MIN_KEY_HOLD_MS = 100;
  * listens on window) for as long as the finger is down; an unbound action does nothing. Focusable: Enter or Space
  * held does the same as a finger. Ids `arcadeSuper`, `arcadeGuard`, `arcadeDash`, `arcadeWeather`, `arcadeCharge`, `arcadeTag`, `arcadeTag2`, `arcadeTrap`, `arcadeElement`, `arcadeCleanse`, `arcadeRun` (Run Away or Run Towards, last).
  */
-export function touchButton(label: TouchLabel): HTMLButtonElement {
+export function touchButton(label: TouchLabel, keys?: () => Bindings): HTMLButtonElement {
   const b = el('button', 'menuButton');
+  if (keys) fightKeys.set(b, keys);
   setTouchText(b, label);
   b.type = 'button';
   b.id = `arcade${label}`;
   // A transparent overlay: it is laid over its box on the canvas action bar (`src/game/hud/touch-overlay.ts`), which draws the icon, key and
   // cooldown. Only the slot order is kept, as data.
   b.className = `menuButton touchBtn touchBtn-${label}`;
-  holdAction(b, TOUCH_KEY[label]);
+  holdAction(b, TOUCH_KEY[label], keys);
   return b;
 }
 
@@ -196,7 +201,7 @@ if (typeof window !== 'undefined') {
 }
 
 /** Wires `b` to hold the first key bound to `action` while a finger or Enter/Space holds it (shared by the overlays and the strike buttons). */
-function holdAction(b: HTMLButtonElement, action: Parameters<typeof actionKeyLabel>[1]): void {
+function holdAction(b: HTMLButtonElement, action: Parameters<typeof actionKeyLabel>[1], keys: () => Bindings = getBindings): void {
   let code: string | undefined;
   // Pointer and keyboard hold the action separately: the key goes up only when neither is still holding it.
   let byPointer = false;
@@ -212,7 +217,7 @@ function holdAction(b: HTMLButtonElement, action: Parameters<typeof actionKeyLab
   };
   const press = (): boolean => {
     if (code === undefined) {
-      code = getBindings()[action][0];
+      code = keys()[action][0];
       if (code === undefined) return false;
       sendKey('keydown', code);
       holding.set(releaseAll, code);
@@ -286,10 +291,13 @@ function holdAction(b: HTMLButtonElement, action: Parameters<typeof actionKeyLab
 /**
  * The buttons of a battle with this many heroes a side: Super, Guard, Dash, Weather, Charge, plus Tag (2 heroes) and Tag 2 (3), then Trap
  * Element, Cleanse and Run.
+ * The buttons keep `keys` (absent: the keys saved now), as the fight does: a rebind in another tab does not reach them.
  * `melee` says whether each of the player's heroes is melee; when given and none is, Charge is left out (it is a melee-only
  * ability) and the rest close the gap, keeping their numbers.
  */
-export function touchButtons(heroes: 1 | 2 | 3, melee?: readonly boolean[]): HTMLButtonElement[] {
+export function touchButtons(heroes: 1 | 2 | 3, melee?: readonly boolean[], keys?: () => Bindings): HTMLButtonElement[] {
+  const saved = getBindings();
+  const fight = keys ?? (() => saved);
   const noCharge = melee !== undefined && !melee.some(Boolean);
-  return [...TOUCH.slice(0, heroes + 4).filter((l) => !(noCharge && l === 'Charge')), 'Trap' as const, 'Element' as const, 'Cleanse' as const, 'Run' as const].map(touchButton);
+  return [...TOUCH.slice(0, heroes + 4).filter((l) => !(noCharge && l === 'Charge')), 'Trap' as const, 'Element' as const, 'Cleanse' as const, 'Run' as const].map((l) => touchButton(l, fight));
 }
