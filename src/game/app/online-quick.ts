@@ -445,7 +445,7 @@ class QuickScreen implements Screen, QuickHost {
     this.liveWanted = false;
     this.view = createQuickView({ find: this.find, cancel: this.cancel, ready: this.ready, retry: this.retry, reload: () => { window.location.reload(); }, again: this.again, leave: this.leave, report: this.saveReport });
     container.append(this.view.root);
-    const x = mountQuickExtras({ view: this.view, deps: this.deps, nameNow: this.nameNow, setName: (n) => { this.myName = n; } });
+    const x = mountQuickExtras({ view: this.view, deps: this.deps, nameNow: this.nameNow, setName: (n) => { this.myName = n; this.lobby?.rename(); this.live?.rename?.(); } });
     this.offTab = x.offTab;
     this.dock = x.dock;
     this.chat = x.chat;

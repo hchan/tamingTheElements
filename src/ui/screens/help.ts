@@ -20,7 +20,7 @@ import {
   lessons,
   MODES_COPY,
   PRACTICE_COPY,
-  PICKER_STEPS,
+  pickerSteps,
   actionBarKeys,
 } from './help-guide';
 import { helpBackdrop } from './help-backdrop';
@@ -272,7 +272,7 @@ function arenaSection(): HTMLElement {
 /** Picking a team, including taking a hero back out. */
 function pickerSection(): HTMLElement {
   const ol = el('ol', 'helpSteps');
-  for (const t of PICKER_STEPS) ol.append(el('li', undefined, t));
+  for (const t of pickerSteps()) ol.append(el('li', undefined, t));
   return collapsible('helpPanel helpPicker', 'helpPickerHeading', 'Choosing your heroes', false, [ol]);
 }
 
