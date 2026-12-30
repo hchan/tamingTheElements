@@ -25,3 +25,8 @@ Check the browser's Back and Forward buttons, reload and bookmarked addresses ar
   `src/game/app/redirect-back.dom.test.ts` (failed on the old code).
 - Seen, not changed: a bookmarked `#defeat` says "You have been defeated..." with no fight behind it (no link leads there).
 - Not proven: no real browser was run.
+
+## Follow-up: #defeat
+
+- The bookmarked `#defeat` noted above now goes to the main menu in place of itself. Test:
+  `src/game/app/redirect-back.dom.test.ts` (the `#defeat` row failed on the old code).

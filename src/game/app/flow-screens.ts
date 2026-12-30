@@ -55,6 +55,8 @@ export function flowScreens(ctx: FlowCtx): ScreenTable {
       navigate(backTarget('storyMode').slice(1));
     }),
     battleground: () => redirect(replace, 'garrison'),
+    // Every fight's results, lost ones too, are on #victory: nothing leads here, so no fight is behind it.
+    defeat: () => redirect(replace, 'main'),
     currentObjectives: () => objectivesScreen({ store: ctx.deps.store, navigate }),
     settings: () => settingsScreen(ctx.deps.store),
     ...(import.meta.env.DEV || import.meta.env.MODE === 'test'

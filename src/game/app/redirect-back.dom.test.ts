@@ -57,6 +57,7 @@ describe('addresses that pass the player on', () => {
     ['victory', '#main'],
     ['loading', '#main'],
     ['battleground', '#garrison'],
+    ['defeat', '#main'],
   ])('#%s with nothing behind it takes its own history entry over, so Back gets past', async (route, lands) => {
     const added = await entriesAfter(route);
     expect(window.location.hash).toBe(lands);
