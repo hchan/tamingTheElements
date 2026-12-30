@@ -55,8 +55,10 @@ it('the effects of a replay that has ended fade, while a paused one holds them',
   controls?.setPaused(true);
   expect(fx.held()).toBe(true);
   for (let t = 0; t < TICKS - 1; t++) controls?.step();
+  arena.update(); // the one frame a step lets the effects age in has been drawn
   expect(fx.held()).toBe(true);
   controls?.step();
+  arena.update();
   expect(fx.held()).toBe(false);
   fake.events.emit('shutdown');
 }, 240_000);
