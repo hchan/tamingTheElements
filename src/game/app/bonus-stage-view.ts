@@ -1,4 +1,5 @@
 import { el, writeWords } from '@ui/dom';
+import { CHEATS_USED_NOTE } from '../platform/tester/session';
 import {
   BONUS_TARGETS,
   BONUS_TICKS_PER_SECOND,
@@ -101,8 +102,8 @@ export function bonusStageView(o: BonusStageOptions): { readonly view: HTMLEleme
  * not be saved says so, and the totals then leave it out. The Continue button
  * takes the focus and is described by the card's lines, so a screen reader reads them with it.
  */
-export function withBonusRewards(card: HTMLElement, tier: BonusTier, { totals, saved, already }: RewardGrant): HTMLElement {
-  const won = tier === 'none' ? 'No medal this time.' : `${bonusTierLabel(tier)} medal earned${saved ? '.' : ', but it could not be saved in this browser.'}`;
+export function withBonusRewards(card: HTMLElement, tier: BonusTier, { totals, saved, already, barred }: RewardGrant): HTMLElement {
+  const won = tier === 'none' ? 'No medal this time.' : `${bonusTierLabel(tier)} medal earned${saved ? '.' : barred ? `. ${CHEATS_USED_NOTE}` : ', but it could not be saved in this browser.'}`;
   const earned = already ? 'This stage was already finished in another tab.' : won;
   const tally = `${String(totals.gold)} gold, ${String(totals.silver)} silver, ${String(totals.bronze)} bronze.`;
   const medals = el('p', 'bonusMedals', `${earned} ${saved ? 'Medals so far' : 'Saved medals'}: ${tally}`);

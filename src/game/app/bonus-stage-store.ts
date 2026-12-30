@@ -32,6 +32,8 @@ export interface RewardGrant {
   readonly saved: boolean;
   /** This stage had been finished before, with a medal or without: two tabs can have the same stage open. */
   readonly already?: true;
+  /** Cheats were used in the run, so the new medal is not stored. */
+  readonly barred?: boolean;
 }
 
 /** The stages finished, newest last, with a medal or without: a key of its own, so the totals keep their shape. */

@@ -1,6 +1,7 @@
+import { tester } from '../platform/tester/session';
 import { TOUR_ENDING_ID } from '@ui/screens/tour';
 import { bonusElementFor, bonusTier } from './bonus-stage-model';
-import { grantReward } from './bonus-stage-store';
+import { grantReward, loadRewards, type RewardGrant } from './bonus-stage-store';
 import { bonusStageView, withBonusRewards } from './bonus-stage-view';
 import { describeByCard, settlePresses } from './settle-presses';
 import { bonusResultCard } from './tour-cards';
@@ -41,16 +42,20 @@ export function settleStageFight(view: HTMLElement | undefined): void {
 
 /**
  * The Bonus Stage earned at `wins` tour wins, then its result card with the medal. Returns the stage's view and stop. A run
- * has three of them for four elements, so its `seed` says where the cycle starts.
+ * has three of them for four elements, so its `seed` says where the cycle starts. A `cheated` run stores no medal.
  */
-export function tourBonus(wins: number, storage: TourStorage | undefined, on: TourBonusHooks, seed = 0): ReturnType<typeof bonusStageView> {
+export function tourBonus(wins: number, storage: TourStorage | undefined, on: TourBonusHooks, seed = 0, cheated?: boolean): ReturnType<typeof bonusStageView> {
   return bonusStageView({
     element: bonusElementFor(wins + (seed >>> 30) * 3),
     onDone: (final) => {
       const tier = bonusTier(final.score);
       on.ended();
       // Named by the run and its wins, so that the same stage finished in a second tab pays nothing.
-      const grant = grantReward(storage, tier, `${String(seed)}:${String(wins)}`);
+      // Asked now, not when the stage opened: tester mode may have been turned off while it ran.
+      const barred = tester.barsRecords(cheated);
+      const records = tester.runRecordStorage(storage, cheated);
+      const paid = grantReward(records, tier, `${String(seed)}:${String(wins)}`);
+      const grant: RewardGrant = barred ? { ...paid, totals: loadRewards(records), saved: tier === 'none', barred } : paid;
       on.show(withBonusRewards(bonusResultCard(final, tier, on.next), tier, grant));
       const button = document.getElementById('bonusContinue');
       settlePresses(button); // the stage is played by pressing fast
