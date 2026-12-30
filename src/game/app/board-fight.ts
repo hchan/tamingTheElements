@@ -1,6 +1,6 @@
 import { bandOf, type Move } from '../../core';
 import type { BoardLineEvent } from './board-lines';
-import { playMove, type BoardRun } from './board-run';
+import { parseBoardRun, playMove, serializeBoardRun, type BoardRun } from './board-run';
 import { keepBoardRun } from './board-save';
 import type { TourStorage } from './tour-store';
 
@@ -16,4 +16,12 @@ export function finishFight(run: BoardRun, move: Move, attackerWins: boolean, st
   if (endedBy === 'cap' && winner === -1) return { kind: 'tie' };
   if (target && mover) return { kind: 'contest', attacker: mover.hero.id, defender: target.hero.id, band };
   return { kind: 'step', hero: mover?.hero.id ?? '', band };
+}
+
+/** At the knockout: saves the run as the result will leave it, played on a copy, so a page left before the result keeps the fight. */
+export function keepDecided(run: BoardRun, move: Move, attackerWins: boolean, storage?: TourStorage): void {
+  const copy = parseBoardRun(serializeBoardRun(run));
+  if (!copy) return;
+  playMove(copy, move, attackerWins);
+  keepBoardRun(copy, storage);
 }

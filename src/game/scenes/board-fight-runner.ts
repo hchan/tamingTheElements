@@ -33,8 +33,11 @@ export interface BoardFightResult {
   readonly drawn?: boolean;
 }
 
-/** Runs a board fight and reports it. `attackerSide` is the board side of the moving piece; the player is board side 0. */
-export type BoardFightRunner = (req: FightRequest, attackerSide: 0 | 1) => Promise<BoardFightResult>;
+/**
+ * Runs a board fight and reports it. `attackerSide` is the board side of the moving piece; the player is board side 0.
+ * `decided` is told the winner at the knockout, ahead of the result, which a page left during the K.O. banner never gets.
+ */
+export type BoardFightRunner = (req: FightRequest, attackerSide: 0 | 1, decided?: (attackerWins: boolean) => void) => Promise<BoardFightResult>;
 
 interface Life {
   readonly hp: number;
@@ -107,6 +110,7 @@ export async function boardArenaLaunch(
   attackerSide: 0 | 1,
   flags: Pick<UiFlags, 'cc'>,
   done: (result: BoardFightResult) => void,
+  decided?: (attackerWins: boolean) => void,
 ): Promise<ArenaLaunch> {
   const [{ arcadeLaunch }, { seedForStage }] = await Promise.all([retryLoad(() => import('../app/arcade-setup')), retryLoad(() => import('../app/tour-match'))]);
   const [player, enemy] = attackerSide === 0 ? [req.attackerHero, req.defenderHero] : [req.defenderHero, req.attackerHero];
@@ -118,7 +122,7 @@ export async function boardArenaLaunch(
   };
   let view: RenderView | undefined;
   let over = false;
-  return arcadeLaunch(pick, seedForStage(req.matchSeed, req.stage), {
+  const launch = arcadeLaunch(pick, seedForStage(req.matchSeed, req.stage), {
     record: false,
     replays: { add: () => Promise.resolve() },
     cc: flags.cc,
@@ -130,11 +134,19 @@ export async function boardArenaLaunch(
       done({ ...boardResultFrom(r.outcome, healthOf(view), attackerSide), ...(r.gaveUp ? { gaveUp: true } : {}) });
     },
   });
+  return {
+    ...launch,
+    onDecided: (end) => {
+      launch.onDecided?.(end);
+      // Team 0 is the player, team 1 the computer; no winner holds for the defender.
+      decided?.((end.winner === 0 || end.winner === 1) && end.winner === attackerSide);
+    },
+  };
 }
 
 /** Plays the contest in the Arena of the Board's own game: the Board shows its split flash, sleeps under the fight and wakes with the result. */
 export function arenaFightRunner(board: Phaser.Scene): BoardFightRunner {
-  return async (req, attackerSide) => {
+  return async (req, attackerSide, decided) => {
     let report: (result: BoardFightResult) => void = () => undefined;
     const result = new Promise<BoardFightResult>((resolve) => { report = resolve; });
     const launch = await boardArenaLaunch(req, attackerSide, getUiFlags(window.location.search), (r) => {
@@ -143,7 +155,7 @@ export function arenaFightRunner(board: Phaser.Scene): BoardFightRunner {
       board.scene.stop(ARENA);
       board.scene.stop(HUD);
       board.scene.wake();
-    });
+    }, decided);
     await new Promise<void>((flashed) => { board.time.delayedCall(SPLIT_FLASH_MS, flashed); });
     board.scene.sleep();
     board.scene.launch(ARENA, launch);

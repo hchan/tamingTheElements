@@ -15,7 +15,7 @@ import { resolutionOf } from '../boot/viewport';
 import { isMeta } from '../input/key-map';
 import { readPads } from './arena-faults';
 import { noteDevice, padInHand } from '../platform/input/pad-used';
-import { finishFight } from '../app/board-fight';
+import { finishFight, keepDecided } from '../app/board-fight';
 import { holdLine, pointLine } from '../app/board-controller';
 import { boardLine } from '../app/board-lines';
 import { boardCardLayout, boardResultCard, type BoardCardLayout, fitCard, resultReason } from '../app/board-result-card';
@@ -346,7 +346,7 @@ export class Board extends Phaser.Scene {
     this.fighting = true;
     const side = this.model?.run.state.pieces.find((p) => p.id === move?.pieceId)?.side ?? 0;
     try {
-      const result = await this.fightRunner(fight, side);
+      const result = await this.fightRunner(fight, side, (wins) => { if (this.model && move && this.pending === move) keepDecided(this.model.run, move, wins, browserTourStorage()); });
       if (this.pending === move) this.resolveFight(result.attackerWins, result.gaveUp, result.drawn);
     } finally {
       this.fighting = false;
