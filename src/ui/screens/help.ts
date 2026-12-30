@@ -5,7 +5,7 @@ import { SNAG_WORDS } from '../../game/platform/cleanse-info';
 import { getPrefs } from '../../game/platform/a11y/prefs';
 import { getTutorialDone } from '../../game/platform/tutorial-setting';
 import { getBindings, type Bindings } from '../../game/platform/input/bindings';
-import { reloadAdvice, reloadButton } from '../../game/platform/reload-advice';
+import { followConnection, reloadAdvice, reloadButton } from '../../game/platform/reload-advice';
 import { retryLoad } from '../../game/platform/retry-load';
 import { dismissKeysMovedNote, keysMovedNoteDue, keysMovedText } from '../../game/platform/input/keys-moved-note';
 import { assistKeyFree, controlSections, gamepadNote } from './help-controls';
@@ -266,7 +266,9 @@ function boardSection(): HTMLElement {
     (m) => { body.append(...m.helpBoardBody()); },
     () => {
       const failed = statusEl('p');
-      announceLater(failed, reloadAdvice('This part could not load. Reload the page.'));
+      const words = 'This part could not load. Reload the page.';
+      announceLater(failed, reloadAdvice(words));
+      followConnection(failed, words);
       body.append(failed, reloadButton());
     },
   );

@@ -85,19 +85,21 @@ export function mountNoticeBanner(doc: Document = document, onReload?: () => voi
     else dropReload();
     render();
   });
-  // A notice raised offline must not go on saying so once the connection is back.
+  // The advice follows the connection: a notice must not go on saying what was true when it was raised.
   const reworded = (): void => {
     for (const message of shown.keys()) shown.set(message, reloadAdvice(message));
     render();
   };
   const win = doc.defaultView;
   win?.addEventListener('online', reworded);
+  win?.addEventListener('offline', reworded);
   // The text rewraps when the window or the text size changes.
   const resized = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => { publishHeight(doc, banner); });
   resized?.observe(banner);
   return () => {
     off();
     win?.removeEventListener('online', reworded);
+    win?.removeEventListener('offline', reworded);
     resized?.disconnect();
     banner.hidden = true;
     publishHeight(doc, banner);
