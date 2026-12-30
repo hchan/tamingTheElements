@@ -140,7 +140,7 @@ describe('a refused World Tour clear', () => {
     restore();
     await saves().save({ ...newEmptyState(), createdTime: 200 });
     open();
-    await new Promise((r) => setTimeout(r, 20));
+    await vi.waitFor(() => { expect(localStorage.getItem('tte.pendingTourClear')).toBeNull(); });
     expect(await clears()).toBe(0);
   });
 });

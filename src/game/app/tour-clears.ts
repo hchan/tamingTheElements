@@ -8,7 +8,7 @@ import { titleForTourClears } from '@ui/screens/titles';
 import { createSaveStore } from '../platform/storage/create-save-store';
 import { readStoredJson, safeLocalStorage } from '../platform/storage/local-save-store';
 import { isRecord, type Rebase, type SaveStore, type StorageAdapter } from '../platform/storage/save-store';
-import { forgetStored, heldText, writeOrHold } from './tour-store';
+import { forgetStored, heldText, writeOrHold } from './held-storage';
 
 /** The player's real save (IndexedDB, mirrored to localStorage), as the rest of the app uses it. */
 function defaultStore(): SaveStore {
