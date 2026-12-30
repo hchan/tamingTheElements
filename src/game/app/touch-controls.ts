@@ -291,10 +291,13 @@ function holdAction(b: HTMLButtonElement, action: Parameters<typeof actionKeyLab
 /**
  * The buttons of a battle with this many heroes a side: Super, Guard, Dash, Weather, Charge, plus Tag (2 heroes) and Tag 2 (3), then Trap
  * Element, Cleanse and Run.
- * `keys` gives the key set the fight reads (absent: the saved one). `melee` says whether each of the player's heroes is melee; when given and none is, Charge is left out (it is a melee-only
- * ability) and the rest close the gap, keeping their numbers.
+ * `keys` gives the key set the fight reads; absent, the buttons keep the keys saved now, so a rebind in another tab does not
+ * reach them. `melee` says whether each of the player's heroes is melee; when given and none is, Charge is left out (it is a
+ * melee-only ability) and the rest close the gap, keeping their numbers.
  */
 export function touchButtons(heroes: 1 | 2 | 3, melee?: readonly boolean[], keys?: () => Bindings): HTMLButtonElement[] {
+  const saved = getBindings();
+  const fight = keys ?? (() => saved);
   const noCharge = melee !== undefined && !melee.some(Boolean);
-  return [...TOUCH.slice(0, heroes + 4).filter((l) => !(noCharge && l === 'Charge')), 'Trap' as const, 'Element' as const, 'Cleanse' as const, 'Run' as const].map((l) => touchButton(l, keys));
+  return [...TOUCH.slice(0, heroes + 4).filter((l) => !(noCharge && l === 'Charge')), 'Trap' as const, 'Element' as const, 'Cleanse' as const, 'Run' as const].map((l) => touchButton(l, fight));
 }
