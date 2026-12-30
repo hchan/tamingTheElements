@@ -45,7 +45,7 @@ async function fight(): Promise<{ session: TesterSession; ended: () => number }>
   );
   navigateHash('arcade');
   await vi.waitFor(() => { expect(document.getElementById('pauseOverlay')).not.toBeNull(); });
-  await new Promise<void>((resolve) => { setTimeout(resolve, 20); });
+  await new Promise<void>((resolve) => { setTimeout(resolve, 100); });
   const before = ended;
   return { session, ended: () => ended - before };
 }
@@ -68,7 +68,7 @@ describe('the tester panel over a fight', () => {
       control?.click();
       done.push(pick);
       // The save edits are asynchronous.
-      await new Promise<void>((resolve) => { setTimeout(resolve, 5); });
+      await new Promise<void>((resolve) => { setTimeout(resolve, 100); });
       expect(f.ended(), done.join(' ')).toBe(0);
     }
   });
