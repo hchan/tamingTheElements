@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { loadPicture } from '../assets/load-picture';
 import { arcadePlayfield } from '@core/index';
 import { rgbCsv } from './color-css';
 import { PAINT_TEXTURE, PAINT_URL, WALL_Y } from './terrain-stage-layout';
@@ -181,7 +182,7 @@ export function mountTileFloor(scene: Phaser.Scene, base: string, seed: number, 
   const root = `${base.endsWith('/') ? base : `${base}/`}assets/`;
   const atlases: readonly (readonly [string, string])[] = [[TILE_TEXTURE, TILE_URL], [PAINT_TEXTURE, PAINT_URL]];
   const missing = atlases.filter(([k]) => !scene.textures.exists(k));
-  for (const [k, url] of missing) scene.load.image(k, `${root}${url}`);
+  for (const [k, url] of missing) loadPicture(scene.load, k, `${root}${url}`);
   if (missing.length > 0) scene.load.start();
 
   const rows = (stage: number): number[][] => {

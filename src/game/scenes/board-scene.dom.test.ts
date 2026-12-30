@@ -209,7 +209,7 @@ describe('Board scene', () => {
     scene.update(0);
     scene.update(16);
     expect(runner).toHaveBeenCalledTimes(1);
-    expect(runner).toHaveBeenCalledWith(expect.objectContaining({ attackerHero: piece.hero.id }), piece.side);
+    expect(runner).toHaveBeenCalledWith(expect.objectContaining({ attackerHero: piece.hero.id }), piece.side, expect.any(Function));
     const turn = m.run.state.turn;
     emit.mockClear();
     await Promise.resolve();

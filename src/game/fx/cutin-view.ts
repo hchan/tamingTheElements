@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { TICK_MS } from './super-cinematic';
 import { CUTIN_DEPTH, CUTIN_MS, CUTIN_SLIDE, CUTIN_NATIVE_FACING, cutinFlipX, cutinFrame, cutinKey, cutinUrl } from './cutin-gate';
+import { loadPicture } from '../assets/load-picture';
 
 /**
  * Phaser side of the roster24 super cut-in composite (cutin-gate.ts has the rules). Loaded on the first cut-in; the texture is
@@ -84,7 +85,7 @@ export function showCutin(scene: Phaser.Scene, hero: string, from: number, reduc
       pending.set(key, clear);
       scene.load.on(evt, done);
       scene.load.on('loaderror', onError);
-      scene.load.image(key, cutinUrl(base, h));
+      loadPicture(scene.load, key, cutinUrl(base, h));
       if (!scene.load.isLoading()) scene.load.start();
     };
     const drop = (): void => {

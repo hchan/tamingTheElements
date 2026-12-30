@@ -125,6 +125,31 @@ describe('deployFacts (reader)', () => {
     const d = deployFacts(repo, gh('[]'));
     expect(d).toEqual({ sha, runs: [], pushedMs: undefined });
   });
+  /** gh whose `--commit` listing is empty (seen once for a commit that had a passed run); `second` answers the unfiltered listing. */
+  const emptyByCommit = (second: Exec) => vi.fn<Exec>((cmd, args, ...rest) => (args.includes('--commit') ? gh('[]') : second)(cmd, args, ...rest));
+  it('an empty commit-filtered list is confirmed by an unfiltered listing filtered by headSha', () => {
+    const { repo, sha } = fixture(true);
+    const exec = emptyByCommit(gh(JSON.stringify([ghRow('b'.repeat(40), { databaseId: 8 }), ghRow(sha)])));
+    const d = deployFacts(repo, exec);
+    if ('unknown' in d) throw new Error(d.unknown);
+    expect(d.runs.map((r) => r.id)).toEqual([7]);
+    const [, args, , env, timeoutMs] = exec.mock.calls[1] ?? [];
+    expect(args).toEqual(expect.arrayContaining(['run', 'list', '--workflow', 'ci.yml', '--branch', 'main']));
+    expect(env?.['GITHUB_TOKEN']).toBeUndefined();
+    expect(timeoutMs).toBeLessThanOrEqual(30_000);
+  });
+  it('no run in either listing is no run', () => {
+    const { repo, sha } = fixture(true);
+    const exec = emptyByCommit(gh(JSON.stringify([ghRow('b'.repeat(40))])));
+    expect(deployFacts(repo, exec)).toMatchObject({ sha, runs: [] });
+    expect(exec).toHaveBeenCalledTimes(2);
+  });
+  it.each([
+    ['a non-zero gh exit', gh('', 1)],
+    ['output that is not a list', gh('{}')],
+  ])('an empty commit-filtered list and a confirmation with %s is unknown', (_name, second) => {
+    expect(deployFacts(fixture(true).repo, emptyByCommit(second))).toHaveProperty('unknown');
+  });
   it.each([
     ['a non-zero gh exit', gh('', 1)],
     ['a timeout', gh('', null, Object.assign(new Error('t'), { code: 'ETIMEDOUT' }))],

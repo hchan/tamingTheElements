@@ -12,6 +12,7 @@ import { claimPad } from '../platform/input/pad-owner';
 import { noteDevice, onPadUsed, padInHand, type Device } from '../platform/input/pad-used';
 import { planTween } from '../fx/motion';
 import { playSceneWipe } from './scene-wipe';
+import { loadPicture } from '../assets/load-picture';
 
 export const CINEMATIC_SCENE = 'Cinematic';
 
@@ -66,7 +67,7 @@ export class Cinematic extends Phaser.Scene {
   preload(): void {
     for (const id of LAZY_CINEMATIC_SPRITES) {
       const e = spriteEntry(import.meta.env.BASE_URL, id);
-      if (e && !this.textures.exists(e.key)) this.load.image(e.key, e.url);
+      if (e && !this.textures.exists(e.key)) loadPicture(this.load, e.key, e.url);
     }
   }
 

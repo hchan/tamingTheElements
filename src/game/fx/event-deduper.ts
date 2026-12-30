@@ -6,12 +6,14 @@ export function eventKey(e: SimEvent): string {
 }
 
 /**
- * What a rollback can change under the same id that makes it another happening: who won a round or match, and why a Snag
- * event was sent (rooted, guarded, ...). Other payload changes (amounts, positions) are the same happening.
+ * What a rollback can change under the same id that makes it another happening: who it happened to (a tag or a trade moves
+ * a hit), who won a round or match, and why a Snag event was sent (rooted, guarded, ...). Other payload changes (amounts,
+ * positions) are the same happening.
  */
-function verdict(e: SimEvent): number | undefined {
-  if (e.kind === SimEventKind.roundEnded || e.kind === SimEventKind.matchEnded) return e['winner'];
-  return e.kind === SimEventKind.snag ? e['reason'] : undefined;
+function verdict(e: SimEvent): string {
+  const why = e.kind === SimEventKind.roundEnded || e.kind === SimEventKind.matchEnded ? e['winner']
+    : e.kind === SimEventKind.snag ? e['reason'] : undefined;
+  return `${String(e['attacker'])},${String(e['target'])},${String(e['caster'])},${String(e['team'])},${String(why)}`;
 }
 
 /**
@@ -20,7 +22,7 @@ function verdict(e: SimEvent): number | undefined {
  */
 export class EventDeduper {
   /** Seen event id to the `verdict` it last carried. */
-  private readonly seen = new Map<string, number | undefined>();
+  private readonly seen = new Map<string, string>();
 
   constructor(private readonly capacity = 512) {}
 
