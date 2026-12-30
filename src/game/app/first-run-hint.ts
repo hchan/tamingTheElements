@@ -7,6 +7,7 @@ import { leadAbilityNames } from './lead-names';
 import { padFirstRunLines, padFirstRunShortLine } from './pad-hints';
 import { padInHand } from '../platform/input/pad-used';
 import { watchPadMoves } from './first-run-pad';
+import { P2_BINDINGS } from '../input/local-two';
 import { isPauseDialogOpen, readingTimer } from '../a11y/pause-dialog';
 import { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT } from '../platform/battle-window-events';
 import { actionKeyLabel, actionKeyOrUnbound as key, codeLabel, getBindings, type Bindings, type GameAction } from '../platform/input/bindings';
@@ -23,6 +24,7 @@ export const FIRST_RUN_KEY = 'tte.firstRunHint';
 export const FIRST_RUN_HINT_ID = 'firstRunHint';
 /** After this long the card fades and counts as seen; Got it marks it seen at once. */
 export const FIRST_RUN_MS = 2500;
+const PLAYER_TWO_CODES: ReadonlySet<string> = new Set(Object.values(P2_BINDINGS).flat());
 /** Phaser scene status 4 = CREATING (5 = RUNNING); the value is not imported so unit tests run without Phaser. */
 const SCENE_STATUS_CREATING = 4;
 /** True while the scene has not started creating, so its 'create' event is still to come. */
@@ -368,6 +370,8 @@ export function firstRunHint(
     // What works the pause screen is not a move, the Pause button included (its press comes before the screen is up); a click on
     // Got it is handled by the button.
     if (isNotAMove(e) || isPauseDialogOpen()) return;
+    // Two players: the card names Player 1's controls, so Player 2's keys do not take it from them.
+    if (oneLine && e instanceof KeyboardEvent && PLAYER_TWO_CODES.has(e.code)) return;
     if (e.target instanceof Element && (card.contains(e.target) || e.target.closest('#pauseButton'))) return;
     fade();
   };
@@ -381,7 +385,8 @@ export function firstRunHint(
     stopTimer = readingTimer(fade, fadeMs);
     window.addEventListener('keydown', onInput, true);
     window.addEventListener('pointerdown', onInput, true);
-    watchPadMoves(card, () => ended, fade);
+    // Two players with Player 1 on keys: the pads are the other player's.
+    if (!(oneLine && bindings)) watchPadMoves(card, () => ended, fade);
     // The round ends before the card has timed out: it leaves at once instead of covering the result.
     window.addEventListener(ROUND_OVER_EVENT, fade);
     window.addEventListener(FIGHT_SETTLED_EVENT, onSettled);
