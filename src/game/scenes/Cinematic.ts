@@ -102,11 +102,15 @@ export class Cinematic extends Phaser.Scene {
     const onKey = (e: KeyboardEvent): void => {
       const action = cinematicKeyAction(e);
       if (action !== 'none') this.played('keys');
-      if (action === 'skip') this.runner?.skip();
-      else if (action === 'advance') this.runner?.key();
+      if (action === 'skip') {
+        // Escape is the story's Skip while it plays: marked so the menu keys do not also leave the page.
+        if (!this.finished) e.preventDefault();
+        this.runner?.skip();
+      } else if (action === 'advance') this.runner?.key();
     };
-    win.addEventListener('keydown', onKey);
-    this.cleanups.push(() => { win.removeEventListener('keydown', onKey); });
+    // Capture, so this runs before the menu keys on the document.
+    win.addEventListener('keydown', onKey, true);
+    this.cleanups.push(() => { win.removeEventListener('keydown', onKey, true); });
 
     // Game destroy (exit-to-menu) emits DESTROY rather than SHUTDOWN on a running scene; handle both once.
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdownHandler);
