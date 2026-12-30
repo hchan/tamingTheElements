@@ -1,4 +1,5 @@
-import { backLink, el } from '../dom';
+import { backLink, el, statusEl } from '../dom';
+import { NO_TAB_BY_PAD, sayIfNoChooser } from '../file-choice';
 import { backTarget } from '../keyboard';
 import { versionStamp } from '../version';
 import { screenBackdrop } from './screen-backdrop';
@@ -56,7 +57,9 @@ export function aboutScreen(): Screen {
       link.setAttribute('target', '_blank');
       link.setAttribute('rel', 'noopener noreferrer');
       link.setAttribute('aria-label', `${m.contactUrl} (opens in a new tab)`);
-      panel.append(el('p', undefined, m.contactText), link);
+      const linkStatus = statusEl('div', 'menuStatus');
+      sayIfNoChooser(link, (text) => { linkStatus.textContent = text; }, NO_TAB_BY_PAD);
+      panel.append(el('p', undefined, m.contactText), link, linkStatus);
       panel.append(el('h2', undefined, 'Credits'));
       const credits = el('ul', 'creditsList');
       credits.setAttribute('aria-label', 'Credits');
