@@ -178,6 +178,18 @@ function readForm(form: HTMLFormElement): SettingsForm {
   };
 }
 
+/**
+ * The choices the player changed on this screen. An untouched one is left as saved now: another tab may have imported or
+ * saved since the form was drawn.
+ */
+function changedOnly(opened: SettingsForm, now: SettingsForm): SettingsForm {
+  return {
+    displaySettings: now.displaySettings === opened.displaySettings ? '' : now.displaySettings,
+    ...(now.reduceMotion !== opened.reduceMotion && { reduceMotion: now.reduceMotion }),
+    ...(now.highContrast !== opened.highContrast && { highContrast: now.highContrast }),
+  };
+}
+
 /** Only these wait for the Save button (see `applySettings`); every other control writes as it changes. */
 function introText(touchShown: boolean): string {
   const waiting = touchShown
@@ -214,6 +226,7 @@ function submitHandler(
   isAlive: () => boolean,
 ): (e: Event) => void {
   let inFlight = false;
+  const opened = readForm(form);
   // The line is at the top of the form and Save is in a bar that follows the player down.
   const failed = (words: string): void => {
     status.textContent = words;
@@ -223,7 +236,7 @@ function submitHandler(
     e.preventDefault();
     if (inFlight) return;
     inFlight = true;
-    const values = readForm(form);
+    const values = changedOnly(opened, readForm(form));
     const touch = touchShown ? readTouchForm(form) : readTouchLayout();
     // Apply onto the freshest stored save (an import or another tab may have changed it) and never
     // write when it could not be read: that would replace real progress with an empty save.

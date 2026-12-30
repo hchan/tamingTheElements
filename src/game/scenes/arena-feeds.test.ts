@@ -167,7 +167,7 @@ describe('announceEarlyTag (announcer fake)', () => {
 
 type Ch = { id: number; team: number; element: string; flags: number };
 const viewOf = (chars: Ch[]): RenderView =>
-  asView({ tick: 7, forEachCharacter: (fn: (c: Ch) => void): void => { chars.forEach(fn); } });
+  asView({ tick: 7, arcade: () => undefined, forEachCharacter: (fn: (c: Ch) => void): void => { chars.forEach(fn); } });
 const ev = (kind: number, extra: Record<string, number> = {}): SimEvent => asEvent({ kind, ...extra });
 
 beforeEach(() => { playSfx.mockClear(); consume.mockClear(); });

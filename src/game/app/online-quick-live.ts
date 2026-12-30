@@ -1,5 +1,5 @@
 import { el } from '@ui/dom';
-import type { OnlineClient, OnlineEvent } from '../net/ws/online-client';
+import type { OnlineClient, OnlineEvent, OnlineFailure } from '../net/ws/online-client';
 import type { QuickDeps } from './online-quick-deps';
 import { heroElementByte, showListButton, startQuickLobby, type QuickLobby } from './online-lobby-link';
 import { QUICK_BACK_ID, type QuickView } from './online-quick-view';
@@ -21,6 +21,8 @@ export interface LiveOptions {
   readonly adopt: (c: OnlineClient, e: OnlineEvent) => void;
   /** The list found this page older than the service: the screen asks for a reload, as Find an opponent does. */
   readonly outdated: () => void;
+  /** The service is switched off: the screen rests, as after Find an opponent. */
+  readonly rest: (failure: OnlineFailure) => void;
 }
 
 /** Open games on their own socket (or just the "list" button until asked); the holder is placed before the back button. */
@@ -49,6 +51,7 @@ export function openQuickLive(o: LiveOptions): QuickLobby {
       element: () => heroElementByte(view.pick().race),
       adopt: o.adopt,
       onFail: (failure, hadKeys) => {
+        if (failure?.kind === 'resting') { o.rest(failure); return; }
         if (failure && failureView(failure).state === 'update') { o.outdated(); return; }
         // The list is gone (connect failed or the socket closed): say so and offer it again; Find an opponent still works.
         const n = el('div', 'onlineNote', 'Open games unavailable');
