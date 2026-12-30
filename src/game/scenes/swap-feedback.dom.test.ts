@@ -43,7 +43,9 @@ describe('SwapFeedback side', () => {
     make(1).fb.noteAction(Cmd.super);
     expect(show).toHaveBeenCalledWith('Super not ready', 0);
     show.mockClear();
-    make(0).fb.noteAction(Cmd.super);
+    const full = make(0);
+    Object.assign(full.arcade, { active: () => 0, guarding: () => false });
+    full.fb.noteAction(Cmd.super);
     expect(show).not.toHaveBeenCalled();
   });
 });
