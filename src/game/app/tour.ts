@@ -335,7 +335,7 @@ class TourController {
     if (r.status === 'won') this.showWon(r);
     else if (r.status === 'over') this.show(overCard(r, n, this.again));
     else if (r.status === 'lost') {
-      this.show(lostCard(r, n, () => { this.set(useContinue(r)); }, () => { this.set(gameOver(r)); }));
+      this.show(lostCard(r, n, () => { this.set(useContinue(r)); settleStageFight(this.view); }, () => { this.set(gameOver(r)); }));
     } else if (r.bonusOwed) this.showBonus(r.stage); // left before it ended: it comes before the next fight
     else this.showStage(r, stage, n);
   }

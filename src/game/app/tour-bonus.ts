@@ -2,7 +2,7 @@ import { TOUR_ENDING_ID } from '@ui/screens/tour';
 import { bonusElementFor, bonusTier } from './bonus-stage-model';
 import { grantReward } from './bonus-stage-store';
 import { bonusStageView, withBonusRewards } from './bonus-stage-view';
-import { settlePresses } from './settle-presses';
+import { describeByCard, settlePresses } from './settle-presses';
 import { bonusResultCard } from './tour-cards';
 import type { TourStorage } from './tour-store';
 
@@ -20,6 +20,7 @@ export function focusCardAction(view: HTMLElement): void {
   if (!['tourResume', 'tourLost', 'tourOver', 'tourChallengesCard', TOUR_ENDING_ID].includes(view.id)) return;
   const button = view.querySelector<HTMLElement>('.tourPanelCta, .tourFightCta'); // the victory card's gold one is the latter
   settlePresses(button); // the defeat card follows a fight by itself: a mashed Enter must not spend a continue
+  if (view.id !== 'tourChallengesCard') describeByCard(view, button, 'h1, p:not([role], .srOnly, .tourVictoryKicker)');
   button?.focus({ preventScroll: true });
 }
 
@@ -32,7 +33,10 @@ export function focusPlayed(view: HTMLElement | undefined, id: 'tourSurvival' | 
 
 /** A stage card reached by itself from a fight or Bonus Stage: its Fight waits for the attack keys to rest. */
 export function settleStageFight(view: HTMLElement | undefined): void {
-  if (view?.id === 'tourStage') settlePresses(view.querySelector('#tourFight'));
+  if (view?.id !== 'tourStage') return;
+  const fight = view.querySelector<HTMLElement>('#tourFight');
+  settlePresses(fight);
+  describeByCard(view, fight, 'h1');
 }
 
 /**
