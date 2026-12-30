@@ -307,16 +307,17 @@ function sameList(a: unknown, b: readonly string[]): boolean {
 
 /**
  * One-time migration of a stored record without the version marker: each action whose list equals its OLD default becomes the NEW default;
- * custom lists are kept. Returns the migrated record and the migrated actions (parseBindings gives their keys the lowest claim priority, so a custom key wins a collision).
+ * custom lists are kept, and so is an old default whose new keys custom lists all hold (the action would lose its key). Returns the migrated record and the migrated actions (parseBindings gives their keys the lowest claim priority, so a custom key wins a collision).
  * A record that carries the marker is returned untouched, so migrating twice is a no-op.
  */
 export function migrateBindings(raw: Record<string, unknown>): { readonly src: Record<string, unknown>; readonly migrated: ReadonlySet<string> } {
   const migrated = new Set<string>();
   if (BINDINGS_VERSION_KEY in raw) return { src: raw, migrated };
   const src: Record<string, unknown> = { ...raw, [BINDINGS_VERSION_KEY]: [BINDINGS_VERSION] };
+  const isOld = (a: GameAction): boolean => sameList(raw[a], OLD_DEFAULT_BINDINGS[a] ?? []);
+  const held = new Set<unknown>(GAME_ACTIONS.flatMap((a) => (!isOld(a) && Array.isArray(raw[a]) ? (raw[a] as unknown[]) : [])));
   for (const a of GAME_ACTIONS) {
-    const old = OLD_DEFAULT_BINDINGS[a];
-    if (old !== undefined && sameList(raw[a], old)) {
+    if (OLD_DEFAULT_BINDINGS[a] !== undefined && isOld(a) && DEFAULT_BINDINGS[a].some((c) => !held.has(c))) {
       src[a] = [...DEFAULT_BINDINGS[a]];
       migrated.add(a);
     }
