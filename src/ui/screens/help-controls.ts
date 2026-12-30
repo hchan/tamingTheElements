@@ -159,7 +159,7 @@ export const GAMEPAD_ROWS: readonly ControlRow[] = gamepadRows({});
 export const SYSTEM_ROWS: readonly ControlRow[] = [
   { action: 'Pause (in a fight)', get keys() { return `Escape or Shift-${codeLabel('KeyP')}`; } },
   { action: 'Mute (in a fight)', get keys() { return `Ctrl-${codeLabel('KeyM')}`; } },
-  { action: 'Fullscreen', get keys() { return codeLabel('KeyF'); } },
+  { action: 'Fullscreen (in a fight or on the Board)', get keys() { return codeLabel('KeyF'); } },
   { action: 'Back (menus)', keys: 'Escape' },
   { action: 'Gamepad in menus', keys: 'D-pad or left stick moves, A chooses, B goes back, LB and RB step through every control' },
 ];
