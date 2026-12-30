@@ -6,7 +6,7 @@ vi.mock('phaser', () => ({
 
 import { make } from './board-scene-testkit';
 import { newBoardRun } from '../app/board-run';
-import { notePadUsed, resetPadUsed } from '../platform/input/pad-used';
+import { noteDevice, notePadUsed, resetPadUsed } from '../platform/input/pad-used';
 
 function started() {
   const m = make();
@@ -152,6 +152,26 @@ describe('Board result card', () => {
     stubPad(0);
     card.scene.update(416);
     expect(card.shown()).toBe(false);
+  });
+
+  it('asks for a key once the player is back at the keyboard', () => {
+    notePadUsed();
+    noteDevice('keys');
+    expect(carded().hint).toBe('Press any key');
+  });
+
+  it('names the pad button to a keyboard player who has just pressed one on the board', () => {
+    notePadUsed();
+    noteDevice('keys');
+    stubPad(-1);
+    const m = started();
+    m.scene.update(0);
+    stubPad(13);
+    m.scene.update(16);
+    stubPad(-1);
+    (m.scene as unknown as { testContest: (attackerWins: boolean) => boolean }).testContest(true);
+    m.scene.update(32);
+    expect(String((m.addText.mock.calls.at(-1) as unknown[] | undefined)?.[2]).split('\n').at(-1)).toBe('Press A to continue');
   });
 
   it('asks for a key when no pad has been used', () => {

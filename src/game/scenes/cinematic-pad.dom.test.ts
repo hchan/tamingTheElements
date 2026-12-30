@@ -11,7 +11,7 @@ vi.mock('../boot/viewport', () => ({ LOGICAL_WIDTH: 1280, LOGICAL_HEIGHT: 720, c
 vi.mock('./scene-wipe', () => ({ playSceneWipe: () => undefined }));
 
 import type { CinematicScript } from '../cinematics/runner';
-import { notePadUsed, resetPadUsed } from '../platform/input/pad-used';
+import { noteDevice, notePadUsed, resetPadUsed } from '../platform/input/pad-used';
 import { padClaimed } from '../platform/input/pad-owner';
 import { Cinematic } from './Cinematic';
 
@@ -161,6 +161,27 @@ describe('a pad first pressed during the story', () => {
     expect([caption?.value, skip?.value]).toEqual(['Page one\n\n[Press any key to continue]', 'Skip (Enter)']);
     notePadUsed();
     expect([caption?.value, skip?.value]).toEqual(['Page one\n\n[Press A to continue, B to skip]', 'Skip (B)']);
+  });
+
+  it('names keys again on a key press, and the pad again on A', () => {
+    notePadUsed();
+    const s = play([...PAGES, ...PAGES]);
+    const [, caption, skip] = s.made;
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
+    s.frame();
+    expect([caption?.value, skip?.value]).toEqual(['Page two\n\n[Press any key to continue]', 'Skip (Enter)']);
+    s.press(A);
+    expect([caption?.value, skip?.value]).toEqual(['Page one\n\n[Press A to continue, B to skip]', 'Skip (B)']);
+  });
+
+  it('names the pad on A to a player who came with the keyboard', () => {
+    notePadUsed();
+    noteDevice('keys');
+    const s = play([...PAGES, ...PAGES]);
+    const [, caption, skip] = s.made;
+    expect(skip?.value).toBe('Skip (Enter)');
+    s.press(A);
+    expect([caption?.value, skip?.value]).toEqual(['Page two\n\n[Press A to continue, B to skip]', 'Skip (B)']);
   });
 
   it('is not listened for once the story has gone', () => {
