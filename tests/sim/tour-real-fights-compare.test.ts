@@ -26,6 +26,25 @@ describe('tour-real-fights-compare', () => {
     }
   });
 
+  it('refuses a file it cannot use, naming it', () => {
+    const good = file('good.json', [fight(0, 'lose')]);
+    const broken = join(dir, 'broken.json');
+    writeFileSync(broken, '[');
+    const object = join(dir, 'object.json');
+    writeFileSync(object, '{}');
+    for (const [args, why] of [
+      [[join(dir, 'absent.json'), good], 'absent.json'],
+      [[good, broken], 'cannot read'],
+      [[object, good], 'is not a list of rows'],
+      [[good, file('none.json', [])], 'no tour or survival rows'],
+    ] as const) {
+      const r = runTool('tour-real-fights-compare.ts', args);
+      expect(r.stderr).toContain(why);
+      expect(r.status).toBe(2);
+      expect(r.stdout).toBe('');
+    }
+  });
+
   it('joins comma-separated parts and gives the win change per stage', () => {
     const before = [file('b1.json', [fight(0, 'lose')]), file('b2.json', [fight(1, 'lose')])].join(',');
     const after = file('after.json', [fight(0, 'win'), fight(1, 'win', { timeOvers: 1 }), fight(0, 'draw', { stage: 2 })]);
