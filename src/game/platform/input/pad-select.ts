@@ -37,7 +37,8 @@ function connected(pads: ArrayLike<PadSnapshot | null> | null | undefined): PadS
  * picks pad number `n` of `nthPad`; once pinned, a missing pad gives null (no ordinal shift when another unplugs) until
  * a pad appears at an index that was not connected beside it: that is the same player coming back, and the side moves
  * to it. A pad already connected beside the lost one, or held by another side of `seats`, is never taken. When two
- * sides have lost their pads, a newcomer goes to the side whose pad `id` it has, else to the first side asking.
+ * sides have lost their pads, a newcomer goes to the side whose pad `id` it has, else to the first side asking, also
+ * when it comes back on the number the other side's pad had.
  * When Player 1 takes up another pad (only where one person plays), side 0 moves to it and the seats are dealt again.
  */
 export function createPinnedPad(n: number, seats: PadSeats = new Map()): (pads: ArrayLike<PadSnapshot | null> | null | undefined) => PadSnapshot | null {
@@ -45,7 +46,11 @@ export function createPinnedPad(n: number, seats: PadSeats = new Map()): (pads: 
   let beside = new Set<number | undefined>();
   let seenMoves = handMoves();
   const others = (): PadSeats => new Map([...seats].filter(([side]) => side !== n));
-  const held = (p: PadSnapshot): boolean => [...others().values()].some((s) => s.index === p.index);
+  // A seat whose number now carries this side's model, not its own, holds nothing there.
+  const held = (p: PadSnapshot): boolean => {
+    const mine = seats.get(n);
+    return [...others().values()].some((s) => s.index === p.index && !(mine !== undefined && p.id === mine.id && s.id !== p.id));
+  };
   const take = (p: PadSnapshot, live: readonly PadSnapshot[]): PadSnapshot => {
     if (typeof p.index === 'number') {
       seats.set(n, { index: p.index, id: p.id });
@@ -66,7 +71,10 @@ export function createPinnedPad(n: number, seats: PadSeats = new Map()): (pads: 
       return p ? take(p, live) : null;
     }
     const own = pads?.[mine.index];
-    if (own && own.connected !== false && own.index === mine.index) return take(own, live);
+    // A browser gives a returning pad the lowest free number, which may be the one another player's pad had.
+    const another = (p: PadSnapshot): boolean =>
+      p.id !== mine.id && [...others().values()].some((s) => s.id === p.id && (s.index === p.index || !live.some((q) => q.index === s.index)));
+    if (own && own.connected !== false && own.index === mine.index && !another(own)) return take(own, live);
     // An index that emptied meanwhile is free for the returning pad too.
     beside = new Set(live.map((q) => q.index).filter((i) => beside.has(i)));
     const alsoLost = [...others().values()].filter((s) => !live.some((q) => q.index === s.index));

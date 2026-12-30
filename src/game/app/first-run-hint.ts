@@ -5,11 +5,11 @@ import { ARCADE_SNAG_SLOT } from '@core/index';
 import { orPageStorage, safeLocalStorage } from '../platform/storage/local-save-store';
 import { leadAbilityNames } from './lead-names';
 import { padFirstRunLines, padFirstRunShortLine } from './pad-hints';
-import { padUsed } from '../platform/input/pad-used';
+import { padInHand } from '../platform/input/pad-used';
 import { watchPadMoves } from './first-run-pad';
 import { isPauseDialogOpen, readingTimer } from '../a11y/pause-dialog';
 import { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT } from '../platform/battle-window-events';
-import { actionKeyOrUnbound as key, codeLabel, getBindings, type Bindings, type GameAction } from '../platform/input/bindings';
+import { actionKeyLabel, actionKeyOrUnbound as key, codeLabel, getBindings, type Bindings, type GameAction } from '../platform/input/bindings';
 
 export { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT };
 
@@ -66,6 +66,15 @@ function keyAlso(b: Bindings, a: GameAction): string {
 const moveKeys = (b: Bindings): string =>
   (['up', 'left', 'down', 'right'] as const).map((a) => (b[a].length === 0 ? 'unbound' : b[a].map(codeLabel).join('/'))).join(', ');
 
+/** Snag's keys: C and the hero's own attack key `a`, leaving out one whose keys were all taken by other actions. */
+export function snagKeys(b: Bindings, a?: GameAction): readonly string[] {
+  const named = (a === undefined ? (['capture'] as const) : (['capture', a] as const)).map((x) => actionKeyLabel(b, x)).filter((k) => k !== undefined);
+  return named.length === 0 ? ['unbound'] : named;
+}
+
+/** Cleanse's key, or the extra one (slot5) when only that is left. */
+export const cleanseKey = (b: Bindings): string => actionKeyLabel(b, 'cleanse') ?? key(b, 'slot5');
+
 /** True when any of these heroes carries the Snag rope (only some do), so the card names Snag only for a side that can throw it. */
 export function anySnag(heroes: readonly string[]): boolean {
   return heroes.some((h) => ARCADE_SNAG_SLOT[h] !== undefined);
@@ -74,13 +83,12 @@ export function anySnag(heroes: readonly string[]): boolean {
 /** The hint text, from the live bindings. Words only; the numbered bar is described in Help. */
 export function firstRunLines(b: Bindings, snag = true, snagSlot?: number, partner = true, names?: readonly [string, string]): readonly string[] {
   // The hero's own Snag box holds the rope: the strike or special key that is Snag is named as Snag (never "Strike"), and C works too.
-  const snagKey = (a: GameAction): string => `${key(b, 'capture')} or ${key(b, a)}`;
-  const rope = snag ? `Snag with ${snagSlot === 0 ? snagKey('slot1') : snagSlot === 1 ? snagKey('slot2') : key(b, 'capture')} to root the foe. ` : '';
+  const rope = snag ? `Snag with ${snagKeys(b, snagSlot === 0 ? 'slot1' : snagSlot === 1 ? 'slot2' : undefined).join(' or ')} to root the foe. ` : '';
   const strike = snag && snagSlot === 0 ? `${names?.[1] ?? 'Attack'} with ${keyAlso(b, 'slot2')}. ` : snag && snagSlot === 1 ? `${names?.[0] ?? 'Attack'} with ${keyAlso(b, 'slot1')}. ` : `${names?.[0] ?? 'Attack'} with ${keyAlso(b, 'slot1')}. ${names?.[1] ?? 'Second attack'} with ${keyAlso(b, 'slot2')}. `;
   return [
     `Move with ${moveKeys(b)}; your hero faces the enemy on its own. Hold a diagonal to aim by hand.`,
     `${strike}${rope}Dash with ${key(b, 'dash')}; hold ${key(b, 'guard')} to Guard.`,
-    `Fill one bar of the Super meter, then press ${key(b, 'super')}. ${partner ? `Tag with ${key(b, 'slot3')} to send in a rested hero; p` : 'P'}ress ${key(b, 'cleanse')} to Cleanse a root or slow.`,
+    `Fill one bar of the Super meter, then press ${key(b, 'super')}. ${partner ? `Tag with ${key(b, 'slot3')} to send in a rested hero; p` : 'P'}ress ${cleanseKey(b)} to Cleanse a root or slow.`,
   ];
 }
 
@@ -93,7 +101,7 @@ export function firstRunPickArgs(player: string, partner?: string, partner2?: st
 export function firstRunShortLine(b: Bindings, snag = true, partner = true, names?: readonly [string, string], snagSlot?: number): string {
   // When one of the two attack boxes is Snag it is named once, with both of its keys, never "Snag 1 ... Snag C".
   const own = snag ? snagSlot : undefined;
-  const attack = (i: 0 | 1, a: GameAction, fallback: string): string => (own === i ? `Snag ${key(b, 'capture')} or ${key(b, a)}` : `${names?.[i] ?? fallback} ${key(b, a)}`);
+  const attack = (i: 0 | 1, a: GameAction, fallback: string): string => (own === i ? `Snag ${snagKeys(b, a).join(' or ')}` : `${names?.[i] ?? fallback} ${key(b, a)}`);
   const parts = [attack(0, 'slot1', 'Attack'), attack(1, 'slot2', 'Second attack'), ...(snag && own === undefined ? [`Snag ${key(b, 'capture')}`] : []), `Dash ${key(b, 'dash')}`, `Guard ${key(b, 'guard')} (hold)`, `Super ${key(b, 'super')}`, ...(partner ? [`Tag ${key(b, 'slot3')}`] : [])];
   return `Move ${moveKeys(b)}. ${parts.join(', ')}.`;
 }
@@ -238,7 +246,7 @@ export function afterArenaCreate(game: object): (go: (busy?: () => boolean) => v
 /** The card element with its text and Got it button (listeners are wired by `firstRunHint`). */
 function buildCard(keys: Bindings | undefined, snag: boolean, snagSlot: number | undefined, partner: boolean, names: readonly [string, string] | undefined, oneLine: boolean): { card: HTMLElement; done: HTMLElement } {
   // Keys handed in (two players at one keyboard) are always named; otherwise a player who has used a pad is told its buttons.
-  const pad = keys === undefined && padUsed();
+  const pad = keys === undefined && padInHand();
   const bindings = keys ?? getBindings();
   const card = el('div', FIRST_RUN_HINT_ID);
   card.id = FIRST_RUN_HINT_ID;

@@ -49,6 +49,9 @@ export function applyPrefsToSave(save: SaveV2, chosen: A11yPrefs, os: OsA11y): S
   };
 }
 
+/** The OS media queries behind `OsA11y`, for change listeners. */
+export const OS_A11Y_QUERIES = ['(prefers-reduced-motion: reduce)', '(prefers-contrast: more)'] as const;
+
 type MatchMedia = (query: string) => { readonly matches: boolean };
 
 export function readOsPrefs(
