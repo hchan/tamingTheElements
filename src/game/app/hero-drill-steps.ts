@@ -1,7 +1,7 @@
 import { abilitySlugAt, ALL_ABILITIES, ARCADE_SNAG_SLOT, getCharacter, SNAG_ABILITY, type CharacterId } from '@core/index';
 import { lessonsFor } from '@ui/screens/ability-lessons';
 import { heroProfile } from '@ui/screens/hero-info';
-import { actionKeyOrUnbound, DEFAULT_BINDINGS, type Bindings } from '../platform/input/bindings';
+import { actionKeyLabel, DEFAULT_BINDINGS, type Bindings } from '../platform/input/bindings';
 import { ARCADE_RACES } from './arcade-pick';
 import type { TutorialEvent, TutorialProgress, TutorialScene, TutorialSceneKey, TutorialStep } from './tutorial-steps';
 
@@ -39,6 +39,12 @@ export function heroDrillScene(hero: CharacterId): TutorialScene {
   return { hero, foe: FOE_FOR[stage], stage };
 }
 
+/** The key the card says to press for a box. The Snag rope also answers to the Snag key, which is named when the box's own key was taken. */
+function boxKey(hero: CharacterId, box: number, b: Bindings): string {
+  const snag = ARCADE_SNAG_SLOT[hero] === box ? actionKeyLabel(b, 'capture') : undefined;
+  return actionKeyLabel(b, BOX_ACTION[box] ?? 'slot1') ?? snag ?? 'unbound';
+}
+
 /** The drill of `hero`: a step per ability box that has a lesson (its card ends on what finishes it, with the key from `b`), then Super. */
 export function heroDrillSteps(hero: CharacterId, b: Bindings = DEFAULT_BINDINGS): readonly TutorialStep[] {
   const stage = elementOf(hero);
@@ -48,7 +54,7 @@ export function heroDrillSteps(hero: CharacterId, b: Bindings = DEFAULT_BINDINGS
     const which = BOX_WHICH[box];
     if (!lesson || !id || !which) return;
     const use = selfCast(hero, box);
-    const finish = `To finish this step, ${use ? 'use it once' : 'land one hit with it'}: press ${actionKeyOrUnbound(b, BOX_ACTION[box] ?? 'slot1')}.`;
+    const finish = `To finish this step, ${use ? 'use it once' : 'land one hit with it'}: press ${boxKey(hero, box, b)}.`;
     steps.push({ id, scene: stage, title: `Drill ${String(steps.length + 1)}: ${lessonName(hero, box)}`, prompt: `${lesson.line} Try: ${lesson.tip} ${finish}`, target: { kind: 'ability', which }, ...(use ? { use } : {}) });
   });
   steps.push({ id: 'super', scene: stage, title: `Drill ${String(steps.length + 1)}: Super`, prompt: 'Landing hits fill the Super bar. When the Super slot lights up, press it.', target: { kind: 'super' } });

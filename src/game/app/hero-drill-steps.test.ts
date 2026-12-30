@@ -6,6 +6,7 @@ import { ARCADE_RACES } from './arcade-pick';
 import { advanceDrill, drillHash, drillHeroFromHash, heroDrillScene, heroDrillSteps } from './hero-drill-steps';
 import { initialProgress, type TutorialEvent } from './tutorial-steps';
 import { DEFAULT_BINDINGS, rebind } from '../platform/input/bindings';
+import { commandFromHeld, snagCommand } from '../input/key-map';
 import { FORBIDDEN_WORDS_SUBSTRING_RE as BANNED } from '@ui/forbidden-words-testkit';
 
 const titleCase = (id: string): string =>
@@ -20,6 +21,27 @@ const slugs =
   (ids: readonly string[]) =>
   (i: number): string =>
     i === 99 ? SNAG_ABILITY : (ids[i] ?? '');
+
+describe('the drill card of a Snag box whose own key was taken', () => {
+  const heroes = ARCADE_RACES.filter((h) => ARCADE_SNAG_SLOT[h] !== undefined);
+
+  it('names the Snag key, which still throws the rope', () => {
+    expect(heroes.length).toBeGreaterThan(0);
+    for (const hero of heroes) {
+      const box = ARCADE_SNAG_SLOT[hero] ?? 0;
+      const b = { ...DEFAULT_BINDINGS, [box === 0 ? 'slot1' : 'slot2']: [] };
+      expect(commandFromHeld(b, new Set(['KeyC']), false, true, snagCommand(box)), hero).toBe(snagCommand(box));
+      expect(heroDrillSteps(hero, b)[box]?.prompt, hero).toMatch(/: press C\.$/);
+    }
+  });
+
+  it('says unbound when neither key is left', () => {
+    for (const hero of heroes) {
+      const b = { ...DEFAULT_BINDINGS, slot1: [], slot2: [], capture: [] };
+      expect(heroDrillSteps(hero, b)[ARCADE_SNAG_SLOT[hero] ?? 0]?.prompt, hero).toMatch(/: press unbound\.$/);
+    }
+  });
+});
 
 describe('hero drill steps', () => {
   it('has a drill for every released hero, ending on Super, in player words', () => {
