@@ -37,6 +37,8 @@ import { LEDGER_FILE, readLedger } from './pc-run-ledger';
 export const PUSH_SLOT_WT_REL = join('.scratch', 'push-slot-wt');
 /** Slot 23 waits at most this long for tonight's precheck. */
 export const PRECHECK_WAIT_MAX_MS = 100 * 60_000;
+/** wait-until.sh clamps one call to this, so the 100 min cap is reached by repeating calls. */
+export const WAIT_CALL_MAX_MS = 60 * 60_000;
 /** Poll interval of the bounded wait (wait-until.sh). */
 export const PRECHECK_WAIT_INTERVAL_S = 60;
 
@@ -167,8 +169,7 @@ function pendingGateSha(p: PushDeps): string | undefined {
   return pc?.state === 'pending' && pc.sha === pre.sha && 'blocker' in pick23(p) ? pre.sha : undefined;
 }
 
-/** wait-until.sh clamps one wait to 1 h, so the 100 min cap takes at most this many. */
-const PC_WAIT_MAX_CALLS = 2;
+const PC_WAIT_MAX_CALLS = Math.ceil(PRECHECK_WAIT_MAX_MS / WAIT_CALL_MAX_MS);
 
 /** Waits for a pending PC gate inside what is left of the 100 min cap counted from `t0`. Returns a note for the blocker ('' when it did not wait). */
 function awaitPcGate(d: SlotDeps, t0: number): string {
@@ -228,7 +229,8 @@ function pushSlotInner(d: SlotDeps, slot: PushSlot, startMs: number): number {
     if (dec.action === 'skip') return skip(dec.reason);
     if (dec.action === 'wait') {
       d.waitForPrecheck(dec.maxMs);
-      waitedMs = PRECHECK_WAIT_MAX_MS; // one bounded wait per run; what it saw is re-read by the next decision
+      // A call that saw nothing used up to one clamped chunk; the next decision re-reads and asks for the rest.
+      waitedMs += Math.min(dec.maxMs, WAIT_CALL_MAX_MS);
       continue;
     }
     break;
