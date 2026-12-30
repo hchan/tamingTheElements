@@ -94,6 +94,7 @@ class QuickScreen implements Screen, QuickHost {
     void this.ladder(m, this.side, winner).then((l) => { if (g === this.gen && this.current === m) showRankRow(this.view?.root ?? document.body, l); });
   }
   private onPageHide: (() => void) | undefined;
+  private onPageShow: ((e: PageTransitionEvent) => void) | undefined;
   chat: OnlineChat | undefined;
   private dock: LobbyChatDock | undefined;
   private myName: string | undefined;
@@ -409,6 +410,8 @@ class QuickScreen implements Screen, QuickHost {
     this.gen++;
     if (this.onPageHide) window.removeEventListener('pagehide', this.onPageHide);
     this.onPageHide = undefined;
+    if (this.onPageShow) window.removeEventListener('pageshow', this.onPageShow);
+    this.onPageShow = undefined;
     if (this.state === 'queued') this.client?.leaveQueue();
     // Read before the concede changes the session's status; this screen's callbacks are already off.
     if (concedes(this) && this.current !== undefined) void this.ladder(this.current, this.side, 1 - this.side);
@@ -461,6 +464,13 @@ class QuickScreen implements Screen, QuickHost {
       this.client?.close();
     };
     window.addEventListener('pagehide', this.onPageHide);
+    // Back from another site can show this page again as it was, its sockets closed by the lines above: start it afresh.
+    this.onPageShow = (e) => {
+      if (!e.persisted) return;
+      this.teardown();
+      this.mount(container);
+    };
+    window.addEventListener('pageshow', this.onPageShow);
   }
 
   unmount(): void { this.teardown(); }

@@ -10,6 +10,8 @@ export class ArenaPlayback {
   private speed: PlaybackSpeed = 1;
   /** Frame parity for 0.5x playback. */
   private slowFrame = false;
+  /** A step was taken since the last drawn frame. */
+  private justStepped = false;
 
   constructor(
     private readonly cursor: ReplayCursor,
@@ -40,6 +42,11 @@ export class ArenaPlayback {
     this.onEnd();
   }
 
+  /** True for the one drawn frame after a step: the effects age in it, so sparks and numbers do not pile up while stepping. */
+  get stepped(): boolean {
+    return this.justStepped;
+  }
+
   attach(): void {
     const { cursor, driver } = this;
     this.playback.attach({
@@ -54,6 +61,7 @@ export class ArenaPlayback {
       step: () => {
         driver.pause('replay');
         this.play(1); // one tick whatever the speed: Step is for frame by frame
+        this.justStepped = true;
       },
     });
   }
@@ -61,6 +69,7 @@ export class ArenaPlayback {
   report(): void {
     const { cursor, driver } = this;
     const d = cursor.divergence;
+    this.justStepped = false; // the frame has been drawn
     this.playback.onStatus({
       tick: cursor.tick,
       total: cursor.total,

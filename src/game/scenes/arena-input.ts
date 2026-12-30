@@ -170,8 +170,26 @@ function nameAssistKeys({ scene, side }: ArenaInputContext, keyboard: KeyboardAg
   return () => { scene.registry.remove(ASSIST_OWNER_KEY); };
 }
 
+interface PlayerPause {
+  readonly one: () => void;
+  readonly two: () => void;
+}
+
+/** Both pads are read in one frame: Start on both is one pause (or one resume), not a toggle and its undoing. */
+function sharedPause(toggle: () => void): PlayerPause {
+  let done = false;
+  return {
+    one: () => {
+      done = true;
+      queueMicrotask(() => { done = false; });
+      toggle();
+    },
+    two: () => { if (!done) toggle(); },
+  };
+}
+
 /** Player 1's keyboard and pad; pause, mute and cheats route through the context. */
-function createPlayerOne(ctx: ArenaInputContext, seat: Seat, dialog: PauseDialog): KeyboardAgent {
+function createPlayerOne(ctx: ArenaInputContext, seat: Seat, dialog: PauseDialog, pause: PlayerPause): KeyboardAgent {
   const { launch, view, arcade } = ctx;
   return new KeyboardAgent({
     capturable: () => true,
@@ -190,7 +208,7 @@ function createPlayerOne(ctx: ArenaInputContext, seat: Seat, dialog: PauseDialog
     onSwap: (swaps) => { ctx.swapNotice()?.noteSwap(swaps); },
     onAction: (bits) => { ctx.swapNotice()?.noteAction(bits); },
     onEffect: (e) => {
-      if (e === 'pause') ctx.togglePause();
+      if (e === 'pause') pause.one();
       else if (e === 'mute') ctx.audio()?.audio.handleInputEffect({ kind: 'toggleMute' });
       else ctx.cheat(CHEAT_KEYS[e]);
     },
@@ -216,7 +234,7 @@ function createPause(ctx: ArenaInputContext, seats: readonly PauseKeysSeat[]): P
  * Player 2: its own keys and the second pad. Its pad's Start pauses too; the keyboard shortcuts (pause, mute) and the cheats
  * stay Player 1's. A refused press gets Player 2's own line.
  */
-function createSecondPlayer(ctx: ArenaInputContext, seat: Seat, dialog: PauseDialog): KeyboardAgent {
+function createSecondPlayer(ctx: ArenaInputContext, seat: Seat, dialog: PauseDialog, pause: PlayerPause): KeyboardAgent {
   const { view, arcade } = ctx;
   return new KeyboardAgent({
     capturable: () => true,
@@ -225,7 +243,7 @@ function createSecondPlayer(ctx: ArenaInputContext, seat: Seat, dialog: PauseDia
     onKeyUse: () => { seat.names.usedKey(); },
     dialogOpen: () => dialog.isOpen,
     keyEffects: false,
-    onEffect: (e) => { if (e === 'pause') ctx.togglePause(); },
+    onEffect: (e) => { if (e === 'pause') pause.two(); },
     cheatsEnabled: false,
     arcade,
     // As Player 1: a swap sent on a tick where the game clock stood still is sent again on the next one.
@@ -277,7 +295,8 @@ export function mountArenaInput(ctx: ArenaInputContext): ArenaInput {
   const pauseDialog = createPause(ctx, playing);
   const one = createSeat(0, pads, ctx.arcade, local2, () => keyboard.holdsKey());
   const two = createSeat(1, pads, ctx.arcade, local2);
-  const keyboard = createPlayerOne(ctx, one, pauseDialog);
+  const pause = sharedPause(ctx.togglePause);
+  const keyboard = createPlayerOne(ctx, one, pauseDialog, pause);
   const tester = launch.tester;
   if (tester) {
     cleanups.push(
@@ -294,7 +313,7 @@ export function mountArenaInput(ctx: ArenaInputContext): ArenaInput {
   announcer.say(ctx.online ? MATCH_START_ONLINE : MATCH_START);
   let second: KeyboardAgent | undefined;
   if (launch.local2) {
-    second = createSecondPlayer(ctx, two, pauseDialog);
+    second = createSecondPlayer(ctx, two, pauseDialog, pause);
     cleanups.push(second.attach(counted(window)));
   }
   playing.push({ team: ctx.side ?? 0, bindings: () => keyboard.currentBindings(), byPad: one.byPad });
