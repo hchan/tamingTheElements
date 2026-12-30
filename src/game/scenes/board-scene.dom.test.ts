@@ -219,6 +219,30 @@ describe('Board scene', () => {
     expect(m.run.fights).toBe(1);
   });
 
+  it.each([
+    ['the connection is up', true, 'Part of the game did not load. Reload the page to fix it.'],
+    ['the browser is offline', false, 'Part of the game did not load. Your connection is down. Reload the page when it is back.'],
+  ])('asks for a reload, not another try, when the fight code does not load and %s', async (_when, online, said) => {
+    localStorage.clear();
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online);
+    const { scene, emit, press } = make();
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    scene.fightRunner = () => Promise.reject(new TypeError('Failed to fetch dynamically imported module: /assets/arcade-setup.js'));
+    scene.create(newBoardRun(1));
+    const m = (scene as unknown as { model: BoardFrameModel }).model;
+    const { piece, targets } = contestFor(m.run);
+    m.cursor = { ...m.cursor, x: targets[0]?.x ?? 0, y: targets[0]?.y ?? 0, selected: piece.id, targets };
+    press('Enter');
+    scene.update(0);
+    emit.mockClear();
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(emit).toHaveBeenCalledWith('board-line', said);
+    err.mockRestore();
+    vi.restoreAllMocks();
+  });
+
   it('logs, announces and clears the contest when the fight runner rejects, without re-running it', async () => {
     localStorage.clear();
     const { scene, emit, press } = make();
