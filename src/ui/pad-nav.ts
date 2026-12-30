@@ -1,7 +1,8 @@
 /**
  * Menus by gamepad (standard mapping): D-pad or left stick moves focus (left and right change a radio group, slider or list),
  * Up and Down also scroll a long page (`pad-scroll.ts`),
- * A activates, B is Escape, LB and RB step through the controls with the hero grid counted as one. It stands down while
+ * A activates, B is Escape, LB and RB step through the controls with the hero grid counted as one (the
+ * picker's Details and assist chips stay controls of their own). It stands down while
  * something else reads the pad (a fight, the Board, a button capture); on the hero picker `pick-input.ts` keeps D-pad, A and B
  * until focus leaves the grid. Start is never read here.
  * The menus follow whichever pad has a button pressed, which then stays Player 1's (`platform/input/pad-hand.ts`).
@@ -24,6 +25,9 @@ export const SETTLE_MS = 500;
 export const PAD_PRESS_EVENT = 'tte:padpress';
 
 const ROSTER = '.rosterPick';
+/** Inside the picker but no part of the grid: the pad's cursor cannot get there, so LB and RB must, and A works them. */
+const BESIDE_GRID = '.heroDetails *, .tsAssistPick';
+const inGrid = (el: Element): boolean => el.closest(ROSTER) !== null && !el.matches(BESIDE_GRID);
 const MOVES = ['up', 'down', 'left', 'right', 'lb', 'rb'] as const;
 type Move = (typeof MOVES)[number];
 type Name = Move | 'a' | 'b';
@@ -93,18 +97,18 @@ const isControl = (el: Element | null): el is HTMLElement =>
 /** True when focus is on a control outside the hero picker, so the picker leaves player 1's D-pad, A, B and Y alone. */
 export function padOnOtherControls(doc: Document = document): boolean {
   const a = doc.activeElement;
-  return isControl(a) && a.closest(ROSTER) === null && doc.querySelector(ROSTER) !== null;
+  return isControl(a) && !inGrid(a) && doc.querySelector(ROSTER) !== null;
 }
 
 const gridOwns = (root: HTMLElement): boolean =>
-  !padOnOtherControls(root.ownerDocument) && tabStops(root).some((e) => e.closest(ROSTER) !== null);
+  !padOnOtherControls(root.ownerDocument) && tabStops(root).some(inGrid);
 
-/** The tab stops, with the whole hero picker (grid and team stacks) standing as one. */
+/** The tab stops, with the hero grid and team stacks standing as one (what is `BESIDE_GRID` keeps its own). */
 function stopsOf(root: HTMLElement, active: Element | null): HTMLElement[] {
   const all = tabStops(root);
-  const grid = all.filter((e) => e.closest(ROSTER) !== null);
+  const grid = all.filter(inGrid);
   const entry = grid.find((e) => e === active) ?? grid.find((e) => e.matches('.vsCursor1')) ?? grid.find((e) => e.matches('.heroTile')) ?? grid[0];
-  return all.filter((e) => e === entry || e.closest(ROSTER) === null);
+  return all.filter((e) => e === entry || !inGrid(e));
 }
 
 function show(el: HTMLElement): void {
