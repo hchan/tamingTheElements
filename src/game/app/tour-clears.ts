@@ -8,9 +8,9 @@ import { el } from '@ui/dom';
 import { titleForTourClears } from '@ui/screens/titles';
 import { createSaveStore } from '../platform/storage/create-save-store';
 import { createTesterStore, tester } from '../platform/tester/session';
-import { readStoredJson, safeLocalStorage } from '../platform/storage/local-save-store';
-import { isRecord, type Rebase, type SaveStore, type StorageAdapter } from '../platform/storage/save-store';
-import { forgetStored, heldText, writeOrHold } from './held-storage';
+import { safeLocalStorage } from '../platform/storage/local-save-store';
+import { type Rebase, type SaveStore } from '../platform/storage/save-store';
+import { dropNotes, hasNote, mergeNotes, newNoteId, putNote, readNotes, removeNote, type Marks, type Note } from './tour-clear-notes';
 
 /** The player's real save (IndexedDB, mirrored to localStorage), as the rest of the app uses it. */
 function defaultStore(): SaveStore {
@@ -33,100 +33,88 @@ async function countThrowaway(): Promise<number | null> {
 }
 
 /**
- * A win whose count has not reached the save. The run is stored at once but the save is async and may be refused, so the
- * win is noted synchronously first and stays noted until a write takes it: the next visit to the World Tour tries again.
- * `from` is the count a write in flight started from (null when none can have landed), so one that landed before a reload
- * is not added twice. `game` is the save's `createdTime`: a win is never added to another game.
+ * A win is noted (`tour-clear-notes`) synchronously before its write: the run is stored at once but the save is async and
+ * may be refused, so it stays noted until a write takes it and the next visit to the World Tour tries again.
  */
-const PENDING_KEY = 'tte.pendingTourClear';
-type Marks = StorageAdapter | undefined;
-
-interface Note {
-  readonly from: number | null;
-  readonly wins: number;
-  readonly game?: number | undefined;
-  /** A write was refused or never made: the wins are owed, not on their way (another tab's may be). */
-  readonly refused?: boolean;
-}
-
-/** A note storage refuses is held by the page. */
-function writeNote(marks: Marks, note: Note): void {
-  writeOrHold(marks, PENDING_KEY, JSON.stringify(note));
-}
-
-function readNote(marks: Marks): Note | undefined {
-  const held = heldText(marks, PENDING_KEY);
-  const noted = readStoredJson(held === undefined ? marks : { getItem: () => held }, PENDING_KEY);
-  if (!isRecord(noted)) return undefined;
-  // Only a note as written counts: a damaged one must not add a clear.
-  const { from, wins = 1, game, refused } = noted;
-  if (from !== null && typeof from !== 'number') return undefined;
-  if (typeof wins !== 'number' || !Number.isSafeInteger(wins) || wins < 1) return undefined;
-  return { from, wins, game: typeof game === 'number' ? game : undefined, refused: refused === true };
-}
 
 /** Forgets the noted wins: they are saved, or their game is gone. */
 export function dropPendingTourClear(marks: Marks = safeLocalStorage()): void {
-  forgetStored(marks, PENDING_KEY);
+  dropNotes(marks);
 }
 
 /** Whether `note` may still be added to `save`: the same game, and no write of it can have landed. */
 const owedTo = (note: Note, save: SaveV2): boolean =>
-  (note.game === undefined || note.game === save.createdTime) && (note.from === null || note.from === save.tourClears);
+  (note.game === undefined || note.game === save.createdTime) && (note.refused === true || note.from === null || note.from === save.tourClears);
 
 /**
- * Writes `wins` over `loaded`; null when refused, and then they stay noted. `retry` adds only while the count is still
- * the one read: the other tab, or a write still in flight, may have added them.
+ * Writes the noted wins over `loaded`; null when refused, and then they stay noted. `retry` adds only while the count is
+ * still the one read: the other tab, or a write still in flight, may have added them. Nothing is added once the other tab
+ * has taken the entry.
  */
-async function writeWins(store: SaveStore, marks: Marks, loaded: SaveV2, wins: number, retry: boolean): Promise<number | null> {
+async function writeWins(store: SaveStore, marks: Marks, loaded: SaveV2, note: Note, retry: boolean): Promise<number | null> {
   const game = loaded.createdTime;
   const read = loaded.tourClears;
+  const { id, wins } = note;
+  let kept = putNote(marks, { ...note, game });
+  const found = { taken: false, skipped: false };
   // Added to the count as stored when it is written: the other tab may have added one since the read.
   const add: Rebase = (latest) => {
-    if (latest.createdTime !== game || (retry && latest.tourClears !== read)) return latest;
-    writeNote(marks, { from: latest.tourClears, wins, game });
+    found.taken = kept && !hasNote(marks, id);
+    found.skipped = retry && latest.tourClears !== read;
+    if (latest.createdTime !== game || found.taken || found.skipped) return latest;
+    kept = putNote(marks, { id, from: latest.tourClears, wins, game });
     return { ...latest, tourClears: latest.tourClears + wins };
   };
   const saved = await store.save(add(loaded), add).catch(() => undefined);
   if (!saved?.ok) {
-    writeNote(marks, { from: null, wins, game, refused: true });
+    // A retry marks only what is still there; the win's own write knows it is owed, even if the entry was given up.
+    // A retry that found the count moved may have overlapped a write that landed unheard: it leaves the mark as it was.
+    // `from` is kept: full storage takes a mark that does not grow the text.
+    const now = readNotes(marks).find((n) => n.id === id);
+    const refused = !found.skipped || note.refused === true || now?.refused === true;
+    if (retry ? now : !found.taken) putNote(marks, { id, from: read, wins, game, refused });
     return null;
   }
-  dropPendingTourClear(marks);
+  if (!found.skipped) removeNote(marks, id);
   return saved.value.tourClears;
 }
 
 /** Adds one clear to the saved counter; resolves to the new count, or null when the save could not be read or written. */
 export async function recordTourClear(store: SaveStore = defaultStore(), marks: Marks = safeLocalStorage()): Promise<number | null> {
   if (tester.usesThrowawaySlot()) return countThrowaway();
-  const noted = readNote(marks);
-  const earlier = noted?.refused ? noted : undefined; // owed wins are written with this one
-  const mine: Note = { from: null, wins: (earlier?.wins ?? 0) + 1, game: earlier?.game };
-  writeNote(marks, mine); // before the first await: the caller stores the run next
+  const mine: Note = { id: newNoteId(), from: null, wins: 1 };
+  const kept = putNote(marks, mine); // before the first await: the caller stores the run next
   try {
     const loaded = await store.load();
     if (loaded.ok) {
-      const owed = earlier && owedTo(earlier, loaded.value) ? earlier.wins : 0;
-      return await writeWins(store, marks, loaded.value, owed + 1, false);
+      if (kept && !hasNote(marks, mine.id)) return loaded.value.tourClears; // the other tab wrote it
+      // Owed wins are written with this one; those of another game are forgotten.
+      const owed = readNotes(marks).filter((n) => n.refused && n.id !== mine.id);
+      for (const n of owed) if (!owedTo(n, loaded.value)) removeNote(marks, n.id);
+      const all = mergeNotes(marks, mine, owed.filter((n) => owedTo(n, loaded.value)));
+      return await writeWins(store, marks, loaded.value, all, false);
     }
   } catch {
     // unread: owed, as below
   }
-  writeNote(marks, { ...mine, refused: true });
+  putNote(marks, { ...mine, refused: true });
   return null;
 }
 
 async function finishNoted(store: SaveStore, marks: Marks): Promise<number | null> {
   try {
-    const loaded = await store.load();
-    if (!loaded.ok) return null;
-    // Read again: a write that was still in flight may have finished meanwhile.
-    const note = readNote(marks);
-    if (!note || !owedTo(note, loaded.value)) {
-      dropPendingTourClear(marks);
-      return loaded.value.tourClears;
+    let count: number | null = null;
+    for (const { id } of readNotes(marks)) {
+      const loaded = await store.load();
+      if (!loaded.ok) return null;
+      count = loaded.value.tourClears;
+      // Read again: a write that was still in flight may have finished meanwhile.
+      const note = readNotes(marks).find((n) => n.id === id);
+      if (!note) continue;
+      if (!owedTo(note, loaded.value)) removeNote(marks, id);
+      else if ((count = await writeWins(store, marks, loaded.value, note, true)) === null) return null;
     }
-    return await writeWins(store, marks, loaded.value, note.wins, true);
+    return count;
   } catch {
     return null;
   }
@@ -134,7 +122,7 @@ async function finishNoted(store: SaveStore, marks: Marks): Promise<number | nul
 
 /** Writes wins not yet counted; undefined when there are none (nothing to wait for or report). */
 export function finishPendingTourClear(store: SaveStore = defaultStore(), marks: Marks = safeLocalStorage()): Promise<number | null> | undefined {
-  return readNote(marks) ? finishNoted(store, marks) : undefined;
+  return readNotes(marks).length > 0 ? finishNoted(store, marks) : undefined;
 }
 
 async function loadTourClears(): Promise<number | null> {
