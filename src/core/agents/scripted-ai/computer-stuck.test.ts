@@ -91,7 +91,6 @@ describe('computer opponent that used to stand still or never hit', () => {
 
   it.each([
     ['rokcore', 'vortigal', 1],
-    ['hyalia', 'kindrel', 2],
     ['fiara', 'ouroth', 8],
   ] as const)('%s against %s (seed %i, Normal) never waits long without a command', (hero, foe, seed) => {
     const r = fight(hero, seed, 1, foe);

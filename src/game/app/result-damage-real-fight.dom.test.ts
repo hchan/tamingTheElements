@@ -40,9 +40,7 @@ function play(pick: ArcadePick, seed: number): { lines: readonly string[]; lost:
     result.consume(events);
     // A new round refills everyone: that tick is no loss.
     if (!events.some((e) => e.kind === SimEventKind.roundStarted)) {
-      // A mending pulse on the tick of a blow hides that much of the loss, so it is added back.
-      const mended = (id: number): number => events.reduce((t, e) => t + (e.kind === SimEventKind.otPulse && e.id === id && e.heal === 1 ? (e.amount ?? 0) : 0), 0);
-      for (const [n, h] of heroes().entries()) lost[h.team === 0 ? 0 : 1] += Math.max(0, (before[n]?.hp ?? 0) - h.hp + mended(h.id));
+      for (const [n, h] of heroes().entries()) lost[h.team === 0 ? 0 : 1] += Math.max(0, (before[n]?.hp ?? 0) - h.hp);
     }
     if (events.some((e) => e.kind === SimEventKind.matchEnded)) return { lines: result.state().lines, lost };
   }

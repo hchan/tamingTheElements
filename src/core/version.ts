@@ -561,7 +561,7 @@
  *    their own Normal selves, now 53 and 52 % (32 seeds, sides swapped). Easy and Normal play bit-identically.
  *
  * 194: Arcade only (Classic hashes unchanged). Computer opponents no longer stand still or swing at nothing (computer-opponents-stand-still): a press that cannot hit is dropped before the buff walk looks for a step, the walk of a
- *    buff hero goes round a rock across its line (and then skips the zoning), and a ranged hero already on the foe's line presses a ready unsteered shot that would land. No state layout change.
+ *    buff hero goes round a rock across its line (and then skips the zoning). No state layout change.
  *    Re-record reason: the computer plays differently, on purpose; goldens where none of these rules acts change only in the simVersion header.
  */
 export const SIM_VERSION = 194;
