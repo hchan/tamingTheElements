@@ -249,6 +249,7 @@ async function takeMirrorChange(d: Db, mirror: StorageAdapter | undefined): Prom
   const copy = readMirror(mirror);
   if (change !== 'cleared' && !copy) return;
   const tx = d.transaction(['saves', 'backups', 'meta'], 'readwrite');
+  tx.done.catch(() => undefined); // an abort is reported by the failing request
   const saves = tx.objectStore('saves');
   const backups = tx.objectStore('backups');
   const meta = tx.objectStore('meta');
@@ -299,6 +300,19 @@ async function readStored(
   const backup = await findNewestGoodCopy(d, mirror, repaired?.save.savedAt);
   if (backup) return restoreBackup(d, backup, mirror, say, raw);
   return repaired ? useRepaired(d, repaired, mirror, say, raw) : m;
+}
+
+/** `readStored`, after the database has taken a change made while it was refused. */
+async function readLive(d: Db, mirror: StorageAdapter | undefined, say: (m: string) => void): Promise<Result<SaveV2> | undefined> {
+  try {
+    await takeMirrorChange(d, mirror);
+  } catch (e) {
+    // No room for that change: the copy that holds it is still the save.
+    const copy = readMirror(mirror);
+    if (!copy) throw e;
+    return { ok: true, value: copy };
+  }
+  return readStored(d, mirror, say);
 }
 
 /**
@@ -368,6 +382,7 @@ export function createIdbSaveStore(
   const persist = async (state: SaveV2, rebase?: Rebase): Promise<SaveV2> => {
     const d = await upToDate();
     const tx = d.transaction(['saves', 'backups', 'meta'], 'readwrite');
+    tx.done.catch(() => undefined); // as above
     // A record nothing can read (Start a new save, or an import) is set aside: it is never the only copy that is lost.
     const old = await tx.objectStore('saves').get(SLOT);
     const readable = isRecord(old) ? migrate(old) : undefined;
@@ -387,14 +402,15 @@ export function createIdbSaveStore(
     return stamped;
   };
 
-  const current = async (): Promise<Result<SaveV2> | undefined> => readStored(await upToDate(), mirror, say);
+  const current = async (): Promise<Result<SaveV2> | undefined> => readLive(await db(), mirror, say);
 
   /** First run: import whatever localStorage holds (migrating v0, backing it up raw). */
   const importFromMirror = async (): Promise<Result<SaveV2>> => {
     if (!local || mirror?.getItem(SAVE_KEY) == null) return { ok: true, value: newEmptyState() };
     const r = await local.load();
     if (!r.ok) return r;
-    return { ok: true, value: await persist(r.value) };
+    // A database that cannot take it (full) must not hide it: the next save tries again, and says when it fails.
+    return { ok: true, value: await persist(r.value).catch(() => r.value) };
   };
 
   return {
