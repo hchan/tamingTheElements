@@ -19,8 +19,8 @@ interface Row {
 }
 
 const load = (files: string): Row[] => files.split(',').flatMap((file) => JSON.parse(readFileSync(file, 'utf8')) as Row[]);
-const [beforeFile, afterFile] = process.argv.slice(2);
-if (beforeFile === undefined || afterFile === undefined) {
+const [beforeFile, afterFile, ...extra] = process.argv.slice(2);
+if (beforeFile === undefined || afterFile === undefined || extra.length > 0) {
   console.error('usage: tour-real-fights-compare before.json after.json');
   process.exit(2);
 }

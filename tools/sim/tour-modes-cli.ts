@@ -39,8 +39,10 @@ const row = (label: string, cells: readonly string[]): void => {
 };
 
 function daily(): void {
-  const from = Date.parse(opts.get('from') ?? '2026-12-27');
-  if (Number.isNaN(from)) usage('bad --from date');
+  const text = opts.get('from') ?? '2026-12-27';
+  const from = Date.parse(text);
+  // Date.parse rolls 02-30 over into March, so the date must read back as written.
+  if (Number.isNaN(from) || new Date(from).toISOString().slice(0, 10) !== text) usage('bad --from date');
   for (let d = 0; d < int('dates', 14); d++) {
     const date = new Date(from + d * 86_400_000).toISOString().slice(0, 10);
     row(`${date} ${dailyTwist(date).id}`, players.map((player) => {
