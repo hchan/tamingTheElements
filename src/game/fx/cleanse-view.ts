@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { SimEventKind, type RenderCharacter, type RenderView, type SimEvent } from '@core/index';
+import { EntityFlag, SimEventKind, type RenderCharacter, type RenderView, type SimEvent } from '@core/index';
 import { mute } from './grim-fx';
 import { BLEND_ADD } from './blend';
 import { CLEANSE_TICKS, CleanseFx, CleanseShape, cleanseParts, elementOfCleanse, parts } from './cleanse-fx';
@@ -100,7 +100,7 @@ export function mountCleanseView(arena: Phaser.Scene, view: RenderView, prefs: (
     if (fx.live.length === 0) return;
     view.forEachCharacter((c: RenderCharacter) => {
       const e = fx.live.find((x) => x.id === c.id);
-      if (!e) return;
+      if (!e || (c.flags & (EntityFlag.benched | EntityFlag.dead)) !== 0) return; // tagged out or K.O. mid-effect: nothing stands there
       const age = now - e.born;
       const n = cleanseParts(e.element, c, age, reduced, c.id);
       paint(g, u, n);
