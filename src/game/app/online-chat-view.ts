@@ -112,11 +112,13 @@ function bindEnterSend(input: HTMLInputElement, doSend: () => void): void {
 }
 
 /** Typing must never reach the keyboard agent, fullscreen, pause or menu keys (they listen on window). */
-function isolateDockKeys(dock: HTMLElement, onEscape: () => void): void {
+function isolateDockKeys(dock: HTMLElement, isOpen: () => boolean, onEscape: () => void): void {
   const stop = (e: Event): void => {
     e.stopPropagation();
   };
   dock.addEventListener('keydown', (e) => {
+    // Outside a fight a closed dock has nothing to close: Escape (pad B too) is the screen's Back.
+    if (e.key === 'Escape' && dock.dataset['live'] === undefined && !isOpen()) return;
     stop(e);
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -210,7 +212,8 @@ export function createChatView(): ChatView {
       unread = 0;
       renderUnread();
       log.scrollTop = log.scrollHeight;
-    } else blurIfInDock();
+    } else if (dock.dataset['live'] !== undefined) blurIfInDock();
+    else if (dock.contains(document.activeElement)) toggle.focus();
   };
   const doSend = (): void => {
     renderCount(); // a grammar checker or text expander may write the box with no `input` event
@@ -234,7 +237,7 @@ export function createChatView(): ChatView {
   // jsdom-style click() on a checkbox fires change; keep a click fallback out of the way.
   bindEnterSend(input, doSend);
   keepFocusOnPress(dock, filter);
-  isolateDockKeys(dock, () => { setOpen(false); });
+  isolateDockKeys(dock, () => open, () => { setOpen(false); });
 
   return {
     root: dock,

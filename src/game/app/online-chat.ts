@@ -242,6 +242,7 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
     show(s) {
       const fightStarts = s === 'playing' && state !== 'playing';
       state = s;
+      view.root.toggleAttribute('data-live', s === 'playing'); // the dock's keys are the fight's
       updateInput();
       refreshDock();
       if (fightStarts) leaveDock(view, true);
