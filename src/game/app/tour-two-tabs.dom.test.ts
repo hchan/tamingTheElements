@@ -122,6 +122,16 @@ describe('World Tour in a tab left behind', () => {
     expect($('tourResume').textContent).toContain(stageOf(6));
   });
 
+  it('Back from Challenges shows the run as the other tab left it, not as it was on arriving', () => {
+    otherTabSaves(FIRST);
+    mount();
+    $('tourChallenges').click();
+    otherTabSaves(AHEAD);
+    $('tourChallengesBack').click();
+    expect($('tourResume').textContent).toContain(stageOf(6));
+    expect(stored()?.stage).toBe(5);
+  });
+
   it('a run the other tab forgot is not brought back', () => {
     otherTabSaves(FIRST);
     mount();
