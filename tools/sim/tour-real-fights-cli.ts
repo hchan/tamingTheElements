@@ -17,7 +17,7 @@ const { CLIMB_RUNGS } = await import('../../src/game/app/climb-model');
 const { ARCADE_RACES } = await import('../../src/game/app/arcade-pick');
 const { survivalPick } = await import('../../src/game/app/arcade-survival');
 const { survivalAdvance } = await import('../../src/game/app/survival-run');
-const { TOUR_STAGES } = await import('../../src/game/app/tour-model');
+const { TOUR_CONTINUES, TOUR_STAGES } = await import('../../src/game/app/tour-model');
 const { PLAYERS, TEAMS, playFight, playStage, playTour, runFor, stageLife } = await import('./tour-real-fights');
 const { dailyDate, parseCurve, summarizeFights } = await import('./tour-real-fights-stats');
 
@@ -37,9 +37,9 @@ let curveText: string | undefined;
 let retry = 0;
 for (const flag of flags) {
   const [name, value = ''] = flag.split('=');
-  if (name === '--stages') stages = value.split(',').map((v) => parseIntArg(v, 'stage', { min: 1, fail: usage }));
+  if (name === '--stages') stages = value.split(',').map((v) => parseIntArg(v, 'stage', { min: 1, max: TOUR_STAGES, fail: usage }));
   else if (name === '--curve') curveText = value;
-  else if (name === '--retry') retry = parseIntArg(value, 'retry', { min: 0, fail: usage });
+  else if (name === '--retry') retry = parseIntArg(value, 'retry', { min: 0, max: TOUR_CONTINUES, fail: usage });
   else if (name === '--players') {
     players = value.split(',').map((v) => PLAYERS.find((k) => k === v) ?? usage(`unknown player "${v}"`));
   } else usage(`unknown flag "${flag}"`);

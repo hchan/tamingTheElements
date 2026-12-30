@@ -134,6 +134,7 @@ describe('pick-input pads', () => {
     const p0 = mkPad();
     const p1 = mkPad();
     pads = [p0, p1];
+    frame();
     press(p0, 0, true);
     press(p1, 1, true);
     frame();
@@ -162,9 +163,23 @@ describe('pick-input pads', () => {
     frame();
     expect(calls).toEqual(['pick0']);
   });
+  it.each([['A', 0], ['B', 1], ['Y', 3], ['Start', 9], ['D-pad', 15]])('%s held on a pad first listed while the picker is up does nothing until pressed again', (_, button) => {
+    const late = mkPad();
+    press(late, button, true);
+    pads = [mkPad(), late];
+    frame();
+    frame();
+    expect(calls).toEqual([]);
+    press(late, button, false);
+    frame();
+    press(late, button, true);
+    frame();
+    expect(calls).toHaveLength(1);
+  });
   it('D-pad, stick, Y and Start', () => {
     const p = mkPad();
     pads = [p, null];
+    frame();
     press(p, 12, true);
     frame();
     press(p, 12, false);
@@ -182,6 +197,7 @@ describe('pick-input pads', () => {
   it('slots count connected pads like the match: [null, padA] makes A be P1', () => {
     const p = mkPad();
     pads = [null, p];
+    frame();
     press(p, 0, true);
     frame();
     frame();

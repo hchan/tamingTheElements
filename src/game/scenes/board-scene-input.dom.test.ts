@@ -160,6 +160,7 @@ describe('Board D-pad', () => {
   it('moves the cursor like the stick, with the same repeat', () => {
     const m = started();
     const x = m.model.cursor.x;
+    m.scene.update(-16); // the pad at rest at its first reading
     pad(14);
     m.scene.update(0);
     m.scene.update(100);

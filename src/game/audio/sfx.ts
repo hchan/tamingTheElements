@@ -45,7 +45,7 @@ export interface SfxDeps {
 
 /** A sound that outlives the screen that started it: one at a time, at the effects volume. */
 export interface TailPlayer {
-  /** False when there is no context yet (no gesture, no Web Audio), so the caller plays it itself. */
+  /** False when there is no running context (no gesture, no Web Audio, held), so the caller plays it itself. */
   readonly play: (buffer: unknown) => boolean;
   readonly stop: () => void;
 }
@@ -124,12 +124,14 @@ export function createSfx(deps: SfxDeps): Sfx {
   for (const [t, l] of watched) deps.page?.addEventListener(t, l);
   /** Safari can suspend or interrupt the context after unlock (tab switch); nothing else would resume it. */
   const wake = (): void => { if (ctx && (ctx as { state?: string }).state !== 'running') resume(false); };
+  /** Not running (no user activation yet, or interrupted): a source started now would wait and burst later. */
+  const held = (): boolean => ((ctx as { state?: string } | undefined)?.state ?? 'running') !== 'running';
   const play = (kind: SfxKind, element: Element): void => {
     if (away) return;
     wake();
     if (sampleFailures === 1 && ctx) { sampleFailures++; loadSamples(ctx); }
     if (!synth && !sampler) return;
-    if (muted()) return;
+    if (held() || muted()) return;
     const volume = readVolumes(deps.storage).sfx;
     if (sampler?.play(kind, element, volume)) return;
     synth?.play(kind, element, volume);
@@ -143,6 +145,7 @@ export function createSfx(deps: SfxDeps): Sfx {
       wake();
       stopTail();
       if (away || muted()) return true;
+      if (held()) return false;
       const source = ctx.createBufferSource();
       const gain = ctx.createGain();
       gain.gain.value = readVolumes(deps.storage).sfx;
