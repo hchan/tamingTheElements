@@ -4,6 +4,11 @@ import { runTool } from './tool-cli-run';
 describe('tour-modes-cli', () => {
   it.each([
     [['weekly'], 'unknown mode "weekly"'],
+    [[], 'unknown mode "undefined"'],
+    [['daily', '--players='], 'unknown argument "--players="'],
+    [['ladder', '--rungs=1,,2'], 'rung: expected an integer in [1,'],
+    [['ladder', '--seeds=1'], '--seeds is for survival only'],
+    [['survival', '--seeds=0'], 'seeds: expected an integer'],
     [['daily', '--players=god'], 'unknown player "god"'],
     [['daily', '--bogus=1'], 'unknown argument "--bogus=1"'],
     [['daily', '--from=soon'], 'bad --from date'],
@@ -27,5 +32,16 @@ describe('tour-modes-cli', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatch(/^2026-12-31 \S+ masher=\d+\/\d+$/);
     expect(rows[1]).toMatch(/^2027-01-01 /);
+  });
+
+  it('prints a ladder row per rung asked, and --handicap replaces the rung own handicap', () => {
+    const wins = (handicap: string): number => {
+      const r = runTool('tour-modes-cli.ts', ['ladder', '--players=masher', '--rungs=7', `--handicap=${handicap}`]);
+      expect(r.status).toBe(0);
+      const m = /^rung 7 masher=(\d+)\/\d+\n$/.exec(r.stdout);
+      expect(m, r.stdout).not.toBeNull();
+      return Number(m?.[1]);
+    };
+    expect(wins('player-up')).toBeGreaterThan(wins('enemy-up'));
   });
 });
