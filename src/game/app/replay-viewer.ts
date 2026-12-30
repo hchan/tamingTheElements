@@ -240,17 +240,30 @@ function buildShare(): ShareParts {
   return { share, paste, loadBtn, copyBtn, linkBtn };
 }
 
+/** Claims the viewer for a newly chosen replay; the answer says whether nothing was chosen since. */
+type Claim = () => () => boolean;
+
+/** So that a file or a text still being read does not replace a replay chosen after it. */
+function latestChoice(): Claim {
+  let chosen = 0;
+  return () => {
+    const mine = ++chosen;
+    return () => mine === chosen;
+  };
+}
+
 function reportInvalid(status: StatusLine, e: unknown): void {
   const message = e instanceof Error ? e.message : String(e);
   // A code file that did not load says nothing about the replay.
   status.textContent = isMissingPart(message) ? MISSING_PART_TEXT : `Invalid replay: ${message}`;
 }
 
-function wireFileInput(input: HTMLInputElement, status: StatusLine, open: Open): void {
+function wireFileInput(input: HTMLInputElement, status: StatusLine, open: Open, claim: Claim): void {
   input.addEventListener('change', () => {
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
+    const latest = claim();
     if (file.size > MAX_REPLAY_BYTES) {
       status.textContent = REPLAY_TOO_BIG;
       return;
@@ -260,37 +273,39 @@ function wireFileInput(input: HTMLInputElement, status: StatusLine, open: Open):
       .then(async (text) => {
         const { parseReplayChecked } = await retryLoad(() => import('@core/lazy-index'));
         const r = parseReplayChecked(text);
+        if (!latest()) return undefined;
         if (!r.ok) {
           status.textContent = replayTextRefusal(r.message, text, SIM_VERSION);
           return undefined;
         }
         return open(r.value);
       })
-      .catch((e: unknown) => { reportInvalid(status, e); });
+      .catch((e: unknown) => { if (latest()) reportInvalid(status, e); });
   });
 }
 
-function loadJson(json: string, status: StatusLine, open: Open): void {
+function loadJson(json: string, status: StatusLine, open: Open, latest: () => boolean): void {
   void retryLoad(() => import('@core/lazy-index'))
     .then(async ({ parseReplayChecked }) => {
       const r = parseReplayChecked(json);
+      if (!latest()) return undefined;
       if (!r.ok) {
         status.textContent = replayTextRefusal(r.message, json, SIM_VERSION);
         return undefined;
       }
       return open(r.value);
     })
-    .catch((e: unknown) => { reportInvalid(status, e); });
+    .catch((e: unknown) => { if (latest()) reportInvalid(status, e); });
 }
 
-function wireLoadText(parts: ShareParts, status: StatusLine, open: Open): void {
+function wireLoadText(parts: ShareParts, status: StatusLine, open: Open, claim: Claim): void {
   parts.loadBtn.addEventListener('click', () => {
     const decoded = decodeShareText(parts.paste.value);
     if (!decoded.ok) {
       status.textContent = decoded.message;
       return;
     }
-    loadJson(decoded.json, status, open);
+    loadJson(decoded.json, status, open, claim());
   });
 }
 
@@ -430,7 +445,7 @@ function safeOpen(status: StatusLine, open: Open, replay: ReplayFile): void {
   open(replay).catch((e: unknown) => { reportInvalid(status, e); });
 }
 
-function openInitial(ctx: ViewerCtx, open: Open): void {
+function openInitial(ctx: ViewerCtx, open: Open, claim: Claim): void {
   const first = ctx.deps.initial?.();
   if (first) {
     safeOpen(ctx.status, open, first);
@@ -438,7 +453,7 @@ function openInitial(ctx: ViewerCtx, open: Open): void {
   }
   const linked = readShareLink(ctx.deps.hash?.() ?? location.hash);
   if (linked && !linked.ok) ctx.status.textContent = linked.message;
-  else if (linked) loadJson(linked.json, ctx.status, open);
+  else if (linked) loadJson(linked.json, ctx.status, open, claim());
 }
 
 /** Loads a replay file (or a recent playtest) and plays it in the Arena, verifying the recorded hashes. */
@@ -468,20 +483,24 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
       const ctx: ViewerCtx = { deps, root, bar, status, progress, controls, inputs, view, current, life, session };
       const open: Open = (candidate) => openReplay(ctx, candidate);
 
-      wireFileInput(input, status, open);
+      const claim = latestChoice();
+      wireFileInput(input, status, open, claim);
       restart.addEventListener('click', () => {
         if (current.replay) safeOpen(status, open, current.replay);
         else status.textContent = NO_REPLAY;
       });
-      wireLoadText(shareParts, status, open);
+      wireLoadText(shareParts, status, open, claim);
       wireCopyText(shareParts, status, current);
-      openInitial(ctx, open);
+      openInitial(ctx, open, claim);
 
       void deps.replays?.list().then((saved) => {
         // Kept by an earlier build with Cheats on: opening it is only ever refused.
         const entries = saved.filter((e) => e.replay.header.cheats !== true);
         if (life.disposed || entries.length === 0) return;
-        bar.append(recentList(entries, (r) => { safeOpen(status, open, r); }));
+        bar.append(recentList(entries, (r) => {
+          claim();
+          safeOpen(status, open, r);
+        }));
       }, () => undefined);
     },
     unmount: () => {
