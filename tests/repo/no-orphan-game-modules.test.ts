@@ -111,6 +111,7 @@ const ALLOWED: Record<string, string> = {
   'src/game/fx/raster-gfx-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/fx/terrain-view-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/hud/action-bar-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/game/hud/action-bar-view-kit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/input/key-input-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/platform/memory-store-kit.ts':
     'test helper (kit/rig), imported only by tests by design',

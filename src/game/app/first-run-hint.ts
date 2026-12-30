@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { PRELOAD_READY } from '../scenes/launch';
 import { el } from '@ui/dom';
 import { ARCADE_SNAG_SLOT } from '@core/index';
-import { safeLocalStorage } from '../platform/storage/local-save-store';
+import { orPageStorage, safeLocalStorage } from '../platform/storage/local-save-store';
 import { leadAbilityNames } from './lead-names';
 import { padFirstRunLines, padFirstRunShortLine } from './pad-hints';
 import { padUsed } from '../platform/input/pad-used';
@@ -13,7 +13,7 @@ import { actionKeyOrUnbound as key, codeLabel, getBindings, type Bindings, type 
 
 export { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT };
 
-/** First-run battle hint: a short, dismissible card shown in the first battle only (flag kept in localStorage, never the save). */
+/** First-run battle hint: a short, dismissible card shown in the first battle only (flag kept in localStorage, or in the page while that is blocked or full; never the save). */
 
 /** The faded card is removed from the DOM after this long (past the 1.5 s CSS fade), so no invisible Got it stays tappable. */
 export const FIRST_RUN_REMOVE_MS = 1600;
@@ -35,7 +35,7 @@ type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 export function firstRunSeen(store: Store | undefined = safeLocalStorage()): boolean {
   try {
-    return store?.getItem(FIRST_RUN_KEY) === '1';
+    return orPageStorage(store).getItem(FIRST_RUN_KEY) === '1';
   } catch {
     return false;
   }
@@ -43,9 +43,9 @@ export function firstRunSeen(store: Store | undefined = safeLocalStorage()): boo
 
 function markSeen(store: Store | undefined): void {
   try {
-    store?.setItem(FIRST_RUN_KEY, '1');
+    orPageStorage(store).setItem(FIRST_RUN_KEY, '1');
   } catch {
-    /* private mode: the hint just shows again next time */
+    /* a refused write: held until the page goes */
   }
 }
 

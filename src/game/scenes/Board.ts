@@ -29,6 +29,7 @@ import { getPrefs } from '../platform/a11y/prefs';
 import { probeContest } from '../app/board-probe';
 import { powerBannerFrame, powerBannerSide } from '../app/board-power-banner';
 import { Announcer, createLiveRegion, isBoardCursorLine, type LiveRegion } from '../a11y/announcer';
+import { SLEPT_MS } from '../platform/wake-watch';
 
 /** The card stays at least this long before a key dismisses it, and at most this long. */
 const CARD_MIN_MS = 300;
@@ -79,6 +80,8 @@ export class Board extends Phaser.Scene {
   /** The card on screen (a fight's result, or the end of the game); input waits on it. */
   private cardText: Phaser.GameObjects.Text | undefined;
   private cardAt: number | undefined;
+  /** Wall clock at the last frame. */
+  private seenAt = 0;
   /** Plays a board fight in the Arena; replaceable in tests (`runBoardFight` is the headless one). */
   fightRunner: BoardFightRunner = arenaFightRunner(this);
   /** Split flash on a contest start: its own Graphics, the start time and the band. */
@@ -111,9 +114,10 @@ export class Board extends Phaser.Scene {
     else this.keys.up(e.code);
   };
 
-  /** Window blur: Phaser resets its own keys without a keyup, so drop ours too. */
+  /** Window blur: Phaser resets its own keys without a keyup, so drop ours too. A result card gets its full time again. */
   private readonly onBlur = (): void => {
     this.keys.blur();
+    this.cardAt = undefined;
   };
 
   /** `urgent` (a contest start, the give-up question) is spoken at once: the Board sleeps under the fight before a queued line's turn. */
@@ -232,6 +236,10 @@ export class Board extends Phaser.Scene {
       this.events.emit('board-line', this.greeting);
       this.greeting = undefined;
     }
+    // A sleep may send no event; a gap in the wall clock gives the card its full time again, as a blur does.
+    const now = Date.now();
+    if (now - this.seenAt >= SLEPT_MS) this.cardAt = undefined;
+    this.seenAt = now;
     if (this.cardText !== undefined) {
       this.cardAt ??= time;
       if (time - this.cardAt < CARD_MIN_MS) return;

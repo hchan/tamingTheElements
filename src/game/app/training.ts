@@ -352,6 +352,7 @@ export function createTrainingPage(
       clips.flush();
       session.setMode(clips.mode(panel.state().dummyMode));
       session.setInfiniteMeter(panel.state().infiniteMeter);
+      if (drills.progress().drill?.forceHitStun === true) session.setForceHitStun(true);
       panel.setAssistFrameData(assistRowFor(opts.pick ?? DEFAULT_PICK, opts.assistRules));
       panel.setTeamHyperFrameData(teamHyperRowFor(opts.pick ?? DEFAULT_PICK, opts.teamHyperRules));
       if (ghost !== 'off') applyGhost();
