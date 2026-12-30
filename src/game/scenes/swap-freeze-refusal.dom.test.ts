@@ -1,4 +1,4 @@
-import { Cmd, RoundPhase, SimEventKind, characterId as id, createMatch, createRenderView, step, type RenderArcade, type RenderView } from '@core/index';
+import { ARCADE_E, ArcadeE, Cmd, RoundPhase, SimEventKind, characterId as id, createMatch, createRenderView, step, type RenderArcade, type RenderView } from '@core/index';
 import { describe, expect, it, vi } from 'vitest';
 
 const show = vi.fn();
@@ -22,7 +22,7 @@ import { SwapFeedback } from './swap-feedback';
 const LINE = "Can't freeze the foe right now";
 
 /** A real fight: a water hero with 2 orbs or more presses Element with the foe `gap` px away. */
-function press(gap: number, hitStop = false): { casts: number; lines: unknown[] } {
+function press(gap: number, hitStop = false, early = 0): { casts: number; lines: unknown[] } {
   show.mockClear();
   const world = createMatch(arcadeSetup({ player: id('morblass'), partner: id('fiara'), partner2: id('treenoc'), enemy: id('durrok'), enemyBench: [id('pax'), id('echo')], level: 'easy' }, 1));
   const view = createRenderView(world);
@@ -34,6 +34,7 @@ function press(gap: number, hitStop = false): { casts: number; lines: unknown[] 
   s.x[me] = 100;
   s.x[foe] = 100 + gap;
   s.y[foe] = s.y[me] ?? 0;
+  if (early > 0) s.arcade[me * ARCADE_E + ArcadeE.elemReadyAt] = arcade().gameTick + early;
   let frozen = hitStop; // the press edge lands in a hit-stop
   const shown = Object.create(view, { arcade: { value: (): RenderArcade => { const a = arcade(); if (frozen) a.frozen = true; return a; } } }) as RenderView;
   const fb = new SwapFeedback({ scene: { time: { now: 0 } } as never, view: () => shown, audio: () => undefined, announcer: () => undefined, inputDelay: () => 0 });
@@ -55,6 +56,10 @@ describe('a Freeze press with no foe to freeze', () => {
 
   it('says so for a press made in a hit-stop', () => {
     expect(press(900, true)).toEqual({ casts: 0, lines: [LINE] });
+  });
+
+  it.each([false, true])('says so for a press held until the cooldown ends (hit-stop %s)', (hitStop) => {
+    expect(press(900, hitStop, 4)).toEqual({ casts: 0, lines: [LINE] });
   });
 
   it('says nothing when the Freeze lands', () => {
