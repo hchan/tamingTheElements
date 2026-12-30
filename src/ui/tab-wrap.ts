@@ -14,9 +14,11 @@ function reachable(el: HTMLElement, root: HTMLElement): boolean {
   if (Number(el.getAttribute('tabindex') ?? 0) < 0 || el.closest('[hidden], [inert]') !== null) return false;
   if (!shown(el)) return false;
   if ((el as HTMLButtonElement).disabled || el.closest('fieldset[disabled]') !== null) return false;
-  const closed = el.closest('details:not([open])');
-  // A closed section only exposes its own summary.
-  return closed === null || !root.contains(closed) || el.parentElement === closed && el.tagName === 'SUMMARY';
+  // A closed section only exposes its own summary, and nothing when it is itself inside a closed one.
+  for (let closed = el.closest('details:not([open])'); closed && root.contains(closed); closed = closed.parentElement?.closest('details:not([open])') ?? null) {
+    if (el.parentElement !== closed || el.tagName !== 'SUMMARY') return false;
+  }
+  return true;
 }
 
 /** The tab stops under `root`, in DOM order (`selector` narrows them). */
