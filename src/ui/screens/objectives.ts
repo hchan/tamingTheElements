@@ -157,6 +157,7 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
         if (view.canAdvance && save !== null) {
           const btn = el('button', 'menuButton clickable', view.advanceLabel);
           btn.type = 'button';
+          btn.id = 'beginChapter'; // a redraw for another tab's save finds the keyboard's place by id
           const saveStatus = el('p', 'saveStatus');
           saveStatus.id = 'saveStatus';
           saveStatus.setAttribute('role', 'status');
