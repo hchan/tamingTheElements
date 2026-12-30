@@ -138,7 +138,8 @@ export async function startQuickArena(h: QuickHost, g: number, s: MatchSetup | u
       rep.update(sess);
       freeze(st, sess);
       // Our own concede is the leaving screen's to record: a page the browser keeps and shows again would count it twice.
-      if (st === 'forfeit' && sess.forfeitReason !== 'conceded') h.rank(g, m, sess.winner);
+      // Heard nothing from them: the fight never ran on the other side, so the no-winner timeout is no draw.
+      if (st === 'forfeit' && sess.forfeitReason !== 'conceded' && sess.stats.packetsReceived > 0) h.rank(g, m, sess.winner);
       if (applyArenaStatus({ st, sess, rep, matchId: m.matchId, view: h.view, set: h.set }).stopped) h.stoppedMatch = m.matchId;
     },
     onStopped: () => {

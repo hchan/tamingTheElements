@@ -149,6 +149,18 @@ describe('Online record: leaving a running fight', () => {
   });
 });
 
+describe('Online record: a fight the other side never started', () => {
+  it('the no-winner timeout is not counted as a draw', async () => {
+    const start = await seedAbove();
+    const { w, a } = await fighting(true);
+    await w.until('the start timeout', () => a.can('quickAgain'), 60_000);
+    expect(a.arena?.session.forfeitReason).toBe('timeout');
+    expect(a.arena?.session.stats.packetsReceived).toBe(0);
+    expect(await ladder()).toEqual(start);
+    w.dispose();
+  });
+});
+
 describe('Online record: a decided fight', () => {
   it.each([
     { name: 'goes before the result screen', leaves: true },
