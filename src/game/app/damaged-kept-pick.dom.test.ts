@@ -85,5 +85,5 @@ describe('damaged stored picks', () => {
       document.body.replaceChildren();
     }
     expect([...failures]).toEqual([]);
-  }, 120_000);
+  });
 });

@@ -43,5 +43,5 @@ describe('a stored pick with a word no dropdown offers', () => {
     mode?.dispatchEvent(new Event('change', { bubbles: true }));
     expect(bad).toEqual([]);
     versus.unmountArcade();
-  }, 60_000);
+  });
 });
