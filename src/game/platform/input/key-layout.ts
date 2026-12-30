@@ -21,6 +21,12 @@ export function layoutLabel(code: string): string | undefined {
   return undefined;
 }
 
+/** The `code` of the key that types this letter, as far as learnt; else the US one. */
+export function codeThatTypes(letter: string): string {
+  for (const [code, label] of printed) if (label === letter && code.startsWith('Key')) return code;
+  return `Key${letter}`;
+}
+
 /** Records that the key `code` types `char`; true when that changed its name. */
 function learn(code: string, char: unknown): boolean {
   if (typeof char !== 'string' || !LAYOUT_CODE.test(code) || !PRINTABLE.test(char)) return false;

@@ -7,6 +7,7 @@ import { isPauseDialogOpen } from '../a11y/pause-dialog';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../boot/viewport';
 import { boundCodes, P2_BINDINGS } from '../input/local-two';
 import { getBindings, type Bindings } from '../platform/input/bindings';
+import { codeThatTypes } from '../platform/input/key-layout';
 import { getCharacter, type CharacterId } from '@core/index';
 import { HINT_CSS } from '../hud/hint-style';
 import { JOIN_IN_ID } from '../hud/hud-math';
@@ -33,7 +34,7 @@ export { JOIN_IN_ID };
  */
 export const joinKeyFor = (p1: Bindings): string => {
   const used = new Set(boundCodes(p1));
-  const free = ['KeyJ', 'KeyB', ...boundCodes(P2_BINDINGS)].find((c) => c.startsWith('Key') && !used.has(c));
+  const free = ['KeyJ', 'KeyB', ...boundCodes(P2_BINDINGS)].find((c) => c.startsWith('Key') && !used.has(codeThatTypes(c.slice(3))));
   return free === undefined ? JOIN_KEY : free.slice(3).toLowerCase();
 };
 
@@ -117,6 +118,8 @@ export function mountJoinIn(
   root.style.cssText = `position:absolute;z-index:5;${HINT_CSS};${PLACE[place]};font-size:13px;text-align:center`;
   let returnFocus: Element | null = null;
   const joinKey = joinKeyFor(getBindings());
+  // Player 1's keys never join, whatever they type (Dvorak types J on the Snag key).
+  const p1Codes = new Set(boundCodes(getBindings()));
   const keys = joinerKeys(getBindings(), joinKey);
   // Named on the picker for a friend who came by the keyboard; a pad friend reads none.
   let byKey = false;
@@ -178,7 +181,7 @@ export function mountJoinIn(
     // Ctrl+J and Cmd+J are the browser's, not a join.
     if (isPauseDialogOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
     const ev = joinInKeyEvent(state, e.key, joinKey, e.code);
-    if (!ev) {
+    if (!ev || (ev.type === 'press' && p1Codes.has(e.code))) {
       if (state.phase === 'picking' && joinerKey(e, keys, root)) e.preventDefault();
       return;
     }
