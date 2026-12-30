@@ -78,6 +78,16 @@ export function runLineFor(view: Pick<RenderView, 'forEachCharacter' | 'actionBa
   return left > 0 ? `${run.away ? RUN_AWAY_NAME : RUN_TOWARDS_NAME} in ${String(Math.ceil(left / TICKS_PER_SEC))} s` : undefined;
 }
 
+/**
+ * The longest ability wait (ticks) that needs no line, as the sim holds the press until then; 0 when a stun outlasts the
+ * press, so the press is dropped and still answered.
+ */
+export function heldTicksFor(arcade: Pick<RenderArcade, 'active' | 'stunned' | 'stunLeft'>, side: 0 | 1, inputDelay: number): number {
+  const id = arcade.active(side);
+  const held = PRESS_HELD_TICKS + inputDelay;
+  return arcade.stunned(id) && arcade.stunLeft(id) > held ? 0 : held;
+}
+
 /** Shown when Super is let go before its hold casts. */
 export const HOLD_SUPER_LINE = 'Hold Super';
 

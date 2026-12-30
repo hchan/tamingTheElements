@@ -73,28 +73,29 @@ export function orbsLine(name: string, spell: MagicSpell, magic: number): string
 /**
  * The refusal line for an elemental ability press (FUN-DESIGN 2.24), from the action bar's elemental slot (undefined: a
  * hero with none), or undefined when nothing the view can see would refuse it. `magic`: the team's pool in a match with
- * magic on (undefined with it off). The cooldown is named before the orbs, the order `castElemental` checks them.
+ * magic on (undefined with it off). The cooldown is named before the orbs, the order `castElemental` checks them; a cooldown
+ * of `held` ticks or fewer is not named, as the sim still runs that press.
  */
-export function elementalNotice(fighting: boolean, tick: number, e: { name: string; kind: number; readyTick: number } | undefined, magic?: number): string | undefined {
+export function elementalNotice(fighting: boolean, tick: number, e: { name: string; kind: number; readyTick: number } | undefined, magic?: number, held = 0): string | undefined {
   if (!fighting) return undefined;
   if (e === undefined) return 'No element ability for this hero';
   const spell = magic === undefined ? undefined : elementalSpell(e.kind);
   // With magic on, water's elemental casts Freeze instead of its cleanse.
   const name = spell === MagicSpell.Freeze ? 'Freeze' : elementalShown(e.name);
-  if (e.readyTick > tick) return `${name} ready in ${swapSeconds(e.readyTick - tick)}`;
+  if (e.readyTick - tick > held) return `${name} ready in ${swapSeconds(e.readyTick - tick)}`;
   return spell === undefined || magic === undefined ? undefined : orbsLine(name, spell, magic);
 }
 
 /**
  * Why a Cleanse press is refused with magic on: the wait left, or the orbs the team's `magic` is short of (undefined when
  * neither, and with magic off). `partner`: Down is held with a living partner, so the sim casts Partner Cleanse, which also
- * waits for the support pool. As in the sim, the waits are named before the orbs.
+ * waits for the support pool. As in the sim, the waits are named before the orbs; one of `held` ticks or fewer is not named.
  */
-export function cleanseNotice(c: { lockLeft: number; partner: boolean; supportIn: number }, magic: number | undefined): string | undefined {
+export function cleanseNotice(c: { lockLeft: number; partner: boolean; supportIn: number }, magic: number | undefined, held = 0): string | undefined {
   if (magic === undefined) return undefined;
   const spell = c.partner ? MagicSpell.PartnerCleanse : MagicSpell.Cleanse;
   const wait = Math.max(c.lockLeft, c.partner ? c.supportIn : 0);
-  return wait > 0 ? `Cleanse ready in ${swapSeconds(wait)}` : orbsLine('Cleanse', spell, magic);
+  return wait > held ? `Cleanse ready in ${swapSeconds(wait)}` : orbsLine('Cleanse', spell, magic);
 }
 
 /** Left inset (design px) of the line, matching the action bar inset so it never hugs the screen edge (QA r126). */

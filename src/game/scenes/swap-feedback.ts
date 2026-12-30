@@ -12,7 +12,7 @@ import { magicSeen } from '../hud/magic-orbs';
 import { screenBox } from '../hud/screen-box';
 import { getPrefs } from '../platform/a11y/prefs';
 import type { RefusalAudio } from '../audio/arcade-audio';
-import { SuperHoldClock, actionRefusal, chargeLineFor, runLineFor } from './arena-logic';
+import { SuperHoldClock, actionRefusal, chargeLineFor, heldTicksFor, runLineFor } from './arena-logic';
 
 /** What the feedback reads from its scene; getters, because these are created after the scene is. View only. */
 export interface SwapFeedbackContext {
@@ -142,7 +142,9 @@ export class SwapFeedback {
     // 3v3: the box pressed is a knocked-out partner while the other one can still come in.
     const bits = arcade.swapBlock(side, slot);
     const downed = (bits & SwapBlock.noTarget) !== 0 && bar.swaps[slot]?.dead === true && bar.swaps.some((w) => !w.dead);
-    const line = swapRefusalLine(bits, bar.swapReadyTick - bar.tick, downed);
+    const cooling = bar.swapReadyTick - bar.tick;
+    // Online the press arrives `inputDelay` ticks on: a cooldown that ends by then does not refuse it.
+    const line = swapRefusalLine(cooling > this.ctx.inputDelay() ? bits : bits & ~SwapBlock.cooldown, cooling, downed);
     if (line !== undefined) {
       this.show(line, side);
       this.refuseSound();
@@ -217,17 +219,18 @@ export class SwapFeedback {
     // Elemental with Down held and a bench partner is the bench-heal chord, not the element ability: explain its refusal instead.
     const heal = (bits & Cmd.elemental) !== 0 ? arcade.benchHealState(side) : undefined;
     const magic = this.magicOf(arcade, side);
-    const healLine = heal?.down && heal.hasPartner ? benchHealNotice({ ...heal, readyIn: arcade.supportReadyIn(side), magic }) : undefined;
+    const held = heldTicksFor(arcade, side, this.ctx.inputDelay());
+    const healLine = heal?.down && heal.hasPartner ? benchHealNotice({ ...heal, readyIn: arcade.supportReadyIn(side), magic, held }) : undefined;
     const line = heal?.down && heal.hasPartner ? healLine : actionRefusal(
       bits,
       { phase: arcade.phase, frozen: arcade.frozen, meter0: arcade.meter[side], weatherCharge0: arcade.weatherCharge[side], superReleased },
       () => this.chargeLine(arcade, side),
       () => {
         const bar = this.ctx.view()?.actionBar(side);
-        return bar ? elementalNotice(true, bar.tick, bar.elemental, magic) : undefined;
+        return bar ? elementalNotice(true, bar.tick, bar.elemental, magic, held) : undefined;
       },
       () => { const v = this.ctx.view(); return v ? runLineFor(v, arcade, side, this.ctx.inputDelay()) : undefined; },
-      () => this.cleanseLine(arcade, side, magic),
+      () => this.cleanseLine(arcade, side, magic, held),
       () => this.trapLine(arcade, side),
     );
     if (line !== undefined) this.refuse(line, side);
@@ -241,13 +244,13 @@ export class SwapFeedback {
   }
 
   /** Why a Cleanse press short of orbs does nothing, or undefined (always with magic off). View only. */
-  private cleanseLine(arcade: RenderArcade, team: 0 | 1, magic: number | undefined): string | undefined {
+  private cleanseLine(arcade: RenderArcade, team: 0 | 1, magic: number | undefined, held: number): string | undefined {
     const view = this.ctx.view();
     const bar = view?.actionBar(team);
     if (!view || !bar || magic === undefined) return undefined;
     const chord = arcade.benchHealState(team);
     const lockLeft = cleanseClockOf(view).leftIn(arcade.active(team), bar.tick);
-    return cleanseNotice({ lockLeft, partner: chord.down && chord.hasPartner, supportIn: arcade.supportReadyIn(team) }, magic);
+    return cleanseNotice({ lockLeft, partner: chord.down && chord.hasPartner, supportIn: arcade.supportReadyIn(team) }, magic, held);
   }
 
   /** A full team cap is said at once; any other Trap press is watched, as the sim may still plant it. View only. */

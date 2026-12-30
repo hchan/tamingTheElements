@@ -68,6 +68,8 @@ interface Opts { frozen?: boolean; side?: 0 | 1; delay?: number; meter?: number[
 
 function makeFull(o: Opts = {}) {
   const arcade = {
+    active: () => 1,
+    stunned: () => false,
     frozen: o.frozen ?? false,
     gameTick: 100,
     phase: RoundPhase.fight,
