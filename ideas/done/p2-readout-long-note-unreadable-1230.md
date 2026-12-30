@@ -18,5 +18,5 @@ In the mirrored readout only, a note longer than 9 characters drops to its count
 A unit layout check: the drawn line and its scale for long notes in the mirrored bar.
 
 ## Outcome
-`mirrorNote` in src/game/hud/action-bar-slot-art.ts; Player 1's bar is unchanged.
+`mirrorNote` in src/game/hud/action-bar-slot-art.ts; two words ("Run Away", "Super 0%") stack and are squeezed to the box height. Player 1's bar is unchanged.
 Test: src/game/hud/action-bar-slot-art.test.ts.

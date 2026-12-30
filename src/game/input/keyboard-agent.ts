@@ -1,5 +1,5 @@
 import { Cmd, type Agent, type AgentState, type Command, type ObservationView } from '@core/index';
-import { getPadDeadzone } from '../platform/input/pad-bindings';
+import { getPadDeadzone, isPadMenuButton } from '../platform/input/pad-bindings';
 import { createAssistFlick, type AssistFlick } from './assist-flick';
 import { commandFromPad, padConfigFor, pauseEdge, type PadSnapshot } from './gamepad';
 import {
@@ -260,8 +260,8 @@ export class KeyboardAgent implements Agent {
     const cfg = padConfigFor(this.opts.arcade === true);
     const e = pauseEdge(this.startDown, this.opts.gamepad?.() ?? null, cfg);
     this.startDown = e.down;
-    // In the pause dialog A presses a button and B goes back (ui/pad-nav): Pause rebound to either must not resume over them.
-    const menuKey = (cfg.pauseButton === 0 || cfg.pauseButton === 1) && this.opts.dialogOpen?.() === true;
+    // In the pause dialog a menu button works the menu (ui/pad-nav): Pause rebound to one must not resume over it.
+    const menuKey = isPadMenuButton(cfg.pauseButton) && this.opts.dialogOpen?.() === true;
     if (e.pressed && !menuKey) this.opts.onEffect?.('pause');
   }
 

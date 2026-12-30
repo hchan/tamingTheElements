@@ -35,6 +35,9 @@ export const PAD_ROWS: readonly PadRow[] = [
   { id: 'pause', label: 'Pause', def: 9 },
 ];
 
+/** A, B, LB, RB and the d-pad work an open menu (ui/pad-nav): Pause rebound to one of them is left to the menu there. */
+export const isPadMenuButton = (button: number): boolean => [0, 1, 4, 5, 12, 13, 14, 15].includes(button);
+
 /** Row id to the button index the player chose; absent rows keep their default. */
 export type PadOverrides = Readonly<Record<string, number>>;
 

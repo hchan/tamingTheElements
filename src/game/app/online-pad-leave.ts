@@ -1,6 +1,6 @@
 import { el } from '@ui/dom';
 import '@ui/styles/online-leave.css';
-import { getPadOverrides, padButtonFor, padButtonLabel } from '../platform/input/pad-bindings';
+import { getPadOverrides, isPadMenuButton, padButtonFor, padButtonLabel } from '../platform/input/pad-bindings';
 import { createPadPress } from '../platform/input/pad-hand';
 import { LEAVE_PROMPT_ID } from '../platform/input/pad-leave-close';
 import { firstPad, type PadSnapshot } from '../platform/input/pad-select';
@@ -56,7 +56,7 @@ function buildPrompt(onStay: () => void, onLeave: () => void): Prompt {
   const title = el('h2', undefined, 'Leave the match?');
   title.id = 'onlineLeaveTitle';
   const start = padButtonFor(getPadOverrides(), 'pause');
-  const close = start > 1 ? `${padButtonLabel(start)} or B` : 'B';
+  const close = isPadMenuButton(start) ? 'B' : `${padButtonLabel(start)} or B`;
   const hint = el('p', undefined, `The match goes on while this is open. ${close} closes it.`);
   hint.id = 'onlineLeaveHint';
   const stay = button('onlineStay', 'Stay', onStay);
@@ -126,8 +126,8 @@ export function createPadLeave(screen: HTMLElement, onLeave: () => void): PadLea
     const pads = listPads();
     if (!pausePressed(pads, firstPad(pads)) || screenCovered()) return;
     if (!prompt) open();
-    // A pause button rebound to A or B is a menu key while the prompt is up.
-    else if (padButtonFor(getPadOverrides(), 'pause') > 1) close();
+    // A pause button rebound to a menu button works the prompt while it is up.
+    else if (!isPadMenuButton(padButtonFor(getPadOverrides(), 'pause'))) close();
   };
 
   return {

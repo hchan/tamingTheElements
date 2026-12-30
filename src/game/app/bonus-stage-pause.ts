@@ -4,6 +4,7 @@
  */
 import { createPauseDialog, type PauseDialog } from '../a11y/pause-dialog';
 import { padConfigFor, pauseEdge } from '../input/gamepad';
+import { isPadMenuButton } from '../platform/input/pad-bindings';
 import { createPadPress } from '../platform/input/pad-hand';
 import { firstPad, type PadSnapshot } from '../platform/input/pad-select';
 import { lastDevice } from '../platform/input/pad-used';
@@ -74,8 +75,8 @@ export function bonusStagePause(onChange: () => void): BonusStagePause {
       const pads = listPads();
       const pad = firstPad(pads);
       mine = pad?.index ?? mine;
-      // A and B are menu keys here (B sends Escape), so a pause button rebound to either is left to them.
-      if (pausePressed(pads, pad) && padConfigFor(true).pauseButton > 1) toggle();
+      // A pause button rebound to a menu button pauses, and in the menu is the menu's (B sends Escape, which resumes).
+      if (pausePressed(pads, pad) && !(dialog && isPadMenuButton(padConfigFor(true).pauseButton))) toggle();
     },
     destroy() {
       window.removeEventListener('gamepaddisconnected', onPadLost);
