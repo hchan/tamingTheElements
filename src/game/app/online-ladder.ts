@@ -1,9 +1,10 @@
 /**
  * Ladder wiring for Online matches: after a match ends, load the ladder record from the save, apply `recordMatch`
- * and save it back. No opponent rating is known online yet, so the opponent counts as RATING_START.
- * Step 2 of ideas/done/ladder-rating-persist-for-titles.md. Never throws: a failed load or save skips the update.
+ * and save it back; a result that cannot be saved is said once in the notice banner. No opponent rating is known online yet, so the opponent counts as RATING_START.
+ * Step 2 of ideas/done/ladder-rating-persist-for-titles.md. Never throws.
  */
 import { RESULTS_RANK_TITLE_ID, resultsRankRow } from '@ui/screens/results-title';
+import { notify } from '../platform/storage/notices';
 import type { Rebase, SaveStore } from '../platform/storage/save-store';
 import { RATING_START, recordMatch, seasonId, type MatchResult } from './rating-elo';
 
@@ -12,6 +13,8 @@ export function ladderResult(winner: number | null, side: 0 | 1): MatchResult {
   if (winner !== 0 && winner !== 1) return 'draw';
   return winner === side ? 'win' : 'loss';
 }
+
+const RATING_NOT_SAVED = 'Your Online rating could not be saved, so that match is not counted in it.';
 
 export type Ladder = { readonly season: string; readonly rating: number };
 
@@ -38,20 +41,24 @@ export function createLadderRecorder(store: () => SaveStore, wallNow: () => numb
     done.set(match, run);
     return run;
   };
+  function lost(): null {
+    notify(RATING_NOT_SAVED);
+    return null;
+  }
   async function record(side: 0 | 1, winner: number | null): Promise<Ladder | null> {
     try {
       const season = seasonId(new Date(wallNow()).toISOString());
       if (season === null) return null;
       const s = store();
       const loaded = await s.load();
-      if (!loaded.ok) return null;
+      if (!loaded.ok) return lost();
       // Counted over the rating as stored when it is written: another tab may have saved since the read.
       const add: Rebase = (latest) => ({ ...latest, ladder: recordMatch(latest.ladder, season, RATING_START, ladderResult(winner, side)) });
       const saved = await s.save(add(loaded.value), add);
-      return saved.ok ? { season: saved.value.ladder.season, rating: saved.value.ladder.rating } : null;
+      return saved.ok ? { season: saved.value.ladder.season, rating: saved.value.ladder.rating } : lost();
     } catch {
-      // The rating is a nicety: never break the match end screen.
-      return null;
+      // Never break the match end screen.
+      return lost();
     }
   }
 }
