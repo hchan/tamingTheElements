@@ -68,8 +68,11 @@ async function writeWins(store: SaveStore, marks: Marks, loaded: SaveV2, note: N
   const saved = await store.save(add(loaded), add).catch(() => undefined);
   if (!saved?.ok) {
     // A retry marks only what is still there; the win's own write knows it is owed, even if the entry was given up.
+    // A retry that found the count moved may have overlapped a write that landed unheard: it leaves the mark as it was.
     // `from` is kept: full storage takes a mark that does not grow the text.
-    if (retry ? hasNote(marks, id) : !found.taken) putNote(marks, { id, from: read, wins, game, refused: true });
+    const now = readNotes(marks).find((n) => n.id === id);
+    const refused = !found.skipped || note.refused === true || now?.refused === true;
+    if (retry ? now : !found.taken) putNote(marks, { id, from: read, wins, game, refused });
     return null;
   }
   if (!found.skipped) removeNote(marks, id);
