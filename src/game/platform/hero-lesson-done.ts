@@ -4,13 +4,18 @@ const KEY = 'tte.heroLessonsDone';
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
-function read(store: Store | undefined): string[] {
+function names(store: Pick<Storage, 'getItem'> | undefined): string[] {
   try {
-    const v: unknown = JSON.parse(orPageStorage(store).getItem(KEY) ?? '[]');
+    const v: unknown = JSON.parse(store?.getItem(KEY) ?? '[]');
     return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
   } catch {
     return [];
   }
+}
+
+/** The stored lessons and, after a refused write, the page's own: neither may hide the other (another tab writes the store). */
+function read(store: Store | undefined): string[] {
+  return [...new Set([...names(store), ...names(orPageStorage(store))])];
 }
 
 export function isHeroLessonDone(id: string, store: Store | undefined = safeLocalStorage()): boolean {
