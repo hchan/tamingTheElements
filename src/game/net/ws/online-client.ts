@@ -369,7 +369,7 @@ export class OnlineClient {
   private schedulePing(): void {
     this.cancelPing = this.d.after(PING_MS, () => {
       if (this.stopped) return;
-      if (this.hub.readyState === 1) this.transport.ping();
+      if (this.hub.readyState === 1) { this.transport.ping(); this.transport.sayPausedAgain(); }
       this.schedulePing();
     });
   }
