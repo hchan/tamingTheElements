@@ -36,6 +36,12 @@ export function survivalFoes(seed: number, pool: readonly number[], playerId: nu
   return out;
 }
 
+/**
+ * A line-up a run can go round again: when it ends on the foe it starts with, the last entry is dropped, so no foe is met
+ * twice running as the run wraps. Neighbours in a line-up differ, so the entry left last is another foe.
+ */
+export const loopingFoes = (foes: number[]): number[] => (foes.length > 1 && foes[foes.length - 1] === foes[0] ? foes.slice(0, -1) : foes);
+
 /** Difficulty level for a 1-based round: 1 for rounds 1-5, 2 for 6-10, capped at the max level. */
 export function survivalLevel(round: number): number {
   const r = Math.max(1, Math.floor(round));
