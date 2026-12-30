@@ -78,9 +78,17 @@ function pinGroup(p: MapPin, animate: boolean): SVGElement {
   // A locked shape is faded, not the whole group: a see-through label would let the dashed path cross its letters.
   if (p.state === 'locked') g.firstElementChild?.setAttribute('opacity', '0.4');
   if (p.state === 'current') {
-    const ring = svgEl('circle', { cx: String(p.x), cy: String(p.y), r: '17', fill: 'none', stroke: '#ffbf00', 'stroke-width': '2' });
-    if (animate) ring.append(svgEl('animate', { attributeName: 'r', values: '15;19;15', dur: '1.6s', repeatCount: 'indefinite' }));
-    g.append(ring);
+    const ring = (): SVGElement => svgEl('circle', { cx: String(p.x), cy: String(p.y), r: '17', fill: 'none', stroke: '#ffbf00', 'stroke-width': '2' });
+    g.append(ring());
+    if (animate) {
+      // CSS cannot stop an SVG animation, so a still ring waits for Reduce motion to come on with the map open.
+      const pulse = g.lastElementChild;
+      pulse?.setAttribute('class', 'tourRingPulse');
+      pulse?.append(svgEl('animate', { attributeName: 'r', values: '15;19;15', dur: '1.6s', repeatCount: 'indefinite' }));
+      const still = ring();
+      still.setAttribute('class', 'tourRingStill');
+      g.append(still);
+    }
   }
   const t = svgEl('text', {
     x: String(p.x), y: String(p.y + 29), 'text-anchor': 'middle', 'font-size': '11', fill: p.state === 'locked' ? '#b4aed0' : '#fff',

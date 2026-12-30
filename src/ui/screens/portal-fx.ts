@@ -147,6 +147,11 @@ export function createPortalFx(opts: PortalFxOptions): PortalFx {
   const tick = (timeMs?: number): void => {
     frame = null;
     if (!active || disposed) return;
+    // Turned on while the loop runs (the system setting, or another tab's Settings): settle on the still glow.
+    if (reduced()) {
+      rest();
+      return;
+    }
     const steps = stepsAt(timeMs);
     for (let i = 0; i < steps; i++) {
       if (embers.length < maxEmbers) embers.push(spawnEmber(canvas.width, canvas.height, rng));
@@ -161,13 +166,18 @@ export function createPortalFx(opts: PortalFxOptions): PortalFx {
     frame = null;
   };
 
+  /** Reduced motion: one static glow frame, no animation loop. */
+  const rest = (): void => {
+    embers.length = 0;
+    seedStaticGlow(embers, canvas, rng);
+    draw();
+  };
+
   const start = (): void => {
     if (disposed || active) return;
     active = true;
     if (reduced()) {
-      // Reduced motion: one static glow frame, no animation loop.
-      seedStaticGlow(embers, canvas, rng);
-      draw();
+      rest();
       return;
     }
     frame = request(tick);
