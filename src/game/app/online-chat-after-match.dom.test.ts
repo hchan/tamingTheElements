@@ -76,4 +76,25 @@ describe('chat after a match', () => {
     expect(q(a, 'chatNote').textContent).toBe('Opponent is away');
     r.unmounts.forEach((u) => { u(); });
   });
+
+  it('stops saying it is reconnecting once the connection is given up', async () => {
+    const { r, a, ws } = await ended(CHAT_CAP_BIT);
+    r.h.svc.refuseSockets = 99;
+    ws.drop(1006);
+    await run(r, 100);
+    expect(q(a, 'chatNote').textContent).toBe('Reconnecting...');
+    await run(r, 120_000);
+    expect(q(a, 'chatNote').textContent).toBe('Connection lost. Chat is closed.');
+    expect(box(a).disabled).toBe(true);
+    r.unmounts.forEach((u) => { u(); });
+  });
+
+  it('closes the message box when the service closes the connection', async () => {
+    const { r, a, ws } = await ended(CHAT_CAP_BIT);
+    ws.drop(1000);
+    await run(r, 100);
+    expect(q(a, 'chatNote').textContent).toBe('Connection lost. Chat is closed.');
+    expect(box(a).disabled).toBe(true);
+    r.unmounts.forEach((u) => { u(); });
+  });
 });
