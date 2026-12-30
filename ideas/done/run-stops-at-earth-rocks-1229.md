@@ -18,5 +18,8 @@ Sim change (SIM_VERSION, goldens, balance), so it is its own work package.
 
 Fixed in SIM_VERSION 193 (`src/core/sim/systems/arcade/run-route.ts`, FUN-DESIGN 2.29): a run takes the shortest way round the rocks to
 where it was heading and stands only at contact, in the corner or where no way fits the hero. Test:
-`src/core/sim/systems/arcade/run-rocks.test.ts` (13 of its cases fail on the 192 source). The same 400-seed probe on 99 earth matches:
+`src/core/sim/systems/arcade/run-rocks.test.ts` (14 of its cases fail on the 192 source). The same 400-seed probe on 99 earth matches:
 Fiara held 96 before, 0 after; Brazgor 67 before, 5 after, and in those 5 no way round is wide enough for him.
+
+Accepted limit: Run Towards can bob 5 to 15 px against a foe that paces beside a rock, as the shorter side changes with the foe (seed 2400,
+Brazgor towards Fiara near x 1495, y 228; 4 of 3,156 pacing-foe runs in the independent review). Smoothing it would need new state, so it stays.
