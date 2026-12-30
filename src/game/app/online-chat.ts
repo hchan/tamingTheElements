@@ -19,6 +19,7 @@ import { focusHeading } from '@ui/keyboard';
 const CHAT_TEXT = {
   unsupported: 'Chat is not available right now',
   reconnecting: 'Reconnecting...',
+  lost: 'Connection lost. Chat is closed.',
   away: 'Opponent is away',
   limit: 'Chat limit reached for this match',
   tooLong: 'Message is too long',
@@ -47,6 +48,8 @@ export interface OnlineChat {
   peerAway(away: boolean): void;
   reconnecting(): void;
   reconnected(): void;
+  /** The connection is over for good; only a new client (`attach`) opens chat again. */
+  linkLost(): void;
   destroy(): void;
 }
 
@@ -194,6 +197,7 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
   let state: QuickState = 'idle';
   let away = false;
   let reconnect = false;
+  let lost = false;
   // A fight reads the keys it started with, whatever a second tab saves meanwhile.
   let fightKeys = getBindings();
   const channel = new ChatChannel({ sendChat: (t) => client?.sendChat(t) }, now);
@@ -203,6 +207,7 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
   const updateInput = (): void => {
     const off =
       client === undefined || !client.chatSupported() ? CHAT_TEXT.unsupported
+        : lost ? CHAT_TEXT.lost
         : reconnect ? CHAT_TEXT.reconnecting
           : channel.limitReached() ? CHAT_TEXT.limit
             : away ? CHAT_TEXT.away
@@ -246,7 +251,7 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
   return {
     attach(c) {
       client = c;
-      reconnect = false; // a budget-exhausted reconnect never calls reconnected()
+      reconnect = lost = false; // a budget-exhausted reconnect never calls reconnected()
       away = false;
       // Emotes only hides what the opponent types, as the setting's hint says (emotes travel as their own fixed texts).
       c.onChat = (m: ChatIn) => { if (client === c && prefs.chatOn && (!prefs.emotesOnly || CHAT_EMOTES.some((e) => e.text === m.text))) channel.receive(m); };
@@ -291,6 +296,10 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
       reconnect = false;
       updateInput();
       refreshDock();
+    },
+    linkLost() {
+      lost = true;
+      updateInput();
     },
     destroy() {
       unbindKeys();
