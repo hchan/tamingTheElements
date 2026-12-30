@@ -1,4 +1,4 @@
-import { ACTION_LABELS, actionKeyLabel, type Bindings, type GameAction } from './bindings';
+import { ACTION_LABELS, actionKeyLabel, migrateBindings, type Bindings, type GameAction } from './bindings';
 import { safeLocalStorage } from '../storage/local-save-store';
 
 /** One-time "the number keys moved" note for returning players (shown on the Help screen; the flag lives in localStorage, never the save). */
@@ -36,13 +36,15 @@ function write(store: Store | undefined, v: KeysMovedState): void {
 
 /**
  * Decides once, before the saved bindings are parsed: a save holding key bindings without the `_v` marker is about to be migrated,
- * and a player who has played before (`playedBefore`) has the old numbers in their fingers; a brand-new player gets no note. Later calls change nothing.
+ * and the note is due only if that moves a key (a player's own keys stay put). Without such a record, a player who has played before
+ * has the old numbers in their fingers; a brand-new player gets no note. Later calls change nothing.
  */
 export function decideKeysMovedNote(rawBindings: unknown, store: Store | undefined = safeLocalStorage()): void {
   if (read(store) !== null) return;
   const playedBefore = readKey(store, FIRST_RUN_FLAG) === '1';
   const hasUnversioned = typeof rawBindings === 'object' && rawBindings !== null && !Array.isArray(rawBindings) && !('_v' in rawBindings);
-  write(store, hasUnversioned || playedBefore ? 'pending' : 'no');
+  const moved = hasUnversioned ? migrateBindings(rawBindings as Record<string, unknown>).migrated.size > 0 : playedBefore;
+  write(store, moved ? 'pending' : 'no');
 }
 
 export function keysMovedNoteDue(store: Store | undefined = safeLocalStorage()): boolean {
