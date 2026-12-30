@@ -58,6 +58,7 @@ export function tourPadChips(lead: string | undefined): readonly (readonly TourK
       { keys: [button('swap2')], action: 'Dash' },
       { keys: [button('swap3')], action: 'Guard (hold)' },
       { keys: [button('swap4')], action: 'Super' },
+      { keys: [button('cleanse')], action: 'Cleanse' },
       { keys: [button('run')], action: 'Run' },
       { keys: [button('swap1')], action: 'Tag', note: '(right stick held: third hero)' },
     ],

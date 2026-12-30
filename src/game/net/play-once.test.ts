@@ -117,7 +117,7 @@ describe('PlayOnce: a one-off that a rollback moves to another tick', () => {
     expect(p.fresh([hit(tick, { amount: 12 })], [hit(10)])).toEqual([]);
   });
 
-  it.each(['snag', 'hazardWarn', 'trapPlaced', 'trapArmed'] as const)('sounds a moved %s once', (name) => {
+  it.each(['snag', 'hazardWarn', 'hazardStrike', 'trapPlaced', 'trapArmed'] as const)('sounds a moved %s once', (name) => {
     const { p } = harness();
     p.fresh([hit(10, {}, SimEventKind[name])]);
     expect(p.fresh([hit(12, {}, SimEventKind[name])], [hit(10, {}, SimEventKind[name])])).toEqual([]);

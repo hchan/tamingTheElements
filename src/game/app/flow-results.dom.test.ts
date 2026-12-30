@@ -182,6 +182,19 @@ describe('results screen', () => {
     expect(page.textContent).not.toMatch(FORBIDDEN_WORDS_RE);
   });
 
+  it.each([1, -1])('says why a snagged opponent did not join when the fight is not won (winner %i)', async (winner) => {
+    m.createGame.mockReturnValue(fakeGame());
+    const r = await pendingRig({}, {});
+    r.screens.loading(null).mount(r.host);
+    await started();
+    launchOf().onEnd?.({ ...WIN, winner, capturedIndices: [0] });
+    await flush();
+    const page = document.createElement('div');
+    r.screens.victory(null).mount(page);
+    expect(page.textContent).toMatch(/Snagged .+, but the fight was not won, so it did not join your Garrison\./);
+    expect(page.textContent).not.toMatch(FORBIDDEN_WORDS_RE);
+  });
+
   it('tester results mention the real save when progress is kept', async () => {
     const session = newSession();
     session.enable();

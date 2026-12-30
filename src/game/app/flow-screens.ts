@@ -34,7 +34,7 @@ import { replayViewerScreen } from './replay-viewer';
 import { persist, resultsScreen } from './flow-results';
 import { addOwed } from './owed-fights';
 import { enemyAgent, toCoreSetup, toOutcome } from './flow-helpers';
-import { capGarrison } from './garrison-cap';
+import { capGarrison, noteUnkept } from './garrison-cap';
 import { FlowState, type FlowCtx, type FlowDeps, type Pending } from './flow-ctx';
 
 export { FlowState };
@@ -58,6 +58,8 @@ export function flowScreens(ctx: FlowCtx): ScreenTable {
       navigate(backTarget('storyMode').slice(1));
     }),
     battleground: () => redirect(replace, 'garrison'),
+    // Every fight's results, lost ones too, are on #victory: nothing leads here, so no fight is behind it.
+    defeat: () => redirect(replace, 'main'),
     currentObjectives: () => objectivesScreen({ store: ctx.deps.store, navigate }),
     settings: () => settingsScreen(ctx.deps.store),
     ...(import.meta.env.DEV || import.meta.env.MODE === 'test'
@@ -279,7 +281,8 @@ async function startBattle(
       },
       onEnd: (end) => {
         // The player may have left while the save was in flight; the result is stored but not navigated to.
-        void record(end).then(() => { if (!life.isDisposed()) ctx.deps.navigate('victory'); });
+        // Takes over the #loading entry: Back from the results returns to where the fight was started, not through it to the menu.
+        void record(end).then(() => { if (!life.isDisposed()) ctx.deps.replace('victory'); });
       },
     };
     const { createGame } = await retryLoad(() => import('../boot/phaser-config'));
@@ -321,10 +324,8 @@ async function finish(ctx: FlowCtx, pending: Pending, setup: CoreSetup, end: Mat
           lastModifiedTime: g.lastModifiedTime ?? now,
         })),
       };
-      return capGarrison(
-        current.garrison.length,
-        applyMatchResult(current, setup, toOutcome(pending.ui, current, end), seedSfc32(pending.seed, 'results'), { now: ctx.deps.now }),
-      );
+      const applied = applyMatchResult(current, setup, toOutcome(pending.ui, current, end), seedSfc32(pending.seed, 'results'), { now: ctx.deps.now });
+      return noteUnkept(capGarrison(current.garrison.length, applied), pending.ui.opponents, end.capturedIndices);
     };
     // A fight that did not save is still owed: this one is added on top of it, so playing on does not drop it. One a
     // Retry has in hand is left to it, or it would be saved twice.

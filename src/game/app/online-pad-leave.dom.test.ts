@@ -61,3 +61,28 @@ describe('the online Leave prompt and the pad', () => {
     expect(prompt.isOpen).toBe(false);
   });
 });
+
+describe('the online Leave prompt and the keyboard', () => {
+  const tab = (shiftKey = false): boolean => {
+    const e = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true });
+    (document.activeElement ?? document.body).dispatchEvent(e);
+    return e.defaultPrevented;
+  };
+  const at = (): string => document.activeElement?.id ?? '';
+
+  it('keeps Tab and Shift+Tab between Stay and Leave', () => {
+    slots = [false];
+    watching();
+    slots = [true];
+    frame();
+    expect(at()).toBe('onlineStay');
+    for (const [shift, to] of [[true, 'onlineLeaveNow'], [true, 'onlineStay'], [false, 'onlineLeaveNow'], [false, 'onlineStay']] as const) {
+      expect(tab(shift)).toBe(true);
+      expect(at()).toBe(to);
+    }
+    // Focus lost to the page comes back into the prompt.
+    (document.activeElement as HTMLElement).blur();
+    tab();
+    expect(at()).toBe('onlineStay');
+  });
+});
