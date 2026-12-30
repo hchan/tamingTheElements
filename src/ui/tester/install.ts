@@ -1,4 +1,5 @@
 import type { TesterAwareStore, TesterSession } from '../../game/platform/tester/session';
+import { askConfirm } from '../in-page-dialog';
 import { mountTesterBadge } from './badge';
 import { mountBenchPanel } from './bench-panel';
 import { advanceKonami, KONAMI } from './code';
@@ -46,7 +47,7 @@ function refresh(session: TesterSession): void {
 export function installTesterUi(deps: TesterUiDeps): () => void {
   const { session, store, now } = deps;
   const open = (fullCheat = false): void => {
-    openTesterPanel({ session, store, now, confirm: (m) => window.confirm(m), refresh: () => {
+    openTesterPanel({ session, store, now, confirm: (m) => askConfirm('Keep cheat progress?', m, 'Overwrite save'), refresh: () => {
       refresh(session);
     }, fullCheat });
   };
