@@ -132,7 +132,7 @@ function extraSlot(backdrop: HTMLElement, box: HTMLElement) {
       added = menuButton(x.id, x.label(), () => {
         x.run((target) => { aside = pauseAside(backdrop, target, back); });
       });
-      box.querySelector('#pauseExit')?.before(added);
+      box.querySelector('#pauseQuitNote, #pauseExit')?.before(added);
     },
   };
 }
@@ -181,6 +181,8 @@ export interface PauseDialogOptions {
   readonly onRestart?: () => void;
   /** Local fights: adds a "Give up" button that ends the match as a loss (the results screen follows, unlike Quit to menu). */
   readonly onConcede?: (side: 0 | 1) => void;
+  /** A line above the link to the menu saying what leaving costs. */
+  readonly quitNote?: string;
   /** Two players share this dialog, so each gets a Give up button that names them. */
   readonly twoPlayers?: boolean;
   /** Where the dialog is mounted; defaults to `document.body`. */
@@ -298,6 +300,13 @@ function buildDialogDom(opts: PauseDialogOptions): { backdrop: HTMLElement; box:
     actions.append(...giveUpButtons(opts.onConcede, opts.twoPlayers === true, status), status);
   }
   if (opts.onTester) actions.append(menuButton('pauseTester', 'Tester options', opts.onTester));
+  if (opts.quitNote !== undefined) {
+    const note = document.createElement('p');
+    note.id = 'pauseQuitNote';
+    note.textContent = opts.quitNote;
+    exit.setAttribute('aria-describedby', note.id);
+    actions.append(note);
+  }
   actions.append(exit);
   backdrop.append(box);
   // A click back into the window beside the buttons must not move focus to <body>, where Enter and Space do nothing.

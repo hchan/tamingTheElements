@@ -4,7 +4,7 @@ import { ChatChannel, type ChatLine } from '../net/ws/chat-channel';
 import { CHAT_EMOTES } from '../net/ws/chat-emotes';
 import type { ChatIn, ChatRefused, OnlineClient } from '../net/ws/online-client';
 import { actionForCode, getBindings } from '../platform/input/bindings';
-import { loadChatPrefs, saveChatPrefs, type ChatPrefs, type PrefsStorage } from '../net/ws/chat-prefs';
+import { CHAT_PREFS_KEY, loadChatPrefs, saveChatPrefs, type ChatPrefs, type PrefsStorage } from '../net/ws/chat-prefs';
 import type { ChatReportStorage } from '../net/ws/chat-report';
 import { reportPeerLines } from './online-chat-report';
 import { createChatEmoteRow } from './chat-emote-row';
@@ -12,6 +12,7 @@ import { createChatView, type ChatView } from './online-chat-view';
 import { chatKeyOpens, chatVisibleIn } from './online-chat-model';
 import type { QuickState } from './online-quick-model';
 import { safeLocalStorage } from '../platform/storage/local-save-store';
+import { watchStoredKey } from '../platform/storage/watch-stored-key';
 import { el } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
 
@@ -41,6 +42,8 @@ export interface OnlineChat {
   /** Saves and applies chat on/off and emotes-only. */
   setPrefs(p: ChatPrefs): void;
   prefs(): ChatPrefs;
+  /** `fn` runs after a second tab's Chat choice has been taken over, so a control can show it. */
+  onStoredPrefs(fn: () => void): void;
   peerAway(away: boolean): void;
   reconnecting(): void;
   reconnected(): void;
@@ -226,6 +229,14 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
   view.onFilter((on) => { channel.setFilter(on); });
 
   const unbindKeys = bindChatKeys(view, () => state, open);
+  let shownPrefs: () => void = () => undefined;
+  // Chat turned off (or back on) in a second tab holds here too, not only after a reload.
+  const unwatch = watchStoredKey(CHAT_PREFS_KEY, () => {
+    prefs = loadChatPrefs(storage);
+    updateInput();
+    refreshDock();
+    shownPrefs();
+  });
 
   return {
     attach(c) {
@@ -258,6 +269,7 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
     },
     setPrefs(p) { prefs = p; saveChatPrefs(storage, p); updateInput(); refreshDock(); },
     prefs: () => prefs,
+    onStoredPrefs(fn) { shownPrefs = fn; },
     peerAway(a) {
       away = a;
       updateInput();
@@ -273,6 +285,7 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
     },
     destroy() {
       unbindKeys();
+      unwatch();
       if (client) {
         client.onChat = () => undefined;
         client.onChatError = () => undefined;

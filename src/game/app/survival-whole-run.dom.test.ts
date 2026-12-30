@@ -85,6 +85,7 @@ describe('a whole Survival run', () => {
     for (let round = 1; round <= 40; round++) {
       const f = await fight(round);
       const [me, foe] = [f.launch.setup.p1[0], f.launch.setup.p2[0]];
+      expect(f.launch.quitNote).toBe('Quit to menu ends this Survival run.');
       expect(me?.character).toBe(team[0]);
       expect(me?.lifePm).toBe(round === 1 ? undefined : 400);
       expect(foe?.character).not.toBe(team[0]);

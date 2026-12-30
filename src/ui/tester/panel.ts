@@ -226,6 +226,7 @@ export function openTesterPanel(deps: PanelDeps): void {
   if (open) return;
   const { session } = deps;
   const returnTo = document.activeElement;
+  const openedAt = window.location.hash;
   const { backdrop, box } = createDialogShell();
   const { title, warn, godState, status } = createHeadParts();
   const showGod = makeShowGod(session, godState);
@@ -264,13 +265,19 @@ export function openTesterPanel(deps: PanelDeps): void {
   };
   // Capture phase on window: the pause dialog's own Escape (resume) must not also fire while this panel is on top.
   window.addEventListener('keydown', onKey, true);
+  // Back, Forward or a typed address leaves the page under the panel. The panel's own redraw keeps the address.
+  const onRoute = (): void => {
+    if (window.location.hash !== openedAt) done();
+  };
+  window.addEventListener('hashchange', onRoute);
 
   function done(): void {
     window.removeEventListener('keydown', onKey, true);
+    window.removeEventListener('hashchange', onRoute);
     offSub();
     backdrop.remove();
     open = undefined;
-    if (returnTo instanceof HTMLElement && returnTo !== document.body && returnTo.isConnected) returnTo.focus();
+    if (window.location.hash === openedAt && returnTo instanceof HTMLElement && returnTo !== document.body && returnTo.isConnected) returnTo.focus();
     // A save edit or a new address rebuilt the page under the panel: its heading takes the keyboard.
     else focusHeading(document.getElementById('menu') ?? document);
   }
