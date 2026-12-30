@@ -3,7 +3,7 @@ import { CHARACTERS } from '@core/menu-index';
 import { cap } from '../../game/platform/text';
 import { STAGE_ELEMENT_LIST } from '../../game/platform/splash-art';
 import { codeLabel, getBindings, type Bindings, type GameAction } from '../../game/platform/input/bindings';
-import { el, jumpToFightChip, markMoreBelow } from '../dom';
+import { disableHandingKeys, el, jumpToFightChip, markMoreBelow } from '../dom';
 import { heroSelectBackdrop } from './hero-select-backdrop';
 import { selectValues, type KeptPick } from './kept-pick';
 import { leadBackdrop } from './select-backdrop';
@@ -420,7 +420,7 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
     for (const r of refreshers) r();
     roster.refresh();
     const empty = roster.empties();
-    start.disabled = !board && empty > 0;
+    disableHandingKeys(start, !board && empty > 0, random);
     start.textContent = board ? 'Start' : 'Fight!';
     jump.textContent = board ? 'Jump to Start' : 'Jump to Fight';
     fightHint.hidden = board || empty === 0;
