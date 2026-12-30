@@ -39,7 +39,7 @@ import { destroyGame, type GameHandle } from './game-handle';
 import { seedForStage } from './tour-match';
 import { describeByCard, settlePresses } from './settle-presses';
 import { wireMatchEndMontage, wireVsMontage } from './vs-montage-wire';
-import { canJoinIn, joinedPick, mountJoinIn, type JoinInPlace } from './join-in-screen';
+import { canJoinIn, joinedPick, mountJoinIn, type JoinInMount, type JoinInPlace } from './join-in-screen';
 import { notePlayerTwoKey, startsOnPad } from '../platform/input/pad-join';
 
 /**
@@ -117,7 +117,7 @@ function battleLaunch(
   pick: ArcadePick,
   matchSeed: number,
   buttons: ReturnType<typeof touchButtons>,
-  hooks: { readonly onRestart: () => void; readonly onResult: (r: ArcadeResult) => void },
+  hooks: Pick<BattleHooks, 'onRestart' | 'onResult' | 'onDecided'>,
 ): ArenaLaunch {
   const base: ArenaLaunch = arcadeLaunch(pick, matchSeed, {
     onView: (v) => { watchTouch(buttons, v); },
@@ -128,6 +128,7 @@ function battleLaunch(
     replays: deps.replays,
     onRestart: hooks.onRestart,
     onResult: hooks.onResult,
+    onDecided: hooks.onDecided,
   });
   // Tester mode: the Arena registers its cheat bridge, so the panel's Arcade toggles work in this battle.
   return tester.enabled ? { ...base, tester: { session: tester, openPanel: requestOpenTesterPanel } } : base;
@@ -173,6 +174,8 @@ function blockActionRepeat(e: KeyboardEvent): void {
 interface BattleHooks {
   readonly onRestart: () => void;
   readonly onResult: (r: ArcadeResult) => void;
+  /** At the knockout, before the K.O. banner ends and `onResult` comes. */
+  readonly onDecided: () => void;
   /** The game exists (so a later throw can still destroy it). */
   readonly onGame: (g: GameHandle) => void;
   /** Mount the join-in prompt (only called when the pick allows it and this is not itself a join-in restart). */
@@ -259,7 +262,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
   /** Bumped on every view change, so a late Phaser import or match end from an old battle is ignored. */
   let epoch = 0;
   let offKeys: (() => void) | undefined;
-  let offJoin: (() => void) | undefined;
+  let offJoin: JoinInMount | undefined;
   let offMontage: (() => void) | undefined;
 
   /** Stop the montage, key, key-hint and join-in listeners of the view being left. */
@@ -298,7 +301,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
   };
 
   /** Join-in: a second player picks a hero and the match restarts (on `matchSeed` when given) with them on the AI's side. */
-  const joinIn = (parent: HTMLElement, mine: number, base: ArcadePick, matchSeed?: number, place?: JoinInPlace): (() => void) =>
+  const joinIn = (parent: HTMLElement, mine: number, base: ArcadePick, matchSeed?: number, place?: JoinInPlace): JoinInMount =>
     mountJoinIn(parent, ARCADE_RACES, raceLabel, (hero) => {
       if (epoch !== mine) return;
       lastPick = joinedPick(base, hero);
@@ -355,6 +358,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
           onResult: (r) => {
             if (epoch === mine) showResults(r);
           },
+          onDecided: () => { if (epoch === mine) offJoin?.decided(); },
           onGame: (g) => { game = g; }, onHost: (host, matchSeed) => { offJoin = joinIn(host, mine, pick, matchSeed); },
         });
       })
