@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { levelFromXp, newEmptyState, scaledMaxHealth, type SaveV2 } from '@core/menu-index';
 import { characterDetails, characterDetailsScreen } from './character-details';
 import type { Screen } from './screen';
@@ -113,8 +113,7 @@ describe('character details screen in the DOM', () => {
     })('h0');
     screen.mount(host);
     current = { screen, host };
-    await Promise.resolve();
-    expect(host.textContent).toContain('Could not load your heroes. Try again.');
+    await vi.waitFor(() => { expect(host.textContent).toContain('Could not load your heroes. Try again.'); });
     expect(host.textContent).not.toContain('Unknown character');
     const retry = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Retry');
     expect(retry?.textContent).toBe('Retry');
