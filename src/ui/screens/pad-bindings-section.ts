@@ -58,12 +58,26 @@ function pads(): readonly (Gamepad | null)[] {
   }
 }
 
-/** Indices of every pressed button on every connected pad. */
-function heldButtons(): Set<number> {
+/** Indices of every pressed button on these pads (by default every connected one). */
+function heldButtons(of: readonly (Gamepad | null)[] = pads()): Set<number> {
   const held = new Set<number>();
-  for (const p of pads())
+  for (const p of of)
     p?.buttons.forEach((b, i) => (b.pressed || b.value > 0.5 ? held.add(i) : undefined));
   return held;
+}
+
+/**
+ * What is down on each pad at its first reading of a capture: the press that woke or plugged back one is no answer until let go.
+ * The first call gives every button now down.
+ */
+function firstReadings(): () => Set<number> {
+  let listed: readonly boolean[] = [];
+  return () => {
+    const now = pads();
+    const down = heldButtons(now.filter((_, i) => listed[i] !== true));
+    listed = now.map((p) => p !== null);
+    return down;
+  };
 }
 
 /**
@@ -227,7 +241,8 @@ export function padBindingsSection(onCaptureStart?: () => void, onChange?: () =>
     btn.classList.add('keyCapturing');
     status.textContent = captureStatus(label);
     // Buttons already down when capture starts (the one that was just used to confirm) never count.
-    let ignore: ReadonlySet<number> = heldButtons();
+    const woken = firstReadings();
+    let ignore: ReadonlySet<number> = woken();
     let waited = 0;
     const onKey = (e: KeyboardEvent): void => {
       if (e.code === 'Tab') {
@@ -243,7 +258,7 @@ export function padBindingsSection(onCaptureStart?: () => void, onChange?: () =>
       finish(btn.id);
     };
     const timer = setInterval(() => {
-      const polled = freshPadHit(ignore, heldButtons());
+      const polled = freshPadHit(new Set([...ignore, ...woken()]), heldButtons());
       ignore = polled.ignore;
       const hit = polled.hit;
       if (hit === undefined) {
