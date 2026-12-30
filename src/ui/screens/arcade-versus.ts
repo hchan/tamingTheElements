@@ -400,9 +400,11 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
     // A board run draws both teams and the computer plays the other side: every choice it ignores is off while the toggle is ticked.
     const board = isBoardOn(form, o.boardOption) === true;
     const { size } = syncFields(form, f, board);
-    // A resumed Board game keeps its own AI level, so that choice is off too.
+    // A resumed Board game keeps its own AI level, named on the Board line, so the picker's is off and out of sight.
     const resumes = o.boardOption?.resumes === true;
     for (const n of [...BOARD_IGNORES, 'level']) sel(f, n).closest('.settingsOption')?.toggleAttribute('data-locked', board && (n !== 'level' || resumes));
+    const levelRow = sel(f, 'level').closest<HTMLElement>('.settingsOption');
+    if (levelRow && board && resumes) levelRow.style.display = 'none';
     roster.setLocked(board);
     random.disabled = board;
     const local = !board && f['mode']?.value === 'local';

@@ -16,6 +16,8 @@ import { CC_DR_RESET_TICKS, type CcDrState } from './cc-dr-tracker';
  * debuff), a short word and the seconds left, so it never relies on colour; the time bar under it drains as the effect runs out.
  */
 
+/** Game ticks an Ember, Gale or Stoneskin buff runs (`ELEMENTAL_TICKS` in core data; pinned by a test). */
+export const ELEMENTAL_BUFF_TICKS = 250;
 /** Sim ticks per second (docs/DETERMINISM.md: a fixed 50 Hz step). */
 export { TICKS_PER_SEC } from './stun-secs';
 export const CHIP_W = 96;
@@ -216,7 +218,7 @@ export function collectStatusChips(view: RenderView, team: number, id: number, e
   }
   const elem = bar?.elemental;
   if (elem && elem.activeUntil > clock) {
-    raw.push({ key: 'elem', label: elem.name.toUpperCase(), hostile: false, ticksLeft: elem.activeUntil - clock, remaining: 1 });
+    raw.push({ key: 'elem', label: elem.name.toUpperCase(), hostile: false, ticksLeft: elem.activeUntil - clock, remaining: clamp01((elem.activeUntil - clock) / ELEMENTAL_BUFF_TICKS) });
   }
   // The power-up is the team's but works only on a hero of the stage's element: a tag can put in one it does nothing for.
   const gem = gemElementOfStage(ar?.stage ?? 0) === element ? gemBuffChip(gems, team, ar?.stage ?? 0, clock) : null;

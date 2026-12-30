@@ -36,7 +36,7 @@ export const COMMON_EFFECT = {
   trap: `Use your hero's trap. Most are set just ahead and wait for a foe; some move, or follow you. A team can have up to ${String(TRAP_TEAM_MAX)} out at once.${ONE_ONLY_LINE}`,
   cleanse: `Ends your own roots, slows, burn, venom, bleed and shock. With a partner, hold Down to cleanse them instead; Cleanse then waits ${secs(CLEANSE_COOLDOWN)}.`,
   weather: 'Needs a full weather charge. Calls the weather of your element for the whole stage. See the weather cards below.',
-  tag: 'Swap in a team-mate, who strikes on entry. Benched heroes slowly heal.',
+  tag: 'Swap in a team-mate, who uses their first move as they arrive, free. Benched heroes slowly heal.',
   snag: `Some heroes throw a rope that roots a foe for about ${secs(SNAG_ROOT_TICKS)} (less on big heroes, more on small ones): ${ROOT_BLOCKS}. A guarding foe wastes it. ${SNAG_ENDS} ends it early.`,
 } as const;
 
