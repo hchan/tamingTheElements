@@ -31,7 +31,7 @@ import { powerBannerFrame, powerBannerSide } from '../app/board-power-banner';
 import { Announcer, createLiveRegion, isBoardCursorLine, type LiveRegion } from '../a11y/announcer';
 import { SLEPT_MS } from '../platform/wake-watch';
 import { isMissingPart, MISSING_PART_TEXT } from '../boot/error-screen';
-import { reloadAdvice } from '../platform/reload-advice';
+import { sayReloadLine } from '../app/board-reload-line';
 import { loadPicture } from '../assets/load-picture';
 
 /** The card stays at least this long before a key dismisses it, and at most this long. */
@@ -72,6 +72,7 @@ export class Board extends Phaser.Scene {
   private releaseEscape: (() => void) | undefined;
   private stopWatch: (() => void) | undefined;
   private stopKeyWatch: (() => void) | undefined;
+  private stopReloadLine: (() => void) | undefined;
   private caption: Phaser.GameObjects.Text | undefined;
   private heldText: Phaser.GameObjects.Text | undefined;
   private bannerText: Phaser.GameObjects.Text | undefined;
@@ -365,7 +366,10 @@ export class Board extends Phaser.Scene {
     const theirs = this.model !== undefined && isAiTurn(this.model.run);
     if (theirs) this.ai.hold();
     const again = `The contest could not finish. ${theirs ? 'Press confirm to try again.' : 'Try the move again.'}`;
-    this.events.emit('board-line', isMissingPart(e instanceof Error ? e.message : String(e)) ? reloadAdvice(MISSING_PART_TEXT) : again);
+    const say = (line: string): void => { this.events.emit('board-line', line); };
+    if (!isMissingPart(e instanceof Error ? e.message : String(e))) { say(again); return; }
+    this.stopReloadLine?.();
+    this.stopReloadLine = sayReloadLine(MISSING_PART_TEXT, say, () => this.caption?.text);
   }
 
   /** Finishes the contest kept from the last `board-fight` event: plays it, saves the run, announces it. Does nothing when none is pending. */
@@ -460,6 +464,8 @@ export class Board extends Phaser.Scene {
     this.stopWatch = undefined;
     this.stopKeyWatch?.();
     this.stopKeyWatch = undefined;
+    this.stopReloadLine?.();
+    this.stopReloadLine = undefined;
     this.events.off('board-line', this.onLine);
     this.events.off('sleep', this.onSleep);
     this.events.off('wake', this.onWake);
