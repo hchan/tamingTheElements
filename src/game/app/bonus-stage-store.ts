@@ -71,6 +71,18 @@ function paidStages(storage: Pick<Storage, 'getItem' | 'setItem'> | undefined): 
 
 const withStage = (paid: readonly string[], stage: string): string => JSON.stringify([...paid, stage].slice(-PAID_KEPT));
 
+/** Names `stage` as finished. Full storage takes no longer a list, so the oldest names make room: another tab must see this one. */
+function markPaid(storage: Pick<Storage, 'setItem'>, paid: readonly string[], stage: string): void {
+  for (let from = 0; from <= paid.length; from++) {
+    try {
+      storage.setItem(PAID_KEY, withStage(paid.slice(from), stage));
+      return;
+    } catch {
+      // Try a shorter list.
+    }
+  }
+}
+
 /**
  * Adds one tier to the saved rewards, once for each `stage` named: the first finish closes it, even with no medal. When
  * storage is missing or refuses, the totals stay as they were and `saved` is false for a medal.
@@ -81,22 +93,17 @@ export function grantReward(real: Pick<Storage, 'getItem' | 'setItem'> | undefin
   const paid = paidStages(storage);
   if (stage !== undefined && paid.includes(stage)) return { totals: cur, saved: true, already: true };
   if (tier === 'none') {
-    try {
-      if (stage !== undefined) storage?.setItem(PAID_KEY, withStage(paid, stage));
-    } catch {
-      // No medal, so nothing the player can lose.
-    }
+    if (storage && stage !== undefined) markPaid(storage, paid, stage);
     return { totals: cur, saved: true };
   }
   if (!storage) return { totals: cur, saved: false };
   const next = { ...cur, [tier]: Math.min(9999, cur[tier] + 1) };
   try {
     storage.setItem(BONUS_KEY, JSON.stringify(next));
-    if (stage !== undefined) storage.setItem(PAID_KEY, withStage(paid, stage));
   } catch {
-    // The medal may be on disk with its stage unnamed: then it is saved all the same.
     const now = loadRewards(storage);
     return { totals: now, saved: now[tier] === next[tier] };
   }
+  if (stage !== undefined) markPaid(storage, paid, stage);
   return { totals: next, saved: true };
 }
