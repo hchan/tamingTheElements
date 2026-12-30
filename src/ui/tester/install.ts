@@ -33,6 +33,8 @@ function refresh(session: TesterSession): void {
   // Settings shows nothing the cheats edit, and drawing it again drops the choices not yet saved. Turning tester mode off
   // still redraws it, so its button reads Cheats again.
   if (session.enabled && window.location.hash === '#settings') return;
+  // A fight is up (its pause screen is on the page): drawing the page again would throw the fight away.
+  if (document.getElementById('pauseOverlay')) return;
   const held = document.activeElement;
   window.dispatchEvent(new HashChangeEvent('hashchange'));
   // The router gave the keyboard to the page it drew again; with the panel open it stays in the panel.
