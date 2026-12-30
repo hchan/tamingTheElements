@@ -8,6 +8,16 @@ import { HUD_EDGE_DIM } from './hud-math';
 import { SLOT_LABEL_BOOST_MAX } from './action-bar-layout';
 import { ACTION_SHEET, COOLDOWN_COLOR, ICON_FRAME, ICON_PAD, READY_FLASH_COLOR, SHEET_CELL, SHEET_COLS, SLOT_SIDE, fitIcon, fitTextScale, gradedTexture, slotParts, slotWord, type ActionSlot, type CooldownLook, type GroupHeader } from './action-bar';
 
+/** Longest note Player 2's small mirrored box draws by name; a longer one with a number drops to the number. */
+const MIRROR_NOTE_MAX = 9;
+/** Player 2's note: a long one drops to its count, timer or percent ("Rime Urchin 0/2" -> "0/2"), and two words stack
+ *  ("Run Away"), so the key and note are not shrunk to a smear. Player 1's bar keeps one line. */
+const mirrorNote = (note: string): string => {
+  const last = note.slice(note.lastIndexOf(' ') + 1);
+  if (note.length > MIRROR_NOTE_MAX && (/\d/.test(last) || last === 'full')) return last;
+  return note.replace(' ', '\n');
+};
+
 /** Where the 1280x720 screen sits in world px: top-left `x`,`y` and world px per logical px (`scale`). Identity for a fixed camera. */
 export interface ScreenBox {
   readonly x: number;
@@ -191,7 +201,8 @@ export abstract class ActionBarSlotArt {
       this.texts[i] = t;
     }
     followFontPx(t, sizePx);
-    const line = s.note === '' ? s.label : `${s.label}\n${s.note}`;
+    const note = this.mirror ? mirrorNote(s.note) : s.note;
+    const line = note === '' ? s.label : `${s.label}\n${note}`;
     if (t.text !== line) t.setText(line);
     // A note wider than its slot ("Trap 0/2", "Ember 12s") is squeezed to fit, so it never runs into the next slot's key or note.
     const fit = fitTextScale(t.width, s.size);
