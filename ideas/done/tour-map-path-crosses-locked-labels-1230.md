@@ -1,4 +1,6 @@
 ---
+status: done
+added: 2026-12-30
 priority: low
 ---
 # World Tour map: dashed path crossed the dim "(Locked)" labels
