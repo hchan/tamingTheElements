@@ -194,6 +194,8 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
           const go = el('a', 'menuLink', 'Continue to the Garrison');
           go.id = 'continueToGarrison';
           go.setAttribute('href', '#garrison');
+          // The notice is a status region drawn already filled, which is not announced: the focused link reads it.
+          if (notice) go.setAttribute('aria-describedby', CAPTURE_NOTICE_ID);
           page.append(go);
           // The clicked button was just removed: put focus on the next step instead of dropping it to the body.
           settlePresses(go); // a second press of Begin must not leave before the notice is read
