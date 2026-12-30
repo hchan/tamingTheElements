@@ -1,6 +1,5 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { runTool } from './tool-cli-run';
 
@@ -21,7 +20,8 @@ describe('tour-real-fights-cli', () => {
   });
 
   it('saves one row per fight of the last stage, at the last continue', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'tte-tour-cli-'));
+    mkdirSync(resolve('.scratch'), { recursive: true });
+    const dir = mkdtempSync(join(resolve('.scratch'), 'tte-tour-cli-'));
     try {
       const out = join(dir, 'rows.json');
       const r = runTool('tour-real-fights-cli.ts', ['1', 'tour', out, '--players=idle', '--stages=9', '--retry=3']);

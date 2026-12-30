@@ -1,6 +1,5 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runTool } from './tool-cli-run';
 
@@ -15,7 +14,7 @@ const fight = (team: number, outcome: string, more: object = {}) => ({
 });
 
 describe('tour-real-fights-compare', () => {
-  beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'tte-compare-')); });
+  beforeAll(() => { mkdirSync(resolve('.scratch'), { recursive: true }); dir = mkdtempSync(join(resolve('.scratch'), 'tte-compare-')); });
   afterAll(() => { rmSync(dir, { recursive: true, force: true }); });
 
   it('refuses a missing or a surplus file argument', () => {

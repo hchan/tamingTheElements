@@ -1,6 +1,5 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { repoRoot } from '../repo/helpers/repo-root';
 
@@ -19,7 +18,7 @@ interface Report {
 }
 
 describe('lock-search command', () => {
-  beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'tte-lock-')); });
+  beforeAll(() => { mkdirSync(resolve('.scratch'), { recursive: true }); dir = mkdtempSync(join(resolve('.scratch'), 'tte-lock-')); });
   afterAll(() => {
     process.argv = argv;
     vi.restoreAllMocks();
