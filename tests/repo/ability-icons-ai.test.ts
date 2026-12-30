@@ -54,6 +54,7 @@ describe('AI ability icons (tools/assets/icon-gen/install-ai-ability-icons.py)',
     expect(aiIconKeyOfSprite('staticMote')).toBe('hud:ability:static_mote');
     expect(aiIconKeyOfSprite('bristleStomp')).toBe('hud:ability:bristle_stomp');
     expect(aiIconKeyOfSprite('skitter')).toBe('hud:ability:skitter');
+    expect(aiIconKeyOfSprite('hoofCrash')).toBe('hud:ability:hoof_crash');
     expect(aiIconKeyOfSprite('healSpring')).toBeUndefined();
     expect(aiIconKeyOfSprite('tideSurge')).toBeUndefined();
     expect(aiIconKeyOfSprite('whirlpool')).toBeUndefined();
