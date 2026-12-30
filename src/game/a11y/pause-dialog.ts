@@ -1,7 +1,8 @@
 import { codeLabel } from '../platform/input/bindings';
-import { getPadOverrides, padButtonFor, padButtonLabel } from '../platform/input/pad-bindings';
+import { getPadOverrides, PAD_BINDINGS_KEY, padButtonFor, padButtonLabel } from '../platform/input/pad-bindings';
 import { padUsed } from '../platform/input/pad-used';
 import { pauseAside, type PauseAside } from './pause-aside';
+import { watchStoredKey } from '../platform/storage/watch-stored-key';
 
 /** Pure focus-trap step: the index to focus after Tab (or Shift+Tab) among `count` focusables. */
 export function nextFocusIndex(count: number, current: number, backwards: boolean): number {
@@ -349,6 +350,13 @@ export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
     returnTo = null;
   };
   const slot = extraSlot(backdrop, box);
+  // Another tab's gamepad layout applies to the fight at once: an open dialog names the new buttons.
+  const unwatch = watchStoredKey(PAD_BINDINGS_KEY, () => {
+    if (!open) return;
+    dressKeys(box, opts.keys?.());
+    const hint = box.querySelector('#pauseHint');
+    if (hint) hint.textContent = pauseHint();
+  });
 
   const button = opts.onPause ? buildPauseButton(opts.onPause) : null;
   if (button) host.append(button);
@@ -406,6 +414,7 @@ export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
       tellPause(false);
     },
     destroy() {
+      unwatch();
       document.removeEventListener('keydown', onKey);
       slot.end();
       // Torn down while open (Restart, Give up, Quit to menu): hand focus back like close() does, unless the next
