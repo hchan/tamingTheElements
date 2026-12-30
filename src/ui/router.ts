@@ -1,4 +1,4 @@
-import { reloadAdvice, reloadButton } from '../game/platform/reload-advice';
+import { followConnection, reloadAdvice, reloadButton } from '../game/platform/reload-advice';
 import { backLink, el, navigateHash } from './dom';
 import { installDoubleClickGuard } from './double-click';
 import { entryState } from './history-entry';
@@ -199,7 +199,9 @@ function failedPage(): HTMLElement {
   node.setAttribute('role', 'alert');
   const back = backLink('#main', 'menuButton');
   back.textContent = 'Back to menu';
-  node.append(el('h1', 'heading', SCREEN_FAILED_TITLE), el('p', undefined, reloadAdvice(SCREEN_FAILED_TEXT)), reloadButton(), back);
+  const words = el('p', undefined, reloadAdvice(SCREEN_FAILED_TEXT));
+  followConnection(words, SCREEN_FAILED_TEXT);
+  node.append(el('h1', 'heading', SCREEN_FAILED_TITLE), words, reloadButton(), back);
   return node;
 }
 
