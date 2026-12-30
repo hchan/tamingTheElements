@@ -153,7 +153,7 @@ export class ActionBarView extends ActionBarSlotArt {
     this.box = this.place?.() ?? IDENTITY;
     this.gfx.setPosition(this.box.x, this.box.y).setScale(this.box.scale);
     this.back.setPosition(this.box.x, this.box.y).setScale(this.box.scale);
-    if (this.frame++ % 30 === 0) this.refreshReduced();
+    if (this.frame++ % 30 === 0) this.refreshPrefs();
     // Player 2's strip sits where the result card does: it steps aside while the card is up.
     const covered = this.mirror && this.scene.game.registry.get(RESULT_UP_KEY) === true;
     const raw = covered ? undefined : this.view.actionBar(this.team);
@@ -216,9 +216,11 @@ export class ActionBarView extends ActionBarSlotArt {
     }
   }
 
-  private refreshReduced(): void {
+  private refreshPrefs(): void {
     try {
-      this.reduced = getPrefs().reduceMotion;
+      const prefs = getPrefs();
+      this.reduced = prefs.reduceMotion;
+      this.contrast = prefs.highContrast;
     } catch {
       this.reduced = false;
     }

@@ -9,8 +9,8 @@ import { PANEL_W, PANEL_X } from './hud-chrome';
 import { hudFrame } from './arcade-hud';
 import { elementalEffect } from '../platform/ability-text';
 
-const motion = vi.hoisted(() => ({ reduced: false }));
-vi.mock('../platform/a11y/prefs', () => ({ getPrefs: () => ({ reduceMotion: motion.reduced }) }));
+const motion = vi.hoisted(() => ({ reduced: false, contrast: false }));
+vi.mock('../platform/a11y/prefs', () => ({ getPrefs: () => ({ reduceMotion: motion.reduced, highContrast: motion.contrast }) }));
 
 /** A recording stand-in for a Phaser game object: setters keep state, drawing calls are logged by name. */
 interface Fake {
@@ -111,6 +111,19 @@ const bar = (over: Partial<RenderActionBar> = {}): RenderActionBar => ({
 const mid = (i: number): { x: number; y: number } => ({ x: slotX(i) + SLOT_SIDE / 2, y: BAR_Y + SLOT_SIDE / 2 });
 
 describe('ActionBarView', () => {
+  it('takes up high contrast slot frames when the system setting comes on during a fight', () => {
+    const r = rig({ bar: bar() });
+    const widths: number[] = [];
+    const g = r.gfx[1] as unknown as Record<string, unknown>;
+    g['lineStyle'] = (w: number, color: number): unknown => { if (color === 0xffffff) widths.push(w); return g; };
+    r.v.update();
+    expect(widths).not.toContain(4);
+    motion.contrast = true;
+    for (let i = 0; i < 30; i++) r.v.update();
+    motion.contrast = false;
+    expect(widths).toContain(4);
+  });
+
   it('draws one slot per ability and swap with key labels, and shades a cooling or disabled slot', () => {
     const r = rig({ bar: bar() });
     r.v.update();

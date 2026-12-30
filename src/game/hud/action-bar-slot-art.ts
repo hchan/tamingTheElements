@@ -36,8 +36,8 @@ export abstract class ActionBarSlotArt {
   protected readonly icons: Phaser.GameObjects.Image[] = [];
   protected readonly headerTexts: Phaser.GameObjects.Text[] = [];
   protected reduced = false;
-  /** Read once: a bar is made anew for each fight. */
-  private readonly contrast = getPrefs().highContrast;
+  /** The view re-reads it during the fight, so the system's contrast setting is followed like the rest of the HUD. */
+  protected contrast = getPrefs().highContrast;
 
   /** Logical (screen) x/y to world, through the current screen box. */
   protected box: ScreenBox = IDENTITY;
