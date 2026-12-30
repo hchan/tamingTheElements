@@ -1,4 +1,5 @@
 import { maskRude } from './chat-filter';
+import { DRAWS_NOTHING } from './draws-nothing';
 import {
   CHAT_CLIENT_BURST,
   CHAT_COST_MILLI,
@@ -64,7 +65,7 @@ export class ChatChannel {
 
   send(raw: string): ChatSendResult {
     const text = sanitizeOutgoing(raw);
-    if (text === '') return { kind: 'empty' };
+    if (DRAWS_NOTHING.test(text)) return { kind: 'empty' };
     const bytes = encoder.encode(text);
     if (bytes.length > CHAT_MAX_BYTES) return { kind: 'tooLong' };
     if (this.limited || this.ownSent >= CHAT_MAX_PER_SENDER) return { kind: 'limit' };
@@ -102,6 +103,7 @@ export class ChatChannel {
     const text = m.text.replace(BIDI, '');
     const bytes = encoder.encode(text);
     if (bytes.length > CHAT_MAX_BYTES || !validateChatText(bytes, 0, bytes.length)) return false;
+    if (DRAWS_NOTHING.test(text)) return false; // the relay's blank list is shorter: this would be an empty line
     this.seen[word] = (this.seen[word] as number) | bit; // Marked even when muted: unmuting never reveals old lines.
     if (this.isMuted) return false;
     let at = this.log.length;

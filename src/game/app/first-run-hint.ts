@@ -6,6 +6,7 @@ import { orPageStorage, safeLocalStorage } from '../platform/storage/local-save-
 import { leadAbilityNames } from './lead-names';
 import { padFirstRunLines, padFirstRunShortLine } from './pad-hints';
 import { padInHand } from '../platform/input/pad-used';
+import { screenCovered } from '../platform/input/screen-cover';
 import { watchPadMoves } from './first-run-pad';
 import { P2_BINDINGS } from '../input/local-two';
 import { isPauseDialogOpen, readingTimer } from '../a11y/pause-dialog';
@@ -369,7 +370,7 @@ export function firstRunHint(
   const onInput = (e: Event): void => {
     // What works the pause screen is not a move, the Pause button included (its press comes before the screen is up); a click on
     // Got it is handled by the button.
-    if (isNotAMove(e) || isPauseDialogOpen()) return;
+    if (isNotAMove(e) || isPauseDialogOpen() || screenCovered()) return; // "The graphics stopped." has them
     // Two players: the card names Player 1's controls, so Player 2's keys do not take it from them.
     if (oneLine && e instanceof KeyboardEvent && PLAYER_TWO_CODES.has(e.code)) return;
     if (e.target instanceof Element && (card.contains(e.target) || e.target.closest('#pauseButton'))) return;

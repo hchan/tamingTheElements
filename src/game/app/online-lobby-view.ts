@@ -4,6 +4,7 @@ import '@ui/styles/online-lobby.css';
 import { onlineBackdrop } from '@ui/screens/online-backdrop';
 import { nameText } from '../net/ws/lobby-protocol';
 import { maskRude } from '../net/ws/chat-filter';
+import { DRAWS_NOTHING } from '../net/ws/draws-nothing';
 import { formatRoomCode } from '../net/ws/lobby-private';
 import { pingBucket } from './lobby-ping';
 import { CONNECTING_TEXT } from './online-quick-model';
@@ -49,9 +50,6 @@ const ISSUES: Record<LobbyIssue, string> = {
   'already-open': 'You already have a game open.',
   'room-full': 'That game is already full. Pick another.',
 };
-
-/** Characters that draw nothing (marks with no letter, blank Braille included): another player's client can send only these. */
-const DRAWS_NOTHING = /^[\p{White_Space}\p{Default_Ignorable_Code_Point}\p{M}\p{Cc}\u2800]*$/u;
 
 /** From this many rows the panel is "long": on short windows CSS drops the Find an opponent subline (online-lobby.css). */
 export const LOBBY_LONG_ROWS = 3;
