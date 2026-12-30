@@ -31,6 +31,21 @@ describe('tourMapView', () => {
     expect(labels.filter((t) => t.includes('(Cleared)'))).toHaveLength(3);
     expect(labels.filter((t) => t.includes('(Locked)'))).toHaveLength(5);
   });
+  it('keeps the dashed path from showing through any label: opaque text with a painted-under outline', () => {
+    const groups = [...view.querySelectorAll('svg g[data-pin]')];
+    for (const g of groups) {
+      const t = g.querySelector('text');
+      expect(t?.getAttribute('paint-order')).toBe('stroke');
+      expect(Number(t?.getAttribute('stroke-width'))).toBeGreaterThanOrEqual(4);
+      expect(t?.getAttribute('stroke')).toMatch(/^#/);
+      // A translucent group would make the outline see-through too.
+      expect(g.getAttribute('opacity')).toBeNull();
+    }
+    // Locked stays dim: a faded shape and a greyer label.
+    const locked = view.querySelector('svg g[data-state="locked"]');
+    expect(locked?.querySelector('polygon, circle')?.getAttribute('opacity')).toBe('0.4');
+    expect(locked?.querySelector('text')?.getAttribute('fill')).not.toBe('#fff');
+  });
   it('keeps the comma phrase as the accessible name, not visible text', () => {
     const li = view.querySelector(`#${TOUR_PINS_ID} li[data-pin="1"]`);
     expect(li?.getAttribute('aria-label')).toBe('Stage 1: Fire, Cleared');

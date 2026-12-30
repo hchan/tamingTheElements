@@ -66,7 +66,7 @@ const shapePoints = (e: string, x: number, y: number): string | undefined => {
 const FILL: Readonly<Record<string, string>> = { fire: '#a0402c', earth: '#5c7a4a', water: '#3e5f8c', air: '#9db4c0', void: '#74509a' };
 
 function pinGroup(p: MapPin, animate: boolean): SVGElement {
-  const g = svgEl('g', { 'data-pin': String(p.index + 1), 'data-state': p.state, opacity: p.state === 'locked' ? '0.4' : '1' });
+  const g = svgEl('g', { 'data-pin': String(p.index + 1), 'data-state': p.state });
   const stroke = p.state === 'current' ? '#ffbf00' : '#fff';
   const sw = p.state === 'current' ? '3' : '1.5';
   const shape = shapePoints(p.element, p.x, p.y);
@@ -75,12 +75,18 @@ function pinGroup(p: MapPin, animate: boolean): SVGElement {
       ? svgEl('polygon', { points: shape, fill: FILL[p.element] ?? '#888', stroke, 'stroke-width': sw })
       : svgEl('circle', { cx: String(p.x), cy: String(p.y), r: '11', fill: FILL[p.element] ?? '#888', stroke, 'stroke-width': sw }),
   );
+  // A locked shape is faded, not the whole group: a see-through label would let the dashed path cross its letters.
+  if (p.state === 'locked') g.firstElementChild?.setAttribute('opacity', '0.4');
   if (p.state === 'current') {
     const ring = svgEl('circle', { cx: String(p.x), cy: String(p.y), r: '17', fill: 'none', stroke: '#ffbf00', 'stroke-width': '2' });
     if (animate) ring.append(svgEl('animate', { attributeName: 'r', values: '15;19;15', dur: '1.6s', repeatCount: 'indefinite' }));
     g.append(ring);
   }
-  const t = svgEl('text', { x: String(p.x), y: String(p.y + 29), 'text-anchor': 'middle', fill: '#fff', 'font-size': '11' });
+  const t = svgEl('text', {
+    x: String(p.x), y: String(p.y + 29), 'text-anchor': 'middle', 'font-size': '11', fill: p.state === 'locked' ? '#b4aed0' : '#fff',
+    // The outline is painted under the letters and hides the path behind each label.
+    stroke: '#1d1650', 'stroke-width': '5', 'stroke-linejoin': 'round', 'paint-order': 'stroke',
+  });
   t.textContent = `${String(p.index + 1)} ${word(p.element)}${p.state === 'cleared' ? ' (Cleared)' : p.state === 'locked' ? ' (Locked)' : ''}`;
   g.append(t);
   return g;
