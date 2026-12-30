@@ -7,7 +7,7 @@ import type { FrameInput } from './board-frame';
 /**
  * Board pad adapter: one polled pad snapshot (`nthPad(navigator.getGamepads(), 0)`) to the `pad` field of a frame input.
  * A button counts as pressed only on the up-to-down frame; `down` is the held state to pass back next frame.
- * With no `prevDown` (first poll after a sleep) nothing is pressed: a button held through the fight is not a new press.
+ * With no `prevDown` (a pad's first poll) nothing is pressed: a button held through the fight is not a new press.
  * The D-pad (buttons 12-15) wins over the stick (axes 0 and 1) as [ax, ay]. A null pad (none, or disconnected) gives an
  * undefined `pad` and nothing held.
  */
@@ -28,30 +28,30 @@ interface BoardPadSeen {
   /** The direction on this pad at its last reading, and at the one before. */
   readonly dir: BoardDir | undefined;
   readonly before: BoardDir | undefined;
+  /** This pad's first reading. */
+  readonly first: boolean;
 }
 
 /**
  * The Board's pad from one frame to the next, each pad on its own: what a second pad already holds when the first is pulled out is
- * not a new press, and its resting direction does not steer until it changes. After a sleep the first reading presses nothing,
- * nor does that of a pad plugged back in: the button that wakes it must not leave the Board or confirm a move.
+ * not a new press, and its resting direction does not steer until it changes. The same goes for a pad's first reading (a new
+ * Board, after a sleep, plugged in or back): the button that wakes it must not leave the Board or confirm a move, and an axis
+ * that rests off centre must not drift the cursor.
  */
-export function createBoardPad(asleep = false): (pads: ArrayLike<PadSnapshot | null> | null | undefined) => FrameInput['pad'] {
-  let first = asleep;
-  const known = new Set<number | undefined>();
+export function createBoardPad(): (pads: ArrayLike<PadSnapshot | null> | null | undefined) => FrameInput['pad'] {
   let index: number | undefined;
   let resting: BoardDir | undefined;
   const read = createPadMemory<BoardPadSeen>((p, was) => {
-    const polled = padFrameInput(p, was ? was.polled.down : first || known.has(p.index) ? undefined : []);
-    known.add(p.index);
+    const polled = padFrameInput(p, was?.polled.down);
     const [ax = 0, ay = 0] = polled.pad?.axes ?? [];
-    return { polled, dir: dirFromPad(ax, ay), before: was?.dir };
+    return { polled, dir: dirFromPad(ax, ay), before: was?.dir, first: was === undefined };
   });
   return (pads) => {
     const pad = nthPad(pads, 0);
     const seen = read(pads, pad);
-    first = false;
     if (pad === null || seen === undefined) return undefined;
-    if (index !== undefined && pad.index !== index) resting = seen.before;
+    if (seen.first) resting = seen.dir;
+    else if (index !== undefined && pad.index !== index) resting = seen.before;
     index = pad.index;
     if (seen.dir !== resting) resting = undefined;
     const input = seen.polled.pad;

@@ -72,8 +72,24 @@ describe('createBoardPad', () => {
     expect(read([at(0, [9])])?.pressed).toEqual([9]);
   });
 
+  it('a pad first listed while the Board is up presses nothing with what it already holds', () => {
+    const read = createBoardPad();
+    read([null]);
+    expect(read([at(0, [0, 9])])?.pressed).toEqual([]);
+    read([at(0, [])]);
+    expect(read([at(0, [9])])?.pressed).toEqual([9]);
+  });
+
+  it('an axis resting off centre at first sight does not drift the cursor, and a push elsewhere steers', () => {
+    const read = createBoardPad();
+    const wheel = (y: number): PadSnapshot => ({ ...snap([], [0, y]), index: 0 });
+    expect(read([wheel(-1)])?.axes).toEqual([0, 0]);
+    expect(read([wheel(-1)])?.axes).toEqual([0, 0]);
+    expect(read([wheel(1)])?.axes).toEqual([0, 1]);
+  });
+
   it('after a sleep a held button is not a press, and a later one is', () => {
-    const read = createBoardPad(true);
+    const read = createBoardPad();
     expect(read([at(0, [8])])?.pressed).toEqual([]);
     expect(read([at(0, [])])?.pressed).toEqual([]);
     expect(read([at(0, [8])])?.pressed).toEqual([8]);

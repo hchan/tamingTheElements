@@ -137,9 +137,8 @@ function makePadPoll(h: PickInputHandlers): () => void {
         if (seen.has(side)) gone.add(side);
         continue;
       }
-      seen.add(side);
-      // A plugged-back pad appears with the button that woke it down: that is no pick, cancel or fight.
-      if (gone.delete(side)) {
+      // A pad new to this side (first listed, or plugged back) appears with the button that woke it down: no pick or fight.
+      if (gone.delete(side) || !seen.has(side)) {
         hold(side, pad);
         continue;
       }
