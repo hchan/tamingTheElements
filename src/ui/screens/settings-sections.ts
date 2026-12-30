@@ -71,7 +71,8 @@ export function transferControls(
         }
       })
       .catch((e: unknown) => {
-        status.textContent = `Export failed: ${e instanceof Error ? e.message : String(e)}`;
+        console.warn('export failed', e);
+        status.textContent = 'Export failed. Try again.';
       });
   });
 
@@ -98,7 +99,8 @@ export function transferControls(
         }
       })
       .catch((e: unknown) => {
-        status.textContent = `Import failed: ${e instanceof Error ? e.message : String(e)}`;
+        console.warn('import failed', e);
+        status.textContent = 'Import failed. Try again.';
       });
   });
 

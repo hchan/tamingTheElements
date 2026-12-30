@@ -9,7 +9,7 @@ import { ARCADE_REMATCH_ID } from '@ui/screens/arcade-versus-results';
 import type { Screen } from '@ui/screens/screen';
 import { screenBackdrop } from '@ui/screens/screen-backdrop';
 import { PAUSE_OVERLAY_ID } from '../a11y/pause-dialog';
-import { showErrorScreen, showWebglError } from '../boot/error-screen';
+import { showCrashScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { applyBackdrop } from '../platform/splash-art';
 import { retryLoad } from '../platform/retry-load';
@@ -207,7 +207,7 @@ function buildBattle(
 /** A battle that could not start: drop the half-made game and show the error screen. */
 function battleFailed(battle: HTMLElement, game: GameHandle | undefined, e: unknown): void {
   if (game) destroyGame(game, undefined);
-  showErrorScreen(battle, 'The battle could not start', e instanceof Error ? e.message : String(e));
+  showCrashScreen(battle, 'The battle could not start', e);
 }
 
 /** Escape returns to the menu and Tab wraps inside `getView()`; returns the remover. */

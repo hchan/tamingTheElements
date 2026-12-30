@@ -144,13 +144,13 @@ describe('replay viewer screen', () => {
       throw new Error('bad json');
     };
     await chooseFile('junk');
-    expect($(REPLAY_STATUS_ID).textContent).toBe('Invalid replay: bad json');
+    expect($(REPLAY_STATUS_ID).textContent).toBe('This replay could not be opened.');
     h.parse = () => {
       // eslint-disable-next-line @typescript-eslint/only-throw-error -- test rejects with a non-Error value on purpose
       throw 'oops';
     };
     await chooseFile('junk');
-    expect($(REPLAY_STATUS_ID).textContent).toBe('Invalid replay: oops');
+    expect($(REPLAY_STATUS_ID).textContent).toBe('This replay could not be opened.');
     expect(h.created).toHaveLength(0);
   });
 

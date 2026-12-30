@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import { showErrorScreen, showWebglError } from './error-screen';
+import { showErrorScreen, showWebglError, CRASH_TEXT, MISSING_PART_TEXT, showCrashScreen } from './error-screen';
 
 describe('showWebglError', () => {
   it('replaces the previous content with one alert that says WebGL is required', () => {
@@ -115,5 +115,24 @@ describe('while the browser is offline', () => {
     expect(root.querySelector('p')?.textContent).toBe('Part of the game did not load. Your connection is down. Reload the page when it is back.');
     expect(root.querySelector('button')?.textContent).toBe('Reload page');
     vi.restoreAllMocks();
+  });
+});
+
+describe('showCrashScreen', () => {
+  it('shows plain words and keeps the browser message for a report only', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const root = document.createElement('div');
+    showCrashScreen(root, 'The battle could not start', new TypeError("Cannot read properties of undefined (reading 'x')"));
+    expect(root.querySelector('p')?.textContent).toBe(CRASH_TEXT);
+    expect(root.textContent).not.toContain('Cannot read');
+    expect(root.firstElementChild?.getAttribute('data-cause')).toBe("Cannot read properties of undefined (reading 'x')");
+    expect(warn).toHaveBeenCalledWith("The battle could not start: Cannot read properties of undefined (reading 'x')");
+  });
+  it('still offers a reload for a code file that did not load', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const root = document.createElement('div');
+    showCrashScreen(root, 'The battle could not start', new TypeError('Importing a module script failed.'));
+    expect(root.textContent).toContain(MISSING_PART_TEXT);
+    expect(root.querySelector('button')).not.toBeNull();
   });
 });

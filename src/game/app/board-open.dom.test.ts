@@ -134,7 +134,7 @@ describe('launchBoard', () => {
     launchBoard(battle, 5, { forceNoWebgl: false, current: () => true, onGame: vi.fn() });
     await settle();
     expect(battle.textContent).toContain('The board could not start');
-    expect(battle.textContent).toContain('chunk missing');
+    expect(battle.querySelector('[role=alert]')?.getAttribute('data-cause')).toBe('chunk missing');
   });
 
   it('stays silent on a failure after the screen was left', async () => {

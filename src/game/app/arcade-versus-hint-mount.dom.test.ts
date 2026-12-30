@@ -302,7 +302,7 @@ describe('arcade versus screen: key hint, join-in, errors and mounting', () => {
     submit();
     await flush();
     expect(ctx.host.querySelector('[role=alert]')?.textContent).toContain('The battle could not start');
-    expect(ctx.host.textContent).toContain('boom');
+    expect(ctx.host.querySelector('[role=alert]')?.getAttribute('data-cause')).toBe('boom');
   });
 
   it('stringifies a non-Error failure', async () => {
@@ -316,7 +316,7 @@ describe('arcade versus screen: key hint, join-in, errors and mounting', () => {
     ).mount(ctx.host);
     submit();
     await flush();
-    expect(ctx.host.textContent).toContain('plain');
+    expect(ctx.host.querySelector('[role=alert]')?.getAttribute('data-cause')).toBe('plain');
   });
 
   it('mountArcade replaces the live instance; unmountArcade clears it', () => {

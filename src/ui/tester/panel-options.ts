@@ -1,5 +1,6 @@
 import type { TesterAwareStore, TesterOptionKey, TesterSession } from '../../game/platform/tester/session';
 import { el } from '../dom';
+import { describeError } from '../../game/platform/storage/export-import';
 
 export interface OptionDef {
   readonly key: TesterOptionKey;
@@ -68,7 +69,7 @@ export async function changeKeep(deps: OptionDeps, status: HTMLElement, input: H
       const r = await store.real.importJson(text);
       if (!r.ok) {
         input.checked = false;
-        status.textContent = `Could not write your real save: ${JSON.stringify(r.error)}`;
+        status.textContent = `Could not write your real save. ${describeError(r.error)}`;
         return;
       }
     }

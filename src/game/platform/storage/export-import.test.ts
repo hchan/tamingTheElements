@@ -26,7 +26,7 @@ describe('export-import', () => {
 
   it('reports errors for bad input', () => {
     const bad = parseImport('{nope');
-    expect(!bad.ok && bad.message).toContain('not valid JSON');
+    expect(!bad.ok && bad.message).toBe('The save is damaged, or the file is not a save.');
     expect(parseImport('[]').ok).toBe(false);
     expect(parseImport('{"format":"other"}')).toMatchObject({ ok: false });
     expect(parseImport('{"format":"tte-save"}')).toMatchObject({ ok: false });
@@ -85,13 +85,13 @@ describe('export-import', () => {
     it('prepareExport reports a storage error from exportJson', async () => {
       const r = await prepareExport(failing({ exportJson: () => Promise.resolve(storageError) }));
       expect(r.ok).toBe(false);
-      expect(!r.ok && r.message.startsWith('Could not access storage:')).toBe(true);
+      expect(!r.ok && r.message.startsWith('Could not access storage.')).toBe(true);
     });
 
     it('runImport reports a storage error from importJson after confirmation', async () => {
       const text = buildExport(newEmptyState()).text;
       const out = await runImport(failing({ importJson: () => Promise.resolve(storageError) }), text, () => true);
-      expect(out).toEqual({ status: 'error', message: 'Could not access storage: denied' });
+      expect(out).toEqual({ status: 'error', message: 'Could not access storage. Your browser may be blocking it, or it may be full.' });
     });
 
     it('runImport cancels on an async false confirm without calling importJson', async () => {

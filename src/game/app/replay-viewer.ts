@@ -232,7 +232,8 @@ function latestChoice(): Claim {
 function reportInvalid(status: StatusLine, e: unknown): void {
   const message = e instanceof Error ? e.message : String(e);
   // A code file that did not load says nothing about the replay.
-  status.textContent = isMissingPart(message) ? MISSING_PART_TEXT : `Invalid replay: ${message}`;
+  console.warn('replay not opened:', message);
+  status.textContent = isMissingPart(message) ? MISSING_PART_TEXT : 'This replay could not be opened.';
 }
 
 function wireFileInput(input: HTMLInputElement, status: StatusLine, open: Open, claim: Claim): void {

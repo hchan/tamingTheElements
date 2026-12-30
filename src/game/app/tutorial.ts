@@ -3,7 +3,7 @@ import { el, navigateHash } from '@ui/dom';
 import { focusHeading, returnRoute } from '@ui/keyboard';
 import { leaveOnEscape, ringBox, tutorialOverlay, type TutorialOverlay } from '@ui/screens/tutorial-overlay';
 import { isPauseDialogOpen, setPauseExtra } from '../a11y/pause-dialog';
-import { showErrorScreen, showWebglError } from '../boot/error-screen';
+import { showCrashScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { getPrefs } from '../platform/a11y/prefs';
 import { getUiFlags } from '../platform/flags';
@@ -161,7 +161,7 @@ function bootGame(
 /** The start failed: drop any half-built game and show the error screen. The caller forgets the game. */
 function failStart(node: HTMLElement, game: GameHandle | undefined, err: unknown): void {
   if (game) destroyGame(game, undefined);
-  showErrorScreen(node, 'Practice could not start', err instanceof Error ? err.message : String(err));
+  showCrashScreen(node, 'Practice could not start', err);
 }
 
 let stop: (() => void) | undefined;
