@@ -9,7 +9,7 @@ import { LOGICAL_HEIGHT, LOGICAL_WIDTH, crisp, fitScene, phoneBoost } from '../b
 import { counted, teardown } from '../platform/test-hook';
 import { getPrefs } from '../platform/a11y/prefs';
 import { claimPad } from '../platform/input/pad-owner';
-import { onPadUsed, padUsed } from '../platform/input/pad-used';
+import { noteDevice, onPadUsed, padInHand, type Device } from '../platform/input/pad-used';
 import { planTween } from '../fx/motion';
 import { playSceneWipe } from './scene-wipe';
 
@@ -35,10 +35,13 @@ const write = (line: Phaser.GameObjects.Text | undefined, words: string): void =
  * Plays a data-driven cinematic script. The runner decides what happens; this scene only draws it with
  * Phaser tweens (cosmetic time, never the sim). Every listener is removed on shutdown or game destroy.
  */
+const skipLabel = (): string => (padInHand() ? 'Skip (B)' : 'Skip (Enter)');
+
 export class Cinematic extends Phaser.Scene {
   private launch: CinematicLaunch | undefined;
   private runner: CinematicRunner | undefined;
   private cleanups: (() => void)[] = [];
+  private relabel: () => void = () => undefined;
   private sprites = new Map<string, Phaser.GameObjects.Image>();
   private backgrounds: Phaser.GameObjects.Image[] = [];
   private header: Phaser.GameObjects.Text | undefined;
@@ -77,7 +80,6 @@ export class Cinematic extends Phaser.Scene {
     this.caption = this.add.text(width / 2, height - 16, '', crisp(this, TEXT_STYLE)).setOrigin(0.5, 1).setDepth(10);
     write(this.header, '');
     write(this.caption, '');
-    const skipLabel = (): string => (padUsed() ? 'Skip (B)' : 'Skip (Enter)');
     const skip = this.add
       // Left of the DOM fullscreen button (44 css px, top right of the canvas), never under it; padded to a usable touch target.
       // The page says any key continues, but Enter ends the whole story (keys.ts), so the button says so.
@@ -86,6 +88,7 @@ export class Cinematic extends Phaser.Scene {
       .setDepth(20)
       .setInteractive({ useHandCursor: true });
     // The main button only: a right or middle click must not throw the story away.
+    this.relabel = () => { skip.setText(skipLabel()); this.writeCaption(); };
     skip.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => { if (!(p.button > 0)) this.runner?.skip(); });
 
     // A left click on the page does what any key does. A press on the Skip button is the button's alone.
@@ -93,16 +96,21 @@ export class Cinematic extends Phaser.Scene {
     this.input.on(Phaser.Input.Events.POINTER_DOWN, onClick);
     this.cleanups.push(() => { this.input.off(Phaser.Input.Events.POINTER_DOWN, onClick); });
     // The first pad press may come during the story: the words already up then name the pad too.
-    this.cleanups.push(onPadUsed(() => { skip.setText(skipLabel()); this.writeCaption(); }));
+    this.cleanups.push(onPadUsed(this.relabel));
 
     const win = counted(window);
     const onKey = (e: KeyboardEvent): void => {
       const action = cinematicKeyAction(e);
-      if (action === 'skip') this.runner?.skip();
-      else if (action === 'advance') this.runner?.key();
+      if (action !== 'none') this.played('keys');
+      if (action === 'skip') {
+        // Escape is the story's Skip while it plays: marked so the menu keys do not also leave the page.
+        if (!this.finished) e.preventDefault();
+        this.runner?.skip();
+      } else if (action === 'advance') this.runner?.key();
     };
-    win.addEventListener('keydown', onKey);
-    this.cleanups.push(() => { win.removeEventListener('keydown', onKey); });
+    // Capture, so this runs before the menu keys on the document.
+    win.addEventListener('keydown', onKey, true);
+    this.cleanups.push(() => { win.removeEventListener('keydown', onKey, true); });
 
     // Game destroy (exit-to-menu) emits DESTROY rather than SHUTDOWN on a running scene; handle both once.
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdownHandler);
@@ -119,6 +127,7 @@ export class Cinematic extends Phaser.Scene {
 
   override update(_time: number, delta: number): void {
     const action = this.finished ? 'none' : this.readPad?.();
+    if (action === 'skip' || action === 'advance') this.played('pad');
     if (action === 'skip') this.runner?.skip();
     else if (action === 'advance') this.runner?.key();
     this.runner?.advance(delta);
@@ -161,7 +170,13 @@ export class Cinematic extends Phaser.Scene {
   }
 
   private writeCaption(): void {
-    write(this.caption, padUsed() ? padCaption(this.page) : this.page);
+    write(this.caption, padInHand() ? padCaption(this.page) : this.page);
+  }
+
+  /** Notes what the player just played with, and words the page and Skip for it. */
+  private played(device: Device): void {
+    noteDevice(device);
+    this.relabel();
   }
 
   /** Reduced motion (Settings or the OS) swaps spins and moves for an instant change plus a short cross-fade. */

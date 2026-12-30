@@ -41,8 +41,7 @@ import { BenchSupportFeed } from '../hud/bench-support-feed';
 import { ArcadeHudModel } from '../hud/arcade-hud'; import { foeChips } from '../hud/foe-tray';
 import { getPrefs } from '../platform/a11y/prefs';
 import { fitScene } from '../boot/viewport';
-
-import { type Announcer, LowHealthWatch } from '../a11y/announcer';
+import{ type Announcer, LowHealthWatch } from '../a11y/announcer';
 import { pauseOnBlur, togglePause } from './arena-pause';
 import type { PauseDialog } from '../a11y/pause-dialog';
 import { SwapFeedback } from './swap-feedback';
@@ -70,6 +69,7 @@ import { cameraArenaView, createSceneAudio, limitTextureBatch, mountStage, mount
 import { announceEarlyTags, pollLowHealth } from './arena-feeds';
 import { LIVE_TICK, TickPipeline } from './arena-tick-pipeline';
 import { ArenaPlayback } from './arena-playback';
+import { muteOnCtrlM } from './replay-mute';
 import { ArenaDraw } from './arena-draw';
 import type { ArenaLaunch } from './launch';
 import { playSceneWipe, playStageFadeIn, playStageFadeOut } from './scene-wipe';
@@ -291,6 +291,7 @@ export class Arena extends Phaser.Scene {
     } else this.cleanups.push(pauseOnHidden(counted(document), driver), pauseOnBlur(counted(window), driver, this.pauseDialog, () => { this.togglePause(); }));
     const audio = createSceneAudio(this);
     this.audio = audio;
+    if (isPlayback) this.cleanups.push(muteOnCtrlM(counted(window), () => this.audio));
     if (audio) this.cleanups.push(() => { audio.dispose(); this.audio = undefined; });
     this.music = mountStageMusic(audio, view, this.cleanups);
     if (arcade && this.launch && !isPlayback) {

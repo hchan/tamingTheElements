@@ -335,7 +335,7 @@ class TourController {
     if (r.status === 'won') this.showWon(r);
     else if (r.status === 'over') this.show(overCard(r, n, this.again));
     else if (r.status === 'lost') {
-      this.show(lostCard(r, n, () => { this.set(useContinue(r)); }, () => { this.set(gameOver(r)); }));
+      this.show(lostCard(r, n, () => { this.set(useContinue(r)); settleStageFight(this.view); }, () => { this.set(gameOver(r)); }));
     } else if (r.bonusOwed) this.showBonus(r.stage); // left before it ended: it comes before the next fight
     else this.showStage(r, stage, n);
   }
@@ -373,7 +373,7 @@ class TourController {
       this.offSplash = undefined;
     };
     document.addEventListener('keydown', onKey);
-    view2.addEventListener('click', go);
+    view2.addEventListener('click', (e) => { if (e.detail <= 1) go(); }); // not the second half of a double-click on Fight
     this.offSplash = cleanup;
   }
 

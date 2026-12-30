@@ -27,9 +27,14 @@ describe('Tour store isolation', () => {
     expect(imports).toEqual([
       "import { parseRun, serializeRun, type TourRun } from './tour-model';",
       "import { safeLocalStorage } from '../platform/storage/local-save-store';",
+      "import { forgetStored, heldText, writeOrHold, type HeldStorage } from './held-storage';",
     ]);
     expect(src).not.toMatch(/sessionStorage|indexedDB/);
     for (const k of OTHER_KEYS) expect(src).not.toContain(k);
+    // Its storage helper imports nothing and names no key either.
+    const held = readFileSync(resolve(root, 'src/game/app/held-storage.ts'), 'utf8');
+    expect(held).not.toMatch(/^import |sessionStorage|indexedDB|localStorage\./m);
+    for (const k of OTHER_KEYS) expect(held).not.toContain(k);
   });
 
   it('never reads or writes other keys, and other keys never leak into the tour key', () => {

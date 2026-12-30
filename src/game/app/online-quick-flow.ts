@@ -13,7 +13,7 @@ import {
   type restStore, type QuickState,
 } from './online-quick-model';
 import type { QuickDeps } from './online-quick-deps';
-import { applyArenaStatus, arenaOptions, concedes, createFreezeLine, errorShown, peerAction, PICKING, reconnectAction, sayLeaving, startLinkRefresh, type MatchEvent, type Session } from './online-quick-logic';
+import { applyArenaStatus, arenaOptions, concedes, createFreezeLine, errorShown, leftThePick, peerAction, PICKING, reconnectAction, sayLeaving, startLinkRefresh, type MatchEvent, type Session } from './online-quick-logic';
 import type { createQuickRematch } from './online-quick-rematch';
 import type { OnlineChat } from './online-chat';
 import type { QuickView } from './online-quick-view';
@@ -196,6 +196,12 @@ function peerBack(h: QuickHost): void {
   h.view?.unsay(OPPONENT_AWAY_TEXT);
 }
 
+/** Their leaving word is in, and no fight of theirs ever reached us (a concede packet is the session's to read). */
+function quitBeforeFight(h: QuickHost, matchId: number): boolean {
+  const t = h.client?.transport;
+  return h.state === 'playing' && t !== undefined && !t.peerConceded && (h.session?.stats.packetsReceived ?? 0) === 0 && leftThePick(t, matchId);
+}
+
 /** The opponent's link state changed: show away/back, or end the match when they left. */
 function applyPeer(h: QuickHost, e: Extract<OnlineEvent, { t: 'peer' }>): void {
   const act = peerAction(e, h.current, h.state, h.stoppedMatch);
@@ -203,7 +209,11 @@ function applyPeer(h: QuickHost, e: Extract<OnlineEvent, { t: 'peer' }>): void {
   h.chat?.peerAway(e.status !== 'back');
   // Their concede is here but the fight has not run since (a tab in the background): the session reads it and ends it as theirs.
   if (act === 'left' && h.state === 'playing' && h.client?.transport.peerConceded === true) return;
-  if (act === 'away') {
+  // They left from the hero pick or the setup check while our arena was already up: that is no dropped connection to wait out.
+  if (act === 'away' && quitBeforeFight(h, e.matchId)) {
+    opponentLeft(h);
+    h.closeClient(); // as on the hero pick: the service still holds the match and calls a join on this socket busy
+  } else if (act === 'away') {
     h.awayHeard = undefined;
     h.peerAway = true;
     h.session?.setPeerAway(true);

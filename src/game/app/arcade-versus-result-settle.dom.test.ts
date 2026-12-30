@@ -33,4 +33,16 @@ describe('the Versus result card', () => {
     now += 500;
     expect(press()).toBe(true);
   });
+
+  it('says who won on the focused Rematch, for a screen reader', async () => {
+    arcadeVersusScreen(deps()).mount(ctx.host);
+    submit();
+    await vi.waitFor(() => { expect(h.created.length).toBe(1); });
+    lastOpts().onResult(result());
+    const ids = (document.activeElement?.getAttribute('aria-describedby') ?? '').split(' ');
+    const said = ids.map((id) => document.getElementById(id)?.textContent ?? '').join('|');
+    const word = ctx.host.querySelector('.matchEndWord')?.textContent ?? '?';
+    const summary = ctx.host.querySelector('.matchEndSummary')?.textContent ?? '?';
+    expect(said).toBe(`${word}|${summary}`);
+  });
 });

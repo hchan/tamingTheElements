@@ -111,6 +111,7 @@ function appendStatusBlocks(ctx: FlowCtx, page: HTMLElement): void {
   if (ctx.state.owed.waiting(throwaway).length > 0) appendRetry(ctx, page);
   const write = ctx.state.owed.writing(throwaway);
   if (write) appendStillSaving(page, write);
+  if (ctx.state.otherSave) page.append(statusLine(OTHER_SAVE));
   if (throwaway && ctx.state.owed.has(false)) page.append(statusLine(KEPT_FOR_REAL));
 }
 
