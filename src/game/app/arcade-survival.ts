@@ -26,6 +26,9 @@ export interface SurvivalCtx {
 }
 export const SURVIVAL_LINEUP = 200;
 
+/** The pause menu's line: a run lives only in its page. */
+export const SURVIVAL_QUIT_NOTE = 'Quit to menu ends this Survival run.';
+
 /** "Best: N wins" for the Survival caption; none until there is a streak. */
 export const survivalBestCaption = (n: number): string | undefined => (n > 0 ? `Best: ${String(n)} ${n === 1 ? 'win' : 'wins'}` : undefined);
 
