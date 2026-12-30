@@ -32,6 +32,8 @@ export interface MountedLobby {
   readonly view: LobbyView;
   /** A game of mine is open or opening with no match yet: `stop` would close it. */
   readonly hosting: () => boolean;
+  /** `name()` changed: list my open game under it. */
+  readonly rename: () => void;
   readonly stop: () => void;
   /** The link dropped and is being dialled again. */
   readonly unlink: () => void;
@@ -75,6 +77,7 @@ export function mountLobby(container: HTMLElement, d: LobbyDeps): MountedLobby {
   return {
     view,
     hosting,
+    rename() { if (!isStopped()) push({ t: 'rename', nowMs: d.now(), name: d.name() }); },
     unlink() { if (!isStopped()) push({ t: 'unlinked', nowMs: d.now() }); },
     relink() { if (!isStopped()) push({ t: 'relinked', nowMs: d.now() }); },
     stop() {
