@@ -103,18 +103,27 @@ function pushTimeMs(repo: string, sha: string): number | undefined {
   } catch { return undefined; }
 }
 
-/** The ci.yml runs on main for the commit on origin/main. Read-only: it lists runs and nothing else. GITHUB_TOKEN is stripped (a stale one breaks gh). */
-export function deployFacts(repo: string, exec: Exec = spawnExec): DeployFacts {
-  let sha: string;
-  try { sha = git(repo, ['rev-parse', '--verify', 'refs/remotes/origin/main']); } catch { return { unknown: 'origin/main cannot be read' }; }
+/** One read of the ci.yml runs on main, kept to those of `sha`; `extra` narrows the listing. */
+function listDeployRuns(repo: string, exec: Exec, sha: string, extra: readonly string[]): DeployRun[] | { unknown: string } {
   const { GITHUB_TOKEN: _stale, ...env } = process.env;
-  const r = exec('gh', ['run', 'list', '--workflow', 'ci.yml', '--branch', 'main', '--commit', sha, '--limit', '20', '--json', 'databaseId,headSha,status,conclusion,createdAt,startedAt'], repo, env, GH_TIMEOUT_MS);
+  const r = exec('gh', ['run', 'list', '--workflow', 'ci.yml', '--branch', 'main', ...extra, '--json', 'databaseId,headSha,status,conclusion,createdAt,startedAt'], repo, env, GH_TIMEOUT_MS);
   if (r.error || r.status !== 0) {
     const code = (r.error as NodeJS.ErrnoException | undefined)?.code;
     return { unknown: `gh run list ${code === 'ETIMEDOUT' ? 'timed out' : code === 'ENOENT' ? 'not found' : `failed, exit ${String(r.status)}`}` };
   }
-  const runs = parseDeployRuns(r.stdout, sha);
-  return runs ? { sha, runs, pushedMs: pushTimeMs(repo, sha) } : { unknown: 'gh run list output not understood' };
+  return parseDeployRuns(r.stdout, sha) ?? { unknown: 'gh run list output not understood' };
+}
+
+/**
+ * The ci.yml runs on main for the commit on origin/main. Read-only: it lists runs and nothing else. GITHUB_TOKEN is stripped (a stale one
+ * breaks gh). The `--commit` listing has come back empty for a commit that had a run, so "no run" is confirmed by an unfiltered listing.
+ */
+export function deployFacts(repo: string, exec: Exec = spawnExec): DeployFacts {
+  let sha: string;
+  try { sha = git(repo, ['rev-parse', '--verify', 'refs/remotes/origin/main']); } catch { return { unknown: 'origin/main cannot be read' }; }
+  let runs = listDeployRuns(repo, exec, sha, ['--commit', sha, '--limit', '20']);
+  if (Array.isArray(runs) && runs.length === 0) runs = listDeployRuns(repo, exec, sha, ['--limit', '50']);
+  return Array.isArray(runs) ? { sha, runs, pushedMs: pushTimeMs(repo, sha) } : runs;
 }
 
 export const loadTable = (): SloTable => JSON.parse(readFileSync(join(TOOLS_DIR, 'slo.json'), 'utf8')) as SloTable;
