@@ -4,6 +4,7 @@ import { cap } from '../../game/platform/text';
 import { STAGE_ELEMENT_LIST } from '../../game/platform/splash-art';
 import { codeLabel, getBindings, type Bindings, type GameAction } from '../../game/platform/input/bindings';
 import { disableHandingKeys, el, jumpToFightChip, markMoreBelow } from '../dom';
+import { swapEach } from './follow-save';
 import { heroSelectBackdrop } from './hero-select-backdrop';
 import { selectValues, type KeptPick } from './kept-pick';
 import { leadBackdrop } from './select-backdrop';
@@ -221,6 +222,16 @@ function keysFold(p1: Bindings, lost: readonly string[]): HTMLDetailsElement {
   }
   hint.append(el('summary', 'vsKeysSummary', lost.length > 0 ? 'Keys for two players (some Player 1 keys are off)' : 'Keys for two players'), keys);
   return hint;
+}
+
+/** Another tab rebound: rewrites the open key sheet; its fold, and the keyboard on it, stay. */
+export function redrawKeysFold(page: ParentNode, p1: Bindings, lost: readonly string[]): void {
+  const old = page.querySelector('#arcadeLocalHelp');
+  if (!old) return;
+  const fresh = keysFold(p1, lost);
+  swapEach(old, fresh, '.vsKeys');
+  const summary = old.querySelector('summary');
+  if (summary) summary.textContent = fresh.querySelector('summary')?.textContent ?? summary.textContent;
 }
 
 /** The options strip: who plays, team size, AI level and arena, each a radio group over its real select. */

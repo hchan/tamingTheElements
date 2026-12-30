@@ -1,7 +1,9 @@
 import { el, navigateHash } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
 import { installTabWrap } from '@ui/tab-wrap';
-import { arcadePickView, raceLabel } from '@ui/screens/arcade-versus';
+import { arcadePickView, raceLabel, redrawKeysFold } from '@ui/screens/arcade-versus';
+import { redrawBoardLine } from '@ui/screens/board-toggle';
+import { followKeys, followStored } from '@ui/screens/follow-save';
 import { keepPick, keptPick } from '@ui/screens/kept-pick';
 import { ARCADE_REMATCH_ID } from '@ui/screens/arcade-versus-results';
 import type { Screen } from '@ui/screens/screen';
@@ -86,7 +88,9 @@ function notePickKey(e: KeyboardEvent, view: HTMLElement | undefined): void {
 /** The picker view, as it was last left (else the last pick); `onStart` receives the raw form values. `freshBoard` (a `?seed=`) ignores a saved Board game. */
 function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => void, freshBoard: boolean): HTMLElement {
   const kept = keptPick('versus');
-  return arcadePickView({
+  const boardNow = (): ReturnType<typeof boardMenuOption> => boardMenuOption(freshBoard ? undefined : loadBoardRun(browserTourStorage()), heldText(browserTourStorage(), BOARD_KEY) !== undefined);
+  const board = { ...boardNow() };
+  const view = arcadePickView({
     races: arcadeRacesFor(window.location.search),
     levels: ARCADE_AI_LEVELS.map((value) => ({ value, label: LEVEL_LABELS[value] })),
     current: { ...pickCurrent(lastPick), ...kept?.values, ...(kept?.board === true ? { board: true } : {}) },
@@ -95,11 +99,15 @@ function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => vo
     ...(kept?.soloSize === undefined ? {} : { soloSize: kept.soloSize }),
     onKeep: (p) => { keepPick('versus', p); },
     onStart,
-    boardOption: boardMenuOption(freshBoard ? undefined : loadBoardRun(browserTourStorage()), heldText(browserTourStorage(), BOARD_KEY) !== undefined),
+    boardOption: board,
     handicapDifficulty: (h) => (HANDICAP_DIFFICULTY as Readonly<Record<string, number>>)[h] ?? 1,
     p1Bindings: playerOneForLocalTwo(getBindings()),
     p1Lost: keysLostToPlayerTwo(getBindings()),
   });
+  // A second tab: the key sheet follows a rebind, the Board line the saved game.
+  followKeys(view, () => { redrawKeysFold(view, playerOneForLocalTwo(getBindings()), keysLostToPlayerTwo(getBindings())); });
+  followStored(view, [BOARD_KEY], () => { redrawBoardLine(view, board, boardNow()); });
+  return view;
 }
 
 /** The arena launch for one battle (tester bridge included when the tester is on). */
