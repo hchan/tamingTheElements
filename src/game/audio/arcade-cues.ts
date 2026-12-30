@@ -63,8 +63,14 @@ const TRAP_PLACED: Kinds['trapPlaced'] = 70;
 const TRAP_TIMEOUT = 1;
 const TRAP_DOUSED = 2;
 const TRAP_OVERLAP = 0;
+const TRAP_BROKEN = 3;
+const TRAP_BOMB = 1;
 const TRAP_PUDDLE = 2;
 const TRAP_SPIKE = 3;
+const TRAP_SWARM = 6;
+/** Heroes whose trap only crumbles or thins out when its time is up (Stone Husk, Gnarlroot, Dust Devil), and Lava Crack's: literals, as `TUSK_OWNER`. */
+const FADING_OWNERS: ReadonlySet<string> = new Set(['rokcore', 'treenoc', 'cyclonius']);
+const POOL_OWNER = 'lavax';
 /** Pax's hero id, a literal so the chunk imports no core value (pinned to `TUSK_OWNER` by a test). */
 export const TUSK_OWNER = 'pax';
 
@@ -296,8 +302,26 @@ const PROJECTILE_DIVERTED: Kinds['projectileDiverted'] = 89;
 
 type PlayCue = (name: CueName, pitch: number, gain: number) => void;
 
+/** True when `e` ends a trap that hurts nobody as it goes. `pools` holds the slots where a Lava Crack burst and left its pool. */
+function fadesAway(e: SimEvent, heroOf: (id: number) => string | undefined, pools: Set<number>): boolean {
+  if (e.kind === ROUND_STARTED) pools.clear();
+  if (e.kind === TRAP_PLACED) pools.delete(e['slot'] ?? 0);
+  if (e.kind !== TRAP_TRIGGERED) return false;
+  const slot = e['slot'] ?? 0;
+  const pool = pools.delete(slot);
+  const reason = e['reason'];
+  if (reason === TRAP_DOUSED || reason === TRAP_BROKEN) return false;
+  if (e['trap'] === TRAP_BOMB && heroOf(e.sourceId) === POOL_OWNER) {
+    if (!pool) pools.add(slot);
+    return pool;
+  }
+  if (reason !== TRAP_TIMEOUT) return false;
+  return e['trap'] === TRAP_PUDDLE || e['trap'] === TRAP_SWARM || FADING_OWNERS.has(heroOf(e.sourceId) ?? '');
+}
+
 /** Calls `play` for each cue of event `e` (none for a silent or Classic event); `sudden` says a round starting is the sudden-death one. */
-export function pickCues(e: SimEvent, play: PlayCue, sudden: () => boolean = () => false, jumping: IsSuperJump = () => false, rolling: IsRolling = () => false, leech: boolean = false, heroOf: (id: number) => string | undefined = () => undefined, tusks: boolean = false, urchin: boolean = false, maw: boolean = false): void {
+export function pickCues(e: SimEvent, play: PlayCue, sudden: () => boolean = () => false, jumping: IsSuperJump = () => false, rolling: IsRolling = () => false, leech: boolean = false, heroOf: (id: number) => string | undefined = () => undefined, tusks: boolean = false, urchin: boolean = false, maw: boolean = false, pools: Set<number> = new Set()): void {
+  const faded = fadesAway(e, heroOf, pools);
   const urchinCue = urchin ? urchinCueOf(e, heroOf, true) : undefined;
   const mawCue = maw ? mawCueOf(e, heroOf, true) : undefined;
   if (tusks && e['trap'] === TRAP_SPIKE && (e.kind === TRAP_PLACED || (e.kind === TRAP_TRIGGERED && e['reason'] === TRAP_OVERLAP)) && heroOf(e.sourceId) === TUSK_OWNER) {
@@ -349,8 +373,8 @@ export function pickCues(e: SimEvent, play: PlayCue, sudden: () => boolean = () 
     if (e['reason'] !== SNAG_EXPIRED) play('snag', 1, 1);
   } else if (e.kind === TRAP_TRIGGERED && e['reason'] === TRAP_DOUSED) {
     play('trapDouse', 1, 1);
-  } else if (e.kind === TRAP_TRIGGERED && e['reason'] === TRAP_TIMEOUT && e['trap'] === TRAP_PUDDLE) {
-    // a Puddle drying up is not a blast: silent (its ring fades in the view)
+  } else if (faded) {
+    // a Puddle drying up, a husk crumbling or a lava pool cooling is not a blast: silent (it fades in the view)
   } else {
     const cue = e['heard'] === 1 ? undefined : KIND_CUES[e.kind]; // `heard`: a restated run start (PlayOnce)
     if (cue) play(cue, 1, 1);
