@@ -12,7 +12,7 @@ export interface Sup {
   exited: () => { code: number | null; signal: NodeJS.Signals | null } | undefined;
   /** Exited and its stderr read to the end. */
   closed: () => boolean;
-  /** `Date.now()` at the spawn. */
+  /** `performance.now()` at the spawn. Every time here is monotonic: WSL's wall clock can step backwards. */
   born: number;
   /** When stderr last said something; undefined while it never has. */
   lastOutputAt: () => number | undefined;
@@ -31,11 +31,11 @@ export async function answers(port: number): Promise<boolean> {
   try {
     const r = await fetch(`http://localhost:${String(port)}/`, { signal: AbortSignal.timeout(1000) });
     await r.body?.cancel();
-    if (!r.ok) lastProbe.set(port, { said: `status ${String(r.status)}`, at: Date.now() });
+    if (!r.ok) lastProbe.set(port, { said: `status ${String(r.status)}`, at: performance.now() });
     return r.ok;
   } catch (e: unknown) {
     const err = e as { name?: string; cause?: { code?: string } };
-    lastProbe.set(port, { said: `${err.name ?? 'error'}${err.cause?.code ? ` ${err.cause.code}` : ''}`, at: Date.now() });
+    lastProbe.set(port, { said: `${err.name ?? 'error'}${err.cause?.code ? ` ${err.cause.code}` : ''}`, at: performance.now() });
     return false;
   }
 }
@@ -51,7 +51,7 @@ function groupProcesses(pgid: number | undefined): string {
 
 /** What the supervisor said and how it ended, for every failed wait. */
 export function report(s: Sup): string {
-  const now = Date.now();
+  const now = performance.now();
   const x = s.exited();
   const state = x ? `exited code=${String(x.code)} signal=${String(x.signal)}` : 'still running';
   const at = s.lastOutputAt();
@@ -69,24 +69,24 @@ export function report(s: Sup): string {
 
 /** For waits that may outlast the supervisor (it has gone, vite has gone, the port refuses). */
 export async function waitFor(s: Sup, cond: () => boolean | Promise<boolean>, what: string, timeoutMs = 60_000): Promise<void> {
-  const started = Date.now();
+  const started = performance.now();
   let polls = 1;
   let longestGap = 0;
   let last = started;
   while (!(await cond())) {
-    if (Date.now() - started > timeoutMs) {
+    if (performance.now() - started > timeoutMs) {
       // A long gap between polls means this test process was starved, not that the server said nothing.
-      const message = `timed out waiting for: ${what} (waited ${secs(Date.now() - started)}, ${String(polls)} polls, longest gap between polls ${secs(longestGap)})\n${report(s)}`;
+      const message = `timed out waiting for: ${what} (waited ${secs(performance.now() - started)}, ${String(polls)} polls, longest gap between polls ${secs(longestGap)})\n${report(s)}`;
       // Printed at once: vitest shows a failure's text only at the end of the run, and a gate stopped before that loses the log.
       console.error(message);
       throw new Error(message);
     }
     await new Promise((r) => setTimeout(r, 50));
     polls++;
-    longestGap = Math.max(longestGap, Date.now() - last);
-    last = Date.now();
+    longestGap = Math.max(longestGap, performance.now() - last);
+    last = performance.now();
   }
-  s.steps.push(`${what} ${secs(Date.now() - started)}`);
+  s.steps.push(`${what} ${secs(performance.now() - started)}`);
 }
 
 /** For waits that need a live supervisor: fails at once when it has exited. */
