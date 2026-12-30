@@ -16,6 +16,7 @@ import { isMeta } from '../input/key-map';
 import { readPads } from './arena-faults';
 import { padUsed } from '../platform/input/pad-used';
 import { finishFight } from '../app/board-fight';
+import { holdLine } from '../app/board-controller';
 import { boardLine } from '../app/board-lines';
 import { boardCardLayout, boardResultCard, type BoardCardLayout, fitCard } from '../app/board-result-card';
 import { boardEndCard, boardEndLayout, endChoice, newGameSeed, openMenu } from '../app/board-end-card';
@@ -376,7 +377,7 @@ export class Board extends Phaser.Scene {
       attackerHp: attackerWins ? hp : 0, defenderHp: attackerWins ? 0 : hp, band: fight.stage, ...(gaveUp ? { gaveUp } : {}),
     });
     const won = boardLine({ kind: 'fight-won', winner: card.winner.hero, loser: card.loser.hero, health: card.hpLeft });
-    this.events.emit('board-line', card.gaveUp ? `${GAVE_UP_LINE} ${won}` : won);
+    this.events.emit('board-line', [card.gaveUp ? GAVE_UP_LINE : undefined, won, holdLine(this.model.run, mover.side)].filter((l) => l !== undefined).join(' '));
     const k = resolutionOf(this);
     this.showCard(boardCardLayout(card, this.scale.width / k, this.scale.height / k, padUsed()));
   }

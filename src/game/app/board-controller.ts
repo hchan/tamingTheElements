@@ -46,6 +46,12 @@ function endLine(run: BoardRun): string | undefined {
   return boardLine({ kind: 'win', endedBy: s.endedBy, winner: s.winner });
 }
 
+/** How long `side` has held the Nexus, while the game is on; a fight advances the count as a step does. */
+export function holdLine(run: BoardRun, side: 0 | 1): string | undefined {
+  const turns = run.state.endedBy !== null ? 0 : run.state.hold[side];
+  return turns > 0 ? boardLine({ kind: 'nexus-hold', turns }) : undefined;
+}
+
 export function boardInput(input: BoardInput, action: BoardAction): BoardInputResult {
   const { run, cursor, points } = input;
   switch (action.kind) {
@@ -83,8 +89,7 @@ export function boardInput(input: BoardInput, action: BoardAction): BoardInputRe
         playMove(run, m);
         const step = boardLine({ kind: 'step', hero: mover?.hero.id ?? '', band: bandOf(m.x, m.y) });
         const end = endLine(run);
-        const held = mover === undefined || run.state.endedBy !== null ? 0 : run.state.hold[mover.side];
-        const hold = held > 0 ? boardLine({ kind: 'nexus-hold', turns: held }) : undefined;
+        const hold = mover === undefined ? undefined : holdLine(run, mover.side);
         const pt = mover === undefined ? undefined : points?.find((q) => q.x === m.x && q.y === m.y);
         const point = pt === undefined || mover === undefined ? undefined : boardLine({ kind: 'power-point', element: pt.element, hero: mover.hero.id });
         const text = [step, point, hold, end].filter((l) => l !== undefined).join(' ');
