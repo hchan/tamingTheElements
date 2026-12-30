@@ -192,7 +192,9 @@ function buildBattle(
   // Inside the chain so a throwing clock reaches the error screen.
   const matchSeed = seed ?? (pick.stage ? seedForStage(deps.flags.seed ?? deps.now() >>> 0, pick.stage) : deps.flags.seed ?? deps.now() >>> 0);
   const team = pick.partner2 ? 3 : pick.partner ? 2 : 1;
-  const buttons = touchButtons(team, [pick.player, pick.partner, pick.partner2].filter((x) => x !== undefined).map(isMeleeRace));
+  // The keys this fight reads (arena-input): two players drop Player 2's, and a later rebind does not reach the fight.
+  const keys = pick.local ? playerOneForLocalTwo(getBindings()) : getBindings();
+  const buttons = touchButtons(team, [pick.player, pick.partner, pick.partner2].filter((x) => x !== undefined).map(isMeleeRace), () => keys);
   const launch = battleLaunch(arcadeLaunch, deps, pick, matchSeed, buttons, hooks);
   const host = el('div');
   host.id = 'game';
