@@ -13,6 +13,12 @@ describe('footsieStep', () => {
     expect(footsieStep(box(0), box(300), Cmd.left, { ...c, tick: FOOTSIE_HOLD_TICKS * 2 })).toBe(Cmd.left);
   });
 
+  it('never holds a ranged hero to its old step: it turns and lines up at once', () => {
+    const c = ctx({ prevCmd: Cmd.left, ranged: true });
+    expect(footsieStep(box(0), box(300), Cmd.right, c)).toBe(Cmd.right);
+    expect(footsieStep(box(0), box(300), Cmd.right | Cmd.primary, c)).toBe(Cmd.right | Cmd.primary);
+  });
+
   it('never touches a dash, guard, super, charge, trap or run command', () => {
     for (const bit of [Cmd.dash, Cmd.guard, Cmd.super, Cmd.charge, Cmd.trap, Cmd.run]) {
       const cmd = bit | Cmd.left;
