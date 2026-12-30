@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { BOARD_ROSTER, MAX_ROUNDS, legalMoves, type Move } from '../../core';
+import { BOARD_ROSTER, MAX_ROUNDS, legalMoves, passTurn, seedSfc32, type Move } from '../../core';
+import { enableDemoPowerPoints } from './board-demo-points';
 import { boardLine } from './board-lines';
-import { finishFight } from './board-fight';
+import { finishFight, keepDecided } from './board-fight';
 import { BOARD_KEY, loadBoardRun, newBoardRun, type BoardRun } from './board-run';
 import { memoryStorage } from './online-quick-kit';
 
@@ -91,5 +92,39 @@ describe('finishFight', () => {
   it('unequal health at the round cap still returns win', () => {
     const { run, move } = capRun(40);
     expect(finishFight(run, move, true)).toEqual({ kind: 'win', endedBy: 'cap', winner: 0 });
+  });
+});
+
+/** The Board always has its power points on: the save made at the knockout must be the one the result makes. */
+describe('keepDecided with power points', () => {
+  it.each([1, 2, 3, 4, 5, 6])('saves every contest of seeded game %i as the result then does', (seed) => {
+    const rng = seedSfc32(seed, 'board-knockout');
+    let run = newBoardRun(seed);
+    enableDemoPowerPoints(run);
+    const atKnockout = memoryStorage();
+    const atResult = memoryStorage();
+    let contests = 0;
+    for (let i = 0; i < 300 && run.state.endedBy === null; i++) {
+      const moves = legalMoves(run.state);
+      if (moves.length === 0) { passTurn(run.state); continue; }
+      const fights = moves.filter((m) => m.targetId !== -1);
+      const move = rng.pick(fights.length > 0 && rng.int(3) > 0 ? fights : moves);
+      const wins = rng.int(2) === 0;
+      if (move.targetId === -1) {
+        finishFight(run, move, wins, atResult);
+      } else {
+        contests++;
+        keepDecided(run, move, wins, atKnockout);
+        finishFight(run, move, wins, atResult);
+        expect(atKnockout.getItem(BOARD_KEY), `contest ${String(contests)}, turn ${String(i)}`).toBe(atResult.getItem(BOARD_KEY));
+      }
+      // Leave and resume now and then: the game goes on from the save.
+      const saved = loadBoardRun(atResult);
+      if (saved && rng.int(5) === 0) {
+        run = saved;
+        enableDemoPowerPoints(run);
+      }
+    }
+    expect(contests).toBeGreaterThan(0);
   });
 });
