@@ -62,6 +62,15 @@ describe('createBoardPad', () => {
     expect(read([null, at(1, [13])])?.axes).toEqual([0, 1]);
   });
 
+  it('the button that wakes a plugged-back pad is not a press, and the next one is', () => {
+    const read = createBoardPad();
+    read([at(0, [])]);
+    expect(read([null])).toBeUndefined();
+    expect(read([at(0, [9])])?.pressed).toEqual([]);
+    read([at(0, [])]);
+    expect(read([at(0, [9])])?.pressed).toEqual([9]);
+  });
+
   it('after a sleep a held button is not a press, and a later one is', () => {
     const read = createBoardPad(true);
     expect(read([at(0, [8])])?.pressed).toEqual([]);

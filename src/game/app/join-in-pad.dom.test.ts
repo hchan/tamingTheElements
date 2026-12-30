@@ -297,6 +297,47 @@ describe('joining by gamepad', () => {
   });
 });
 
+describe('the joining pad unplugged while the friend picks', () => {
+  it.each([
+    ['a second pad beside a pad Player 1', 1],
+    ['the only pad beside a keyboard Player 1', 0],
+  ])('closes the picker and offers to join again: %s', (_, n) => {
+    if (n === 0) menuKey();
+    else notePadUsed();
+    pads = n === 0 ? [fakePad(0)] : [fakePad(0), fakePad(1)];
+    const s = join();
+    tap(n, START);
+    expect(s.root().textContent).toContain('Pick your hero');
+    pads = pads.filter((p) => p.index !== n);
+    frame();
+    expect(s.root().textContent).toContain('Press to join in');
+    expect(s.root().getAttribute('aria-modal')).toBeNull();
+    pads.push(fakePad(n));
+    frame();
+    tap(pads.length - 1, START);
+    expect(s.root().textContent).toContain('Pick your hero');
+  });
+});
+
+describe('the joining pad unplugged under the pause screen', () => {
+  it('closes the second pad\'s picker once the pause screen has gone, not under it', () => {
+    notePadUsed();
+    pads = [fakePad(0), fakePad(1)];
+    const s = join();
+    tap(1, START);
+    const paused = document.createElement('div');
+    paused.setAttribute('aria-modal', 'true');
+    document.body.append(paused);
+    cleanups.push(() => { paused.remove(); });
+    pads = [fakePad(0)];
+    frame();
+    expect(s.root().textContent).toContain('Pick your hero');
+    paused.remove();
+    frame();
+    expect(s.root().textContent).toContain('Press to join in');
+  });
+});
+
 describe('a player who has used only the mouse', () => {
   it('pauses with Start on the only pad, and is not told the pad can join', () => {
     const s = join();

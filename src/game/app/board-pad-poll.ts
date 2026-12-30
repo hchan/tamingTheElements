@@ -32,14 +32,17 @@ interface BoardPadSeen {
 
 /**
  * The Board's pad from one frame to the next, each pad on its own: what a second pad already holds when the first is pulled out is
- * not a new press, and its resting direction does not steer until it changes. After a sleep the first reading presses nothing.
+ * not a new press, and its resting direction does not steer until it changes. After a sleep the first reading presses nothing,
+ * nor does that of a pad plugged back in: the button that wakes it must not leave the Board or confirm a move.
  */
 export function createBoardPad(asleep = false): (pads: ArrayLike<PadSnapshot | null> | null | undefined) => FrameInput['pad'] {
   let first = asleep;
+  const known = new Set<number | undefined>();
   let index: number | undefined;
   let resting: BoardDir | undefined;
   const read = createPadMemory<BoardPadSeen>((p, was) => {
-    const polled = padFrameInput(p, was ? was.polled.down : first ? undefined : []);
+    const polled = padFrameInput(p, was ? was.polled.down : first || known.has(p.index) ? undefined : []);
+    known.add(p.index);
     const [ax = 0, ay = 0] = polled.pad?.axes ?? [];
     return { polled, dir: dirFromPad(ax, ay), before: was?.dir };
   });

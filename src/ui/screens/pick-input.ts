@@ -115,15 +115,30 @@ function makePadPoll(h: PickInputHandlers): () => void {
   const initial = read();
   const seats: PadSeats = new Map();
   const slots = [createPinnedPad(0, seats), createPinnedPad(1, seats)] as const;
+  const seen = new Set<Side>();
+  const gone = new Set<Side>();
+  const hold = (side: Side, pad: PadSnapshot): void => {
+    seen.add(side);
+    for (const [name, on] of padStates(pad)) held.set(`${String(side)}${name}`, on);
+  };
   for (const side of [0, 1] as const) {
     const pad = slots[side](initial);
-    if (pad) for (const [name, on] of padStates(pad)) held.set(`${String(side)}${name}`, on);
+    if (pad) hold(side, pad);
   }
   return () => {
     const pads = read();
     for (const side of [0, 1] as const) {
       const pad = slots[side](pads);
-      if (!pad) continue;
+      if (!pad) {
+        if (seen.has(side)) gone.add(side);
+        continue;
+      }
+      seen.add(side);
+      // A plugged-back pad appears with the button that woke it down: that is no pick, cancel or fight.
+      if (gone.delete(side)) {
+        hold(side, pad);
+        continue;
+      }
       // Player 1's pad on a control outside the picker (Fight, an option) belongs to the menu keys (pad-nav); Start still fights.
       const elsewhere = side === 0 && padOnOtherControls();
       for (const [name, on] of padStates(pad)) {
