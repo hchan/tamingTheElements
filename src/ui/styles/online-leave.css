@@ -5,7 +5,11 @@
   left: 50%;
   transform: translateX(-50%);
   z-index: 25;
-  width: min(360px, 90vw);
+  /* Mounted outside #app, so Settings > Display > Size is applied here: the same formula as --app-font (main/01-base.css). */
+  font-size: calc(clamp(15px, 0.5vw + 11px, 26px) * var(--ui-scale));
+  width: min(22.5em, 90vw);
+  max-height: 80dvh;
+  overflow-y: auto;
   box-sizing: border-box;
   padding: 0.8em 1.2em 1.2em;
   text-align: center;

@@ -8,6 +8,8 @@
   justify-content: center;
   padding: 1em;
   background: rgba(0, 0, 0, 0.8);
+  /* Mounted outside #app, so Settings > Display > Size is applied here: the same formula as --app-font (main/01-base.css). */
+  font-size: calc(clamp(15px, 0.5vw + 11px, 26px) * var(--ui-scale));
 }
 .askDialog {
   box-sizing: border-box;
