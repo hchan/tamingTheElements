@@ -27,7 +27,7 @@ export const ARCADE_OPTION_DEFS: readonly OptionDef[] = [
 export interface OptionDeps {
   readonly session: TesterSession;
   readonly store: TesterAwareStore;
-  readonly confirm: (message: string) => boolean;
+  readonly confirm: (message: string) => boolean | Promise<boolean>;
   readonly refresh: () => void;
 }
 
@@ -59,7 +59,7 @@ export function createOptionRow(parent: HTMLElement, session: TesterSession, def
 export async function changeKeep(deps: OptionDeps, status: HTMLElement, input: HTMLInputElement): Promise<void> {
   const { session, store } = deps;
   if (input.checked) {
-    const ok = deps.confirm('Keep cheat progress? This overwrites your real save with the tester session save.');
+    const ok = await deps.confirm('This overwrites your real save with the tester session save.');
     if (!ok) {
       input.checked = false;
       return;
