@@ -18,7 +18,7 @@ vi.mock('../boot/webgl-check', () => ({ detectWebgl: () => m.webgl }));
 vi.mock('../boot/phaser-config', () => ({ createGame: m.createGame }));
 vi.mock('../platform/storage/idb-save-store', () => ({ requestPersistence: m.persistence }));
 vi.mock('./download', () => ({ downloadReplay: m.download }));
-vi.mock('../platform/record-setting', () => ({ getRecordSetting: () => false }));
+vi.mock('../platform/record-setting', () => ({ RECORD_KEY: 'record', getRecordSetting: () => false }));
 
 const { AppFlow, RETRY_SAVE_ID } = await import('./flow');
 const { pendingRig } = createRigs(AppFlow);
