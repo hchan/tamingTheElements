@@ -274,9 +274,9 @@ export class SwapFeedback {
     return full;
   }
 
-  /** Arcade: the reason a Charge press does nothing (ranged hero, cooldown, stun, root, guard), or undefined. View only. */
+  /** Arcade: the reason a Charge press does nothing (ranged hero, cooldown, stun, root, guard; none if the sim still runs the press), or undefined. View only. */
   private chargeLine(arcade: RenderArcade, team: 0 | 1): string | undefined {
     const view = this.ctx.view();
-    return view ? chargeLineFor(view, arcade, team) : undefined;
+    return view ? chargeLineFor(view, arcade, team, this.ctx.inputDelay()) : undefined;
   }
 }

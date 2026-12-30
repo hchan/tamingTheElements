@@ -27,14 +27,13 @@ describe('activeHeroOf', () => {
 describe('chargeBlockedBy', () => {
   const none = { stunned: false, rooted: false, guarding: false };
   it('is undefined when nothing blocks', () => {
-    expect(chargeBlockedBy(alive, none)).toBeUndefined();
+    expect(chargeBlockedBy(none)).toBeUndefined();
   });
-  it('reports in the order frozen, stunned, rooted, guarding', () => {
+  it('reports in the order stunned, rooted, guarding', () => {
     const all = { stunned: true, rooted: true, guarding: true };
-    expect(chargeBlockedBy(EntityFlag.frozen, all)).toBe('frozen');
-    expect(chargeBlockedBy(alive, all)).toBe('stunned');
-    expect(chargeBlockedBy(alive, { ...all, stunned: false })).toBe('rooted');
-    expect(chargeBlockedBy(alive, { ...none, guarding: true })).toBe('guarding');
+    expect(chargeBlockedBy(all)).toBe('stunned');
+    expect(chargeBlockedBy({ ...all, stunned: false })).toBe('rooted');
+    expect(chargeBlockedBy({ ...none, guarding: true })).toBe('guarding');
   });
 });
 

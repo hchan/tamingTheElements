@@ -369,7 +369,7 @@ System slots in `SYSTEMS` (`src/core/sim/step.ts`) are reused, so Classic order 
   swap, so holding the key neither chains a second tag when the 150-tick cooldown ends nor re-fires on OS key repeat. A
   swap sent on a tick where the game clock did not advance (hit-stop or KO slow-motion hold skip the swap system) is sent
   again, for up to 25 observations. When the sim will refuse the press, `swap-notice.ts` (reading the sim's `swapAllowed` through `RenderArcade.swapBlock(team, slot)`) puts a line above the
-  action bar for 1.6 s ("Swap ready in 2.4s", "Can't swap: frozen" / "stunned" / "round not started" / "no partner to
+  action bar for 1.6 s ("Swap ready in 2.4s", "Can't swap: stunned" / "round not started" / "no partner to
   tag in"): text, not colour alone, and no fade with reduced motion. A press refused only because the hero is busy shows
   "Can't tag right now" once 3 game ticks, plus the online input delay, pass without a tag-in. The active hero's avatar sits flush with the end of its main bar (same gap on both sides, top edge
   level with the bar).

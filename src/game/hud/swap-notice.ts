@@ -21,22 +21,21 @@ export function swapSlotOf(cmd: Command): number {
 export const swapSeconds = (ticks: number): string => (Number.isFinite(ticks) ? `${(Math.ceil(Math.max(0, ticks) / 5) / 10).toFixed(1)}s` : '0.0s');
 
 /**
- * The refusal line for a swap press from the sim's `SwapBlock` bits, hardest reason first; undefined when only `busy` (or
- * nothing) refuses it. `cooldownTicks`: game ticks left on the team's swap cooldown.
+ * The refusal line for a swap press from the sim's `SwapBlock` bits, hardest reason first; undefined when only `busy` or `frozen`
+ * (in Arcade the recovery after the hero's own attack, not a freeze), or nothing, refuses it. `cooldownTicks`: game ticks left on the team's swap cooldown.
  * `downedPick`: the slot pressed holds a knocked-out partner while another one is alive.
  */
 export function swapRefusalLine(bits: number, cooldownTicks: number, downedPick = false): string | undefined {
   if (downedPick && (bits & SwapBlock.noTarget) !== 0) return "Can't swap: that partner is knocked out";
   if ((bits & (SwapBlock.noTarget | SwapBlock.noActive)) !== 0) return "Can't swap: no partner to tag in";
   if ((bits & SwapBlock.wait) !== 0) return "Can't swap: round not started";
-  if ((bits & SwapBlock.frozen) !== 0) return "Can't swap: frozen";
   if ((bits & SwapBlock.stun) !== 0) return "Can't swap: stunned";
   if ((bits & SwapBlock.assisting) !== 0) return "Can't swap: assist running";
   if ((bits & SwapBlock.cooldown) !== 0) return `Swap ready in ${swapSeconds(Math.max(1, cooldownTicks))}`;
   return undefined;
 }
 
-/** The line for a press refused only by `busy` (block-stun, a dash or its recovery, a charge, hard crowd control, a super, weather recovery), or by a dash, charge or weather cast that the same press starts. */
+/** The line for a press refused only by `busy` (an attack's recovery, block-stun, a dash or its recovery, a charge, hard crowd control, a super, weather recovery), or by a dash, charge or weather cast that the same press starts. */
 export const SWAP_BUSY_LINE = "Can't tag right now";
 
 /** Game ticks a pressed swap may stay without a tag-in before the busy line shows (hit-stop does not count; online the input delay is added). */
