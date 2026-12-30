@@ -67,6 +67,7 @@ export function runLineFor(view: Pick<RenderView, 'forEachCharacter' | 'actionBa
   const hero = activeHeroOf(view, side);
   const run = view.actionBar(side)?.run;
   if (!hero || !run || arcade.running(hero.id)) return undefined;
+  if (arcade.guarding(hero.id) && !arcade.stunned(hero.id) && !arcade.rooted(hero.id)) return "Can't run while guarding";
   const stunned = arcade.stunned(hero.id);
   const rooted = arcade.rooted(hero.id);
   const left = arcade.runIn(hero.id);
@@ -118,7 +119,7 @@ export class SuperHoldClock {
  */
 export function actionRefusal(
   bits: number,
-  a: { phase: number; frozen: boolean; meter0: number; weatherCharge0: number; superReleased?: boolean },
+  a: { phase: number; frozen: boolean; meter0: number; weatherCharge0: number; superReleased?: boolean; guarding?: () => boolean },
   charge: () => string | undefined,
   elemental: () => string | undefined,
   run: () => string | undefined = () => undefined,
@@ -129,6 +130,7 @@ export function actionRefusal(
   if ((bits & Cmd.super) !== 0 && a.superReleased) return HOLD_SUPER_LINE;
   if ((bits & Cmd.super) !== 0 && a.meter0 < METER_BAR) return 'Super not ready';
   if ((bits & Cmd.weather) !== 0 && a.weatherCharge0 < WEATHER_CHARGE_FULL) return 'Weather not ready';
+  if ((bits & (Cmd.super | Cmd.weather)) !== 0 && a.guarding?.() === true) return `Can't use ${(bits & Cmd.super) !== 0 ? 'Super' : 'Weather'} while guarding`;
   if ((bits & Cmd.charge) !== 0) return charge();
   if ((bits & Cmd.elemental) !== 0) return elemental();
   if ((bits & Cmd.cleanse) !== 0) return cleanse();

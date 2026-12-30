@@ -220,7 +220,7 @@ export class SwapFeedback {
     const healLine = heal?.down && heal.hasPartner ? benchHealNotice({ ...heal, readyIn: arcade.supportReadyIn(side), magic }) : undefined;
     const line = heal?.down && heal.hasPartner ? healLine : actionRefusal(
       bits,
-      { phase: arcade.phase, frozen: arcade.frozen, meter0: arcade.meter[side], weatherCharge0: arcade.weatherCharge[side], superReleased },
+      { phase: arcade.phase, frozen: arcade.frozen, meter0: arcade.meter[side], weatherCharge0: arcade.weatherCharge[side], superReleased, guarding: () => arcade.guarding(arcade.active(side)) },
       () => this.chargeLine(arcade, side),
       () => {
         const bar = this.ctx.view()?.actionBar(side);
