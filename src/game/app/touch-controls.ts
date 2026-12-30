@@ -166,6 +166,26 @@ export function touchButton(label: TouchLabel): HTMLButtonElement {
   return b;
 }
 
+/** Keys the player is holding on the keyboard itself: the events the buttons send are left out. */
+const keyboardHeld = new Set<string>();
+const sent = new WeakSet<Event>();
+function sendKey(type: 'keydown' | 'keyup', code: string): void {
+  const e = new KeyboardEvent(type, { code });
+  sent.add(e);
+  window.dispatchEvent(e);
+}
+if (typeof window !== 'undefined') {
+  const drop = (): void => { keyboardHeld.clear(); };
+  window.addEventListener('keydown', (e) => { if (!sent.has(e)) keyboardHeld.add(e.code); }, true);
+  // A Mac sends no key-up for a key let go while Command is down.
+  window.addEventListener('keyup', (e) => {
+    if (sent.has(e)) return;
+    if (/^Meta/.test(e.code)) drop();
+    else keyboardHeld.delete(e.code);
+  }, true);
+  window.addEventListener('blur', drop);
+}
+
 /** Wires `b` to hold the first key bound to `action` while a finger or Enter/Space holds it (shared by the overlays and the strike buttons). */
 function holdAction(b: HTMLButtonElement, action: Parameters<typeof actionKeyLabel>[1]): void {
   let code: string | undefined;
@@ -176,14 +196,15 @@ function holdAction(b: HTMLButtonElement, action: Parameters<typeof actionKeyLab
   let keyTimer: ReturnType<typeof setTimeout> | undefined;
   const sync = (): void => {
     if (code === undefined || byPointer || byKey) return;
-    window.dispatchEvent(new KeyboardEvent('keyup', { code }));
+    // A key the player also holds on the keyboard stays down: its own key-up lets it go.
+    if (!keyboardHeld.has(code)) sendKey('keyup', code);
     code = undefined;
   };
   const press = (): boolean => {
     if (code === undefined) {
       code = getBindings()[action][0];
       if (code === undefined) return false;
-      window.dispatchEvent(new KeyboardEvent('keydown', { code }));
+      sendKey('keydown', code);
     }
     return true;
   };

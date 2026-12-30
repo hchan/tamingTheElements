@@ -37,6 +37,22 @@ const keyOn = (b: HTMLElement, type: string, key: string, repeat = false): Keybo
 };
 
 describe('touchButton (real DOM events)', () => {
+  it('a mouse click on a box does not let go of the same key held on the keyboard', () => {
+    const b = touchButton('Guard');
+    withCapture(b);
+    const code = String(getBindings().guard[0]);
+    window.dispatchEvent(new KeyboardEvent('keydown', { code }));
+    pointer(b, 'pointerdown');
+    pointer(b, 'pointerup');
+    expect(events).not.toContain(`keyup:${code}`);
+    // Once the key is up, a click presses and releases as usual.
+    window.dispatchEvent(new KeyboardEvent('keyup', { code }));
+    events.length = 0;
+    pointer(b, 'pointerdown');
+    pointer(b, 'pointerup');
+    expect(events).toEqual([`keydown:${code}`, `keyup:${code}`]);
+  });
+
   it('pointerdown presses the bound key, captures the pointer and prevents default; pointerup releases once', () => {
     const b = touchButton('Dash');
     const captured = withCapture(b);
