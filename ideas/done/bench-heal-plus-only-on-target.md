@@ -13,4 +13,4 @@ The second chip advertised a heal it would never get, and a hurt second hero wit
 ## Outcome
 
 `HudPortraits.drawHealPip` draws the plus only on the first living bench chip. View only, no src/core change.
-Test: `src/game/hud/bench-heal-target.test.ts`. Not checked: a real-game screenshot.
+Test: `src/game/hud/bench-heal-target.test.ts`. Seen in a real 3 a side fight at 1280x720 on the PC: the plus is on the first bench hero (the chip nearest the Tag pill) only.
