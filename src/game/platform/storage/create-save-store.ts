@@ -1,6 +1,6 @@
 import { createIdbSaveStore, idbAvailable } from './idb-save-store';
 import { browserStorage, createLocalSaveStore } from './local-save-store';
-import { notify } from './notices';
+import { notify, withdraw } from './notices';
 import {
   AHEAD_KEY,
   SAVE_KEY,
@@ -15,6 +15,9 @@ import {
 export const SAVE_IN_MEMORY_ONLY = 'Not saved: this browser blocks storage, so your progress is lost when you leave this page.';
 export const SAVE_NOT_ANSWERING =
   'Your saved game did not load in time, so the game may look empty or older than you left it. Reload the page to try again.';
+
+export const SAVE_NOT_OPENING =
+  'Your saved game could not be opened, so your progress may not be saved. Reload the page to try again.';
 
 /** A store that only lasts as long as the page: writes succeed, so play goes on, and each one says it was not kept. */
 function sessionOnly(store: SaveStore): SaveStore {
@@ -88,9 +91,18 @@ function refusedForGood(error: unknown, ls: StorageAdapter | undefined): boolean
 /** The IndexedDB store until the browser refuses its database, then localStorage or memory for the rest of the page. */
 function idbOrElse(ls: StorageAdapter | undefined, now: () => number): SaveStore {
   let other: SaveStore | undefined;
+  /** A passing fault is said once, and taken back when the database answers. */
+  let told: 'no' | 'showing' | 'taken back' = 'no';
   const idb = createIdbSaveStore(ls, now, {
     onOpenError: (e) => {
-      if (other || !refusedForGood(e, ls)) return;
+      if (other) return;
+      if (!refusedForGood(e, ls)) {
+        // A newer version's database has its own words (`createIdbSaveStore`).
+        if (told !== 'no' || (e instanceof Error && e.name === 'VersionError')) return;
+        told = 'showing';
+        notify(SAVE_NOT_OPENING);
+        return;
+      }
       const silent = e instanceof Error && e.name === 'TimeoutError';
       if (silent) notify(SAVE_NOT_ANSWERING);
       other = ls ? standIn(ls, now, silent) : inMemory(now);
@@ -101,6 +113,10 @@ function idbOrElse(ls: StorageAdapter | undefined, now: () => number): SaveStore
     const r = await op(idb);
     // `other` is set by now when the database was the reason.
     const next = other as SaveStore | undefined;
+    if (r.ok && told === 'showing') {
+      told = 'taken back';
+      withdraw(SAVE_NOT_OPENING);
+    }
     return !r.ok && next ? op(next) : r;
   };
   return {

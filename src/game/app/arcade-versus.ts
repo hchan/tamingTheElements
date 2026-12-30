@@ -330,6 +330,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
   function startBattle(seed?: number): void {
     const battle = el('div');
     battle.id = 'battle';
+    if (lastPick.local) battle.dataset['twoPlayers'] = ''; // ui/pad-nav: the loading screen's Back is both pads'
     show(battle);
     const mine = epoch;
     const off = showLoadingOrWebglError(battle, deps, lastPick);
