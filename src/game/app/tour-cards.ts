@@ -3,6 +3,7 @@ import { el } from '@ui/dom';
 import { raceLabel } from '@ui/screens/arcade-versus';
 import { TOUR_AGAIN_ID, tourCardView, tourPickView, tourSplashView, tourVictoryView, type SplashMember, type SplashSide } from '@ui/screens/tour';
 import { elementGlyph, mapLayout, tourMapView } from '@ui/screens/tour-map';
+import { followKeys, swapEach } from '@ui/screens/follow-save';
 import { getBindings } from '../platform/input/bindings';
 import { keepPick, keptPick } from '@ui/screens/kept-pick';
 import { resultBackdrop } from '@ui/screens/select-backdrop';
@@ -28,6 +29,8 @@ import { runSummary } from './tour-summary';
 
 const ELEMENT_WORD = (e: string): string => (e[0] ?? '').toUpperCase() + e.slice(1);
 
+const controlsFact = (r: TourRun) => ({ key: 'controls', label: 'Controls', rows: padInHand() ? tourPadChips(r.hero[0]) : tourKeysDesktop(getBindings(), r.hero[0], anySnag(r.hero)) });
+
 /** The stage card for a run in progress: map, facts and the Fight action (`onFight`). */
 export function stageCard(r: TourRun, stage: TourStage, n: string, onFight: () => void, dayPhase: boolean = LUMINANCE_SIM_ON): HTMLElement {
   const foe = stage.opponents.map(raceLabel).join(', ');
@@ -52,14 +55,16 @@ export function stageCard(r: TourRun, stage: TourStage, n: string, onFight: () =
       },
       { key: 'continues', label: 'Continues', value: leftStage },
       // Last, so enhanceStage's index fallbacks still match. The Tour has no in-fight card: the keys are named here, once.
-      ...(firstRunSeen()
-        ? []
-        : [{ key: 'controls', label: 'Controls', rows: padInHand() ? tourPadChips(r.hero[0]) : tourKeysDesktop(getBindings(), r.hero[0], anySnag(r.hero)) }]),
+      ...(firstRunSeen() ? [] : [controlsFact(r)]),
     ],
     actions: [{ id: 'tourFight', label: 'Fight', onClick: onFight }],
   });
   card.dataset['hour'] = hour.label.toLowerCase().replace(/ /g, '-');
   card.style.setProperty('--hourTint', hour.tint);
+  // A second tab's rebind: only the key chips are drawn again.
+  followKeys(card, () => {
+    swapEach(card, tourCardView({ id: '', heading: '', lines: [], facts: [controlsFact(r)], actions: [] }), '[data-fact="controls"]');
+  });
   return card;
 }
 

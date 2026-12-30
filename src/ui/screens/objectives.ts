@@ -137,7 +137,7 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
       container.append(page);
       /** What the page on screen was drawn from; null until a save has been shown. */
       let shown: string | null = null;
-      const pageKey = (save: SaveV2 | null): string => JSON.stringify([save?.chapter ?? 0, objectivesView(save)]);
+      const pageKey = (save: SaveV2 | null): string => JSON.stringify([save?.chapter ?? 0, objectivesView(save), (d.captureKey ?? liveCaptureKey)()]);
       const show = (save: SaveV2 | null, justAdvanced: boolean): void => {
         const view = objectivesView(save);
         shown = pageKey(save);
@@ -157,6 +157,7 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
         if (view.canAdvance && save !== null) {
           const btn = el('button', 'menuButton clickable', view.advanceLabel);
           btn.type = 'button';
+          btn.id = 'beginChapter'; // a redraw for another tab's save finds the keyboard's place by id
           const saveStatus = el('p', 'saveStatus');
           saveStatus.id = 'saveStatus';
           saveStatus.setAttribute('role', 'status');

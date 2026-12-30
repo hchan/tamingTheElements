@@ -23,6 +23,7 @@ import {
   pickerSteps,
   actionBarKeys,
 } from './help-guide';
+import { followKeys, swapEach } from './follow-save';
 import { helpBackdrop } from './help-backdrop';
 import { movesBody } from './help-moves';
 import type { Screen } from './screen';
@@ -100,6 +101,8 @@ export function helpScreen(): Screen {
       back.setAttribute('href', '#main');
       node.append(back);
       container.append(node);
+      const page = node;
+      followKeys(page, () => { redrawKeys(page); });
       offTab = installTabWrap(() => node);
     },
     unmount() {
@@ -109,6 +112,14 @@ export function helpScreen(): Screen {
       node = null;
     },
   };
+}
+
+/** The key names, rewritten where they stand: open sections, buttons and the keyboard stay. */
+function redrawKeys(page: HTMLElement): void {
+  swapEach(page, howToFight(), '.helpLessons ol.helpSteps, .helpBar, .helpGamepadNote');
+  swapEach(page, controlsSection(), '.helpControlsTable');
+  const moved = page.querySelector('.helpKeysMoved')?.firstChild;
+  if (moved) moved.textContent = keysMovedText(getBindings());
 }
 
 /** In-page jump targets. Buttons, not `#id` anchors: the hash router owns location.hash, so an anchor would leave the page. */
