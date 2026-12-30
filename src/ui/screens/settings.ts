@@ -7,6 +7,7 @@ import { damageNumbersControl } from './settings-damage-numbers';
 import { settingsHeaderRows } from './settings-title';
 import { ARCADE_PREVIEW } from '../../game/platform/arcade-setting';
 import {
+  OS_A11Y_QUERIES,
   applyPrefsToSave,
   getPrefs,
   readOsPrefs,
@@ -173,7 +174,7 @@ function followSystem(root: () => HTMLElement | null): () => void {
   if (typeof window.matchMedia !== 'function') return () => undefined;
   // Partial: a stubbed or old MediaQueryList has no listeners.
   type Query = Partial<Pick<MediaQueryList, 'addEventListener' | 'removeEventListener'>>;
-  const queries: Query[] = ['(prefers-reduced-motion: reduce)', '(prefers-contrast: more)'].map((q) => window.matchMedia(q));
+  const queries: Query[] = OS_A11Y_QUERIES.map((q) => window.matchMedia(q));
   const follow = (): void => {
     const prefs = getPrefs();
     for (const name of ['reduceMotion', 'highContrast'] as const) {
