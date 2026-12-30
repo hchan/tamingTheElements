@@ -60,6 +60,7 @@ export class HealWatch {
   takeBack(gone: readonly SimEvent[]): void {
     for (const e of gone) {
       if (e.kind === SimEventKind.damage || e.kind === SimEventKind.hitConfirmed) this.prev[(e['target'] ?? 0) & (HEAL_SLOTS - 1)] = -1;
+      else if (e.kind === SimEventKind.hazardHit) this.prev[e.sourceId & (HEAL_SLOTS - 1)] = -1; // names its victim as the source
     }
   }
 
