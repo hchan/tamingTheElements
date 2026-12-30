@@ -196,6 +196,13 @@ export class StatusTracker<T> {
     return this.goneList;
   }
 
+  /** Drops a hero's statuses (keys `id:status`) without an expiry: it left the fight with them (tag out). */
+  forget(id: number): void {
+    const own = `${String(id)}:`;
+    for (const key of this.live.keys()) if (key.startsWith(own)) this.live.delete(key);
+    this.goneList = this.goneList.filter((g) => !g.key.startsWith(own));
+  }
+
   clear(): void {
     this.live.clear();
     this.goneList = [];
