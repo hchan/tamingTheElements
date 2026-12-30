@@ -1,4 +1,5 @@
 import { Cmd, type Agent, type AgentState, type Command, type ObservationView } from '@core/index';
+import { getPadDeadzone } from '../platform/input/pad-bindings';
 import { createAssistFlick, type AssistFlick } from './assist-flick';
 import { commandFromPad, padConfigFor, pauseEdge, type PadSnapshot } from './gamepad';
 import {
@@ -114,11 +115,13 @@ export const keptDown = new WeakSet<Event>();
 
 type KeyEventSource = Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
 
-/** How far the right stick must be pushed to turn Tag into Tag 2: fixed and wide, so a drifting stick never does. */
+/** How far the right stick must be pushed to turn Tag into Tag 2: wide, and never short of the deadzone set in Settings. */
 const TAG2_STICK_PUSH = 0.5;
 
-const rightStickHeld = (p: PadSnapshot | null): boolean =>
-  p !== null && p.connected !== false && (Math.abs(p.axes[2] ?? 0) > TAG2_STICK_PUSH || Math.abs(p.axes[3] ?? 0) > TAG2_STICK_PUSH);
+const rightStickHeld = (p: PadSnapshot | null): boolean => {
+  const push = Math.max(TAG2_STICK_PUSH, getPadDeadzone());
+  return p !== null && p.connected !== false && (Math.abs(p.axes[2] ?? 0) > push || Math.abs(p.axes[3] ?? 0) > push);
+};
 
 export class KeyboardAgent implements Agent {
   readonly id = 'keyboard';

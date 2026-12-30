@@ -1,3 +1,4 @@
+import { getPadDeadzone } from '../platform/input/pad-bindings';
 import { BOARD_SIZE, NEXUS, legalMoves, pieceAt, type BoardState, type Move } from '../../core';
 
 /** Board cursor and focus (docs/design/archon-board.md slice D, pure part). Immutable: every call returns a new value. */
@@ -72,7 +73,7 @@ export function dirFromKeys(held: Iterable<string>): BoardDir | undefined {
   return dirFromAxes(dx, dy);
 }
 
-/** Pad stick or d-pad axes (-1..1) to a dir with a dead zone. */
-export function dirFromPad(ax: number, ay: number, dead = 0.5): BoardDir | undefined {
+/** Pad stick or d-pad axes (-1..1) to a dir with a dead zone, never short of the deadzone set in Settings. */
+export function dirFromPad(ax: number, ay: number, dead = Math.max(0.5, getPadDeadzone())): BoardDir | undefined {
   return dirFromAxes(Math.abs(ax) >= dead ? ax : 0, Math.abs(ay) >= dead ? ay : 0);
 }

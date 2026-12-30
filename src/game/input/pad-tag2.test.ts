@@ -1,6 +1,6 @@
 import { Cmd, DEFAULT_SIM_FLAGS, SIM_VERSION, SimEventKind, characterId, collectCommands, createMatch, step, type Agent, type ObservationView } from '@core/index';
 import { afterEach, describe, expect, it } from 'vitest';
-import { padBind, setPadOverrides } from '../platform/input/pad-bindings';
+import { PAD_DEADZONE_DEFAULT, padBind, setPadDeadzone, setPadOverrides } from '../platform/input/pad-bindings';
 import { ASSIST_TAP_MAX_OBSERVATIONS } from './assist-flick';
 import type { PadSnapshot } from './gamepad';
 import { keyInput as key } from './key-input-testkit';
@@ -31,6 +31,7 @@ afterEach(() => {
   press([0, 0]);
   state.link = 'on';
   setPadOverrides({});
+  setPadDeadzone(PAD_DEADZONE_DEFAULT);
 });
 
 describe('gamepad Tag 2 (gamepad-third-hero-and-knockout-art-1224)', () => {
@@ -50,6 +51,17 @@ describe('gamepad Tag 2 (gamepad-third-hero-and-knockout-art-1224)', () => {
       press(stick);
       expect(tags(agent)).toBe(0);
     }
+  });
+
+  it('a stick inside the deadzone raised in Settings never turns Tag into Tag 2, and a push past it does', () => {
+    setPadDeadzone(0.8);
+    const agent = make();
+    press([0.7, 0], TAG_BUTTON);
+    expect(tags(agent)).toBe(Cmd.swap1);
+    press([0, 0]);
+    expect(tags(agent)).toBe(0);
+    press([0.9, 0], TAG_BUTTON);
+    expect(tags(agent)).toBe(Cmd.swap2);
   });
 
   it('with no second benched hero to bring in (1v1, 2v2, or one knocked out) Tag does what it did', () => {
@@ -221,6 +233,17 @@ describe('gamepad Tag 2 with assists on (pad-tag2-with-assist-1227)', () => {
     expect(sent(agent, 2)).toEqual([]);
     state.link = 'on';
     expect(sent(agent, 2)).toEqual([]);
+  });
+
+  it('a flick inside the deadzone raised in Settings calls no assist, and one past it does', () => {
+    setPadDeadzone(0.8);
+    const agent = make(true);
+    press([0.7, 0]);
+    expect(sent(agent, 1, two)).toEqual([]);
+    press([0, 0]);
+    expect(sent(agent, 3, two)).toEqual([]);
+    press([0.9, 0]);
+    expect(sent(agent, 1, two)).toEqual([Cmd.assist]);
   });
 
   it('dropping held input mid-hold, or with a flick not yet sent, leaves no late assist; the next flick works', () => {
