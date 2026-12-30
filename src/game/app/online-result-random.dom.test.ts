@@ -129,5 +129,5 @@ const SEEDS = Array.from({ length: HUNT || 8 }, (_, i) => FIRST + i);
 describe('Online: the result screen, both players in seeded random order', () => {
   it.each(SEEDS)('seed %i: nobody is left waiting and the next fight starts on both sides', async (seed) => {
     await hunt(seed);
-  }, 120_000);
+  });
 });
