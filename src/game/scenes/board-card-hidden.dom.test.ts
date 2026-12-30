@@ -34,6 +34,19 @@ describe('Board: a contest result card while the player is away', () => {
     b.scene.shutdown();
   });
 
+  it('is still up after a sleep that sent no blur and no hidden-tab event', () => {
+    let wall = 1_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => wall);
+    const b = showingCard();
+    wall += 600_000;
+    b.scene.update(60_000);
+    expect(b.shown()).toBe(true);
+    wall += 8100;
+    b.scene.update(68_100);
+    expect(b.shown()).toBe(false);
+    b.scene.shutdown();
+  });
+
   it('still goes by itself for a player who stays', () => {
     const b = showingCard();
     b.scene.update(8100);

@@ -4,7 +4,7 @@
  */
 const LOOK_MS = 500;
 /** No running page goes this long between two looks. */
-const SLEPT_MS = 10_000;
+export const SLEPT_MS = 10_000;
 
 /** Calls `woke` on the first look after a sleep; returns the function that stops looking. */
 export function onWake(woke: () => void): () => void {
