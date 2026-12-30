@@ -70,8 +70,8 @@ describe('arcade versus screen: key hint, join-in, errors and mounting', () => {
       window.dispatchEvent(new Event(FIGHT_OVER_EVENT));
       expect(p.style.visibility).toBe('');
       expect(removeSpy.mock.calls.filter(([type]) => type === FIGHT_OVER_EVENT)).toHaveLength(1);
-      // The fallback was cleared; only the fade timer is left.
-      expect(vi.getTimerCount()).toBe(1);
+      // The fallback was cleared; only the fade timer and its look for a covering notice are left.
+      expect(vi.getTimerCount()).toBe(2);
       // The listener is gone: a second event does not reveal a re-hidden hint.
       p.style.visibility = 'hidden';
       window.dispatchEvent(new Event(FIGHT_OVER_EVENT));

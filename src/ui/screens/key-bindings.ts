@@ -24,7 +24,7 @@ import { notePendingBindings, withKeyRecord } from '../../game/platform/storage/
 import { tester } from '../../game/platform/tester/session';
 import { reloadAdvice, reloadButton } from '../../game/platform/reload-advice';
 import { retryLoad } from '../../game/platform/retry-load';
-import { asWritten, el, statusEl } from '../dom';
+import { announceLater, asWritten, el, statusEl } from '../dom';
 import { backTarget } from '../keyboard';
 import { watchStoredKey } from '../../game/platform/storage/watch-stored-key';
 import { SAVE_KEY } from '../../game/platform/storage/save-store';
@@ -395,7 +395,9 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
         }, redrawSystem);
         padSlot.append(padSection.node);
       }, () => {
-        padSlot.append(el('p', undefined, reloadAdvice('This part could not load. Reload the page.')), reloadButton());
+        const failed = statusEl('p');
+        announceLater(failed, reloadAdvice('This part could not load. Reload the page.'));
+        padSlot.append(failed, reloadButton());
       });
 
       page.append(table, sf, ' ', reset, status, assistNote, el('h2', undefined, 'Other controls'), system, padSlot);
