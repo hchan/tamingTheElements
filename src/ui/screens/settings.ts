@@ -134,6 +134,8 @@ function checkbox(
   input.type = 'checkbox';
   input.name = name;
   input.id = id;
+  // The default is what the box showed, so Save can tell a box the player changed (see `readForm`).
+  input.defaultChecked = checked;
   input.checked = checked;
   input.setAttribute('aria-describedby', `${id}-hint`);
   const lab = el('label', undefined, label);
@@ -171,11 +173,13 @@ function readForm(form: HTMLFormElement): SettingsForm {
     const v = data.get(k);
     return typeof v === 'string' ? v : '';
   };
-  return {
-    displaySettings: get('displaySettings'),
-    reduceMotion: data.has('reduceMotion'),
-    highContrast: data.has('highContrast'),
-  };
+  // Only a changed box is a choice: the system setting may have changed under the screen, and an untouched box is stale then.
+  const changed: { reduceMotion?: boolean; highContrast?: boolean } = {};
+  for (const name of ['reduceMotion', 'highContrast'] as const) {
+    const box = form.querySelector<HTMLInputElement>(`input[name=${name}]`);
+    if (box && box.checked !== box.defaultChecked) changed[name] = box.checked;
+  }
+  return { displaySettings: get('displaySettings'), ...changed };
 }
 
 /** Only these wait for the Save button (see `applySettings`); every other control writes as it changes. */
