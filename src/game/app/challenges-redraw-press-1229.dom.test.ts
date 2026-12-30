@@ -61,12 +61,6 @@ async function launched(count: number): Promise<ArenaLaunch> {
   return h.launches[count - 1] as ArenaLaunch;
 }
 
-/** A fight that must not have started: the press only redraws the card. */
-const redrawn = (): void => {
-  expect(document.querySelector('#battle')).toBeNull();
-  expect(h.launches).toHaveLength(0);
-};
-
 describe('a double press on a card drawn for an earlier day or season', () => {
   const cases = [
     ['#tourDaily', '2026-12-27T23:00:00Z', '2026-12-28T07:00:00Z'],

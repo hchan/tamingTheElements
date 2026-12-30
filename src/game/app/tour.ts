@@ -237,7 +237,7 @@ class TourController {
           onResult: (res) => {
             if (this.epoch !== mine) return;
             const move = climb(res.outcome);
-            this.showChallenges(lead, back, climbShareLine(season, move.to), reasonFirst(res, ladderNote(res.outcome === 'win', move)));
+            this.showChallenges(lead, back, climbShareLine(season, move.to), reasonFirst(res, ladderNote(res.outcome === 'win', move, season, ladderSeason(this.today()))));
             focusPlayed(this.view, 'tourLadder');
           },
         });

@@ -89,10 +89,11 @@ interface LadderMove {
   readonly saved: boolean;
 }
 
-/** Beside a Ladder result: which way the rung went, and that it was not kept when it was not. */
-export function ladderNote(won: boolean, { from, to, saved }: LadderMove): string {
+/** Beside a Ladder result: which way the rung went, that it was not kept when it was not, and the season it counted for when `now` is another. */
+export function ladderNote(won: boolean, { from, to, saved }: LadderMove, season: string, now: string): string {
   const moved = won ? (to > from ? 'Up a rung!' : 'Top of the ladder!') : to < from ? 'Down a rung.' : 'No rung lost: this is the lowest rung of your tier.';
-  return saved ? moved : `${moved} ${NOT_SAVED_NOTE}`;
+  const counted = now === season ? '' : ` The season changed during the fight: this counted for ${season}.`;
+  return `${moved}${saved ? '' : ` ${NOT_SAVED_NOTE}`}${counted}`;
 }
 
 /** A fight's result is stored once: at the knockout, or with the result when no knockout came first (Give up). */
