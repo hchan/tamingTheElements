@@ -30,3 +30,7 @@ One icon. The rest that a player sees is live: all 12 heroes are released, their
 - Install with `tools/assets/icon-gen/install-ai-ability-icons.py` (add `hoof_crash` to `SLOTS`; its approval entry needs reviewer art-director and `beats_shipped` true). It writes `public/assets/img/hud/ability-icons-ai/hoof_crash.png` (128 px), `index.json` and `tools/assets/icon-gen/provenance/ai-approval.json`.
 - Code: in `src/game/hud/ability-icon-art.ts` add `'hoof_crash'` to `AI_ICON_SLOTS` and `hoofCrash: 'hoof_crash'` to `BY_SPRITE`.
 - Test: in `tests/repo/ability-icons-ai.test.ts` add `expect(aiIconKeyOfSprite('hoofCrash')).toBe('hud:ability:hoof_crash')` (fails today), then a real-game screenshot of Nykra's action bar.
+
+## Progress 2026-12-28 (icon batch queued, not run)
+
+Job `g-20261228225136-9fb6` (8 images at 1024: 4 text-to-image, seeds 126101-126104, and 4 ControlNet canny from a drawn hoof and splash, seeds 126201-126204, scale 0.55) is queued at place 6. It has not run: `gpu:status` says "gpu lane paused, no recorded reason" (0 running, GPU idle), so [gpu-lane-deploy-check-1227](gpu-lane-deploy-check-1227.md) applies. Prompt: "one dark teal water horse hoof stamping down hard into water, tall crown splash of pale foam and spray", with the icon style and negatives of `tools/assets/hud-gen/cn-controls.py`. The control and queue script is in the builder worktree at `.scratch/hoof/make-queue.py`; move it into `tools/assets/icon-gen/` with the installed icon.
