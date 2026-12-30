@@ -5,7 +5,7 @@ import { mute } from '../fx/grim-fx';
 import { gradedHeroTexture } from '../fx/hero-grade';
 import { lookup } from '../views/projectile-view';
 import { elementMark } from './element-mark';
-import type { HudCharacter } from './bars';
+import { collectSide, type HudCharacter } from './bars';
 import { tagHeld } from './tag-fx';
 import { chipBar, chipRect, slimPortrait } from './slim-hud';
 import type { HudFlags } from './hud-ctx';
@@ -144,9 +144,11 @@ export class HudPortraits {
   /** Small heal plus in the chip's top corner: bright when a bench heal would be cast, dim while cooling or short of an orb (static; white under high contrast). */
   private drawHealPip(gfx: Phaser.GameObjects.Graphics, view: RenderView | undefined, team: number, c: HudCharacter, r: { x: number; y: number; size: number }): void {
     const arcade = view?.arcade();
-    if (!arcade) return;
+    if (!view || !arcade) return;
+    // The heal goes to one hero only: the first living one on the bench (the sim's `partnerId`), so in 3v3 the other chip wears no plus.
+    if (collectSide(view, team).bench.find((b) => !b.dead)?.id !== c.id) return;
     const st = arcade.benchHealState(team);
-    const magic = view?.magicCleanse ? arcade.magic[team === 1 ? 1 : 0] : undefined;
+    const magic = view.magicCleanse ? arcade.magic[team === 1 ? 1 : 0] : undefined;
     const pip = benchHealPip({ readyIn: arcade.supportReadyIn(team), hasPartner: st.hasPartner, full: st.full, dead: c.dead, magic });
     if (!pip) return;
     const cx = r.x + r.size - 8;
