@@ -21,8 +21,7 @@ const button = (): HTMLButtonElement | undefined =>
   [...root.querySelectorAll('button')].find((b) => b.textContent === 'Start a new save');
 
 /** Tab A on the damaged Settings screen. */
-async function openDamaged() {
-  const a = tab();
+async function openDamaged(a = tab()) {
   await a.save(newEmptyState());
   const d = await openDB('tte');
   await d.put('saves', { schemaVersion: 2, chapter: 'x' }, 'main');
@@ -73,5 +72,32 @@ describe('Start a new save against the real store', () => {
     const r = await a.load();
     expect(r.ok && r.value.chapter).toBe(0);
     await vi.waitFor(() => { expect(root.textContent).toContain('New save started.'); });
+  });
+
+  it('ignores another press while the store is still busy with the first', async () => {
+    let open: () => void = () => undefined;
+    let slow = Promise.resolve();
+    const real = tab();
+    await openDamaged({ ...real, load: async () => { await slow; return real.load(); } });
+    slow = new Promise<void>((resolve) => { open = resolve; });
+    button()?.click();
+    document.querySelector<HTMLButtonElement>('#askAction')?.click();
+    await vi.waitFor(() => { expect(document.querySelector('#askAction')).toBeNull(); });
+    button()?.click();
+    expect(document.querySelector('[role=alertdialog]')).toBeNull();
+    expect(button()?.disabled).toBe(false);
+    open();
+    await vi.waitFor(() => { expect(root.querySelector('form')).not.toBeNull(); });
+  });
+
+  it('asks again after Cancel', async () => {
+    await openDamaged();
+    button()?.click();
+    document.querySelector<HTMLButtonElement>('.askSafe, #askSafe')?.click();
+    await vi.waitFor(() => { expect(document.querySelector('#askAction')).toBeNull(); });
+    await vi.waitFor(() => {
+      button()?.click();
+      expect(document.querySelector('#askAction')).not.toBeNull();
+    });
   });
 });
