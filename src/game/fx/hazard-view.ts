@@ -1,7 +1,7 @@
 import { SERIF_FONT } from './fx-font';
 import type { Announcement } from '../a11y/announcer';
 import type Phaser from 'phaser';
-import { EntityFlag, HAZARD_ACTIVE_TICKS, HAZARD_VIEW_STRIDE, arcadePlayfield, type RenderView } from '@core/index';
+import { EntityFlag, HAZARD_ACTIVE_TICKS, HAZARD_VIEW_STRIDE, arcadePlayfield, hazardWarnTicks, type RenderView } from '@core/index';
 import { localSideOf, localTwoOf } from '../platform/local-side';
 import { chevrons, edgeArrows, edgeChevron, rockChevrons, tideCountdown, vChevrons, type Gfx } from './hazard-marks';
 import { foeOverlapAlpha, overlapsFighter } from './hazard-foe-overlap';
@@ -249,7 +249,6 @@ export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMot
   let parts: { g: Gfx; glow: Gfx } | undefined;
   let markers: HazardMarker[] = [];
   let chipProbe: HazardMarker['chip'];
-  let warnTotal = 1;
   let announcedKind = 0;
   let strikeTick = -1000;
   let wasWarn = false;
@@ -325,11 +324,11 @@ export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMot
     if (struck) strikeTick = tick;
     wasWarn = warnLeft > 0;
     if (warnLeft > 0) {
-      warnTotal = Math.max(warnTotal, warnLeft);
+      // The kind's own warning time: a longer warning cut off earlier, or a first draw mid-warning, never skews the countdown.
+      const warnTotal = hazardWarnTicks(kind);
       alpha = hazardWarnAlpha(warnLeft, warnTotal, tick, reduced);
       drawn = drawWarning(arena, g, glow, { ...base, alpha }, warnLeft, warnTotal);
     } else {
-      warnTotal = 1;
       // Fire and earth hit on the strike tick only, so their look fades from there; tide and gust push until the end.
       alpha = kind === 1 || kind === 3 ? Math.min(1, endLeft / (HAZARD_ACTIVE_TICKS[kind] ?? 1)) : Math.min(1, endLeft / 10 + 0.3);
       drawn = drawStrike(arena, g, glow, { ...base, alpha });
