@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // The hero choices on the Online screen survive leaving it, as the Versus and World Tour pickers do.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { forgetPicks } from '@ui/screens/kept-pick';
 import { q, rig } from './online-quick-kit';
 
@@ -31,6 +31,22 @@ describe('Online keeps the chosen heroes', () => {
     r.unmounts.splice(0).forEach((u) => { u(); });
     first.remove();
     expect(team(r.mount())).toEqual(chosen);
+  });
+
+  // The Reload button an "Update needed" screen shows: the next page must come back with the same three.
+  it('the Online Reload button carries them over the reload', async () => {
+    const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => undefined);
+    const r = rig();
+    rigs.push(r);
+    const n = r.mount();
+    choose(n, 1, 'echo');
+    q(n, 'quickReload').click();
+    expect(reload).toHaveBeenCalledTimes(1);
+    vi.resetModules();
+    const next = await import('@ui/screens/kept-pick');
+    expect(next.keptPick('online')?.values['quickRace1']).toBe('echo');
+    reload.mockRestore();
+    sessionStorage.clear();
   });
 
   it('shows the usual three to a player who chose none', () => {
