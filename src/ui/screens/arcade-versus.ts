@@ -110,7 +110,8 @@ export function select(name: string, label: string, options: readonly { value: s
     opt.selected = o.value === value;
     input.append(opt);
   }
-  if (value !== '') input.value = value;
+  // A word the list does not offer (a damaged stored pick) would leave it blank: the first option stays instead.
+  if (value !== '' && options.some((o) => o.value === value)) input.value = value;
   if (heroes) {
     // A hero picker voices its clicks as the picked hero's element (ui-sfx reads the nearest data-element).
     const tag = (): void => {
