@@ -116,3 +116,13 @@
     margin-block: 0 4px;
   }
 }
+/* The map's current pin: its pulse is an SVG animation, so Reduce motion swaps in the still ring. */
+#tourMap .tourRingStill {
+  display: none;
+}
+html[data-reduce-motion='true'] #tourMap .tourRingStill {
+  display: inline;
+}
+html[data-reduce-motion='true'] #tourMap .tourRingPulse {
+  display: none;
+}
