@@ -187,6 +187,7 @@ function bindChatKeys(view: ChatView, getState: () => QuickState, open: () => vo
 export function mountOnlineChat(parent: HTMLElement, now: () => number, view: ChatView = createChatView(), opts: OnlineChatOpts = {}): OnlineChat {
   const storage = opts.storage ?? defaultStorage();
   let prefs = loadChatPrefs(storage), matchId = 0;
+  let lastMatch: number | undefined;
   let client: OnlineClient | undefined;
   let state: QuickState = 'idle';
   let away = false;
@@ -260,6 +261,9 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
     },
     newMatch(id, sameOpponent = false) {
       if (id !== undefined) matchId = id;
+      // A line half typed to the last opponent must not wait in the box for a new one.
+      if (lastMatch !== undefined && id !== lastMatch && !sameOpponent) view.setInputText('');
+      lastMatch = id;
       away = false;
       const muted = sameOpponent && channel.muted();
       channel.reset();
