@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { KeyboardAgent } from '../input/keyboard-agent';
 import { DEFAULT_BINDINGS, SF_PRESET_BINDINGS, getBindings, setBindings } from '../platform/input/bindings';
 import { TOUCH, releaseTouch, touchKeyLabel, setTouchText, touchButton, touchButtons, watchTouch } from './touch-controls';
 import type { RenderView } from '@core/index';
@@ -37,6 +38,34 @@ const keyOn = (b: HTMLElement, type: string, key: string, repeat = false): Keybo
 };
 
 describe('touchButton (real DOM events)', () => {
+  it('tapping the key on the keyboard while the mouse holds its box does not end the hold', () => {
+    const agent = new KeyboardAgent({ capturable: () => false, onEffect: () => undefined });
+    const off = agent.attach(window);
+    const b = touchButton('Guard');
+    withCapture(b);
+    const code = String(getBindings().guard[0]);
+    pointer(b, 'pointerdown');
+    window.dispatchEvent(new KeyboardEvent('keydown', { code }));
+    window.dispatchEvent(new KeyboardEvent('keyup', { code }));
+    expect(agent.holdsKey()).toBe(true);
+    pointer(b, 'pointerup');
+    expect(agent.holdsKey()).toBe(false);
+    off();
+  });
+
+  it('a window blur lets a held box go, so the next click presses again when the button-up never came', () => {
+    const b = touchButton('Guard');
+    withCapture(b);
+    const code = String(getBindings().guard[0]);
+    pointer(b, 'pointerdown');
+    window.dispatchEvent(new Event('blur'));
+    expect(events).toEqual([`keydown:${code}`, `keyup:${code}`]);
+    events.length = 0;
+    pointer(b, 'pointerdown');
+    expect(events).toEqual([`keydown:${code}`]);
+    pointer(b, 'pointerup');
+  });
+
   it('a mouse click on a box does not let go of the same key held on the keyboard', () => {
     const b = touchButton('Guard');
     withCapture(b);

@@ -1,4 +1,5 @@
 import { el } from '@ui/dom';
+import { keptDown } from '../input/keyboard-agent';
 import { ALL_ABILITIES, CHARACTERS, GUARD_MAX, METER_BAR, RUN_AWAY_NAME, RUN_TOWARDS_NAME, WEATHER_CHARGE_FULL, WEATHER_RANGED_KINDS, heroStyleOf, type CharacterId, type RenderView } from '@core/index';
 import { touchHaptic } from '../platform/a11y/touch-layout';
 import { actionKeyLabel, getBindings } from '../platform/input/bindings';
@@ -169,6 +170,8 @@ export function touchButton(label: TouchLabel): HTMLButtonElement {
 /** Keys the player is holding on the keyboard itself: the events the buttons send are left out. */
 const keyboardHeld = new Set<string>();
 const sent = new WeakSet<Event>();
+/** The buttons holding a key now, each with the key and what lets the button go. */
+const holding = new Map<() => void, string>();
 function sendKey(type: 'keydown' | 'keyup', code: string): void {
   const e = new KeyboardEvent(type, { code });
   sent.add(e);
@@ -182,8 +185,14 @@ if (typeof window !== 'undefined') {
     if (sent.has(e)) return;
     if (/^Meta/.test(e.code)) drop();
     else keyboardHeld.delete(e.code);
+    // A button still holds this key: the fight must not lift it.
+    if ([...holding.values()].includes(e.code)) keptDown.add(e);
   }, true);
-  window.addEventListener('blur', drop);
+  // The button-up may never come once the window is away: let every button go, or its next press does nothing.
+  window.addEventListener('blur', () => {
+    drop();
+    for (const release of [...holding.keys()]) release();
+  });
 }
 
 /** Wires `b` to hold the first key bound to `action` while a finger or Enter/Space holds it (shared by the overlays and the strike buttons). */
@@ -197,6 +206,7 @@ function holdAction(b: HTMLButtonElement, action: Parameters<typeof actionKeyLab
   const sync = (): void => {
     if (code === undefined || byPointer || byKey) return;
     // A key the player also holds on the keyboard stays down: its own key-up lets it go.
+    holding.delete(releaseAll);
     if (!keyboardHeld.has(code)) sendKey('keyup', code);
     code = undefined;
   };
@@ -205,6 +215,7 @@ function holdAction(b: HTMLButtonElement, action: Parameters<typeof actionKeyLab
       code = getBindings()[action][0];
       if (code === undefined) return false;
       sendKey('keydown', code);
+      holding.set(releaseAll, code);
     }
     return true;
   };
