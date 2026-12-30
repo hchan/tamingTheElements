@@ -190,6 +190,19 @@ html[data-high-contrast='true'] #fullscreenToggle {
   background: #000;
   border: 2px solid #fff;
 }
+#fullscreenNotice {
+  position: absolute;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  padding: 6px 12px;
+  color: #fff;
+  background: #15181c;
+  border: 1px solid #4a4a44;
+  border-radius: 3px;
+  pointer-events: none;
+}
 #fullscreenToggle:hover,
 #fullscreenToggle:focus-visible {
   opacity: 1;

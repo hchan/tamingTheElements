@@ -5,7 +5,7 @@ import { focusHeading } from '@ui/keyboard';
 import { raceLabel } from '@ui/screens/arcade-versus';
 import type { Screen } from '@ui/screens/screen';
 import { tourStageChip } from '@ui/screens/tour';
-import { showErrorScreen, showWebglError } from '../boot/error-screen';
+import { showCrashScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { getUiFlags, type UiFlags } from '../platform/flags';
 import { destroyGame, type GameHandle } from './game-handle';
@@ -209,7 +209,7 @@ class TourController {
       })
       .catch((e: unknown) => {
         if (this.epoch !== mine) return;
-        showErrorScreen(battle, 'The battle could not start', e instanceof Error ? e.message : String(e));
+        showCrashScreen(battle, 'The battle could not start', e);
       });
   }
 
@@ -250,7 +250,7 @@ class TourController {
       })
       .catch((e: unknown) => {
         if (this.epoch !== mine) return;
-        showErrorScreen(battle, 'The battle could not start', e instanceof Error ? e.message : String(e));
+        showCrashScreen(battle, 'The battle could not start', e);
       });
   }
 
@@ -296,7 +296,7 @@ class TourController {
       })
       .catch((e: unknown) => {
         if (this.epoch !== mine) return;
-        showErrorScreen(battle, 'The battle could not start', e instanceof Error ? e.message : String(e));
+        showCrashScreen(battle, 'The battle could not start', e);
       });
   }
 
@@ -401,7 +401,7 @@ class TourController {
         if (this.epoch !== mine) return;
         if (this.game) destroyGame(this.game, undefined);
         this.game = undefined;
-        showErrorScreen(battle, 'The battle could not start', e instanceof Error ? e.message : String(e));
+        showCrashScreen(battle, 'The battle could not start', e);
       });
   }
 

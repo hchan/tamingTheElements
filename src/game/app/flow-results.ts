@@ -19,6 +19,7 @@ const OTHER_SAVE = 'That fight was played on another save, so it was not added t
 const LEAVE_TESTER = 'Not saved yet: that fight belongs to your real save. Turn tester mode off, then retry.';
 const KEPT_FOR_REAL =
   'An earlier fight is not saved to your real save yet. It is kept while this page stays open, for your next fight outside tester mode.';
+const WRITE_FAILED = 'Something went wrong while saving.';
 const STILL_SAVING = 'An earlier fight is still being saved.';
 const STILL_OWED = 'An earlier fight is still not saved. It will be tried again with your next fight.';
 
@@ -34,7 +35,8 @@ export async function persist(ctx: FlowCtx, save: SaveV2, rebase?: Rebase): Prom
     if (!w.ok) ctx.state.saveError = describeError(w.error);
     return w.ok;
   } catch (e) {
-    ctx.state.saveError = e instanceof Error ? e.message : String(e);
+    console.warn('save failed', e);
+    ctx.state.saveError = WRITE_FAILED;
     return false;
   }
 }
@@ -51,7 +53,8 @@ async function retrySave(ctx: FlowCtx, batch: readonly OwedFight[]): Promise<Wri
     const apply = (latest: SaveV2): SaveV2 => addOwed(batch, latest);
     return (await persist(ctx, apply(loaded.value), apply)) ? 'saved' : 'failed';
   } catch (e) {
-    ctx.state.saveError = e instanceof Error ? e.message : String(e);
+    console.warn('save failed', e);
+    ctx.state.saveError = WRITE_FAILED;
     return 'failed';
   }
 }

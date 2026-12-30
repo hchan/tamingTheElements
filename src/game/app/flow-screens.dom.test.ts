@@ -223,7 +223,8 @@ describe('cinematic screens', () => {
     r.screens.storyMode(null).mount(r.host);
     await flush();
     expect(r.host.textContent).toContain('The intro could not start');
-    expect(r.host.textContent).toContain('WebGL unsupported (injected)');
+    expect(r.host.textContent).toContain('Something went wrong.');
+    expect(r.host.textContent).not.toContain('WebGL unsupported');
   });
 
   it('shows an error screen when createGame throws a non-Error', async () => {
@@ -234,7 +235,7 @@ describe('cinematic screens', () => {
     const r = await rig();
     r.screens.storyMode(null).mount(r.host);
     await flush();
-    expect(r.host.textContent).toContain('boom');
+    expect(r.host.querySelector('[role=alert]')?.getAttribute('data-cause')).toBe('boom');
   });
 
   it('new game saves a fresh game when the intro ends, then goes to the garrison', async () => {
@@ -259,7 +260,7 @@ describe('cinematic screens', () => {
     (m.createGame.mock.calls[0]?.[2] as { onEnd: () => void }).onEnd();
     await flush();
     expect(r.navigate).not.toHaveBeenCalledWith('garrison');
-    expect(r.host.textContent).toContain('quota');
+    expect(r.host.textContent).toContain('Could not access storage.');
   });
 
   it('new game does not navigate when unmounted before the save resolves', async () => {

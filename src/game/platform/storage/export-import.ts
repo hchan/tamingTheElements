@@ -46,9 +46,11 @@ export function describeError(error: StoreError | SaveError): string {
       return `The save file is invalid: ${shown}${more}`;
     }
     case 'corrupt':
-      return `The file is not valid JSON: ${error.message}`;
+      console.warn('save unreadable:', error.message);
+      return 'The save is damaged, or the file is not a save.';
     case 'storage':
-      return `Could not access storage: ${error.message}`;
+      console.warn('storage failed:', error.message);
+      return 'Could not access storage. Your browser may be blocking it, or it may be full.';
   }
 }
 

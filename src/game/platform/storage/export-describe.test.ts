@@ -21,7 +21,7 @@ describe('describeError', () => {
   });
 
   it('passes through corrupt and storage messages', () => {
-    expect(describeError({ kind: 'corrupt', message: 'boom' } as never)).toBe('The file is not valid JSON: boom');
-    expect(describeError({ kind: 'storage', message: 'full' } as never)).toBe('Could not access storage: full');
+    expect(describeError({ kind: 'corrupt', message: 'boom' } as never)).toBe('The save is damaged, or the file is not a save.');
+    expect(describeError({ kind: 'storage', message: 'full' } as never)).toBe('Could not access storage. Your browser may be blocking it, or it may be full.');
   });
 });

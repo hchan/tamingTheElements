@@ -124,13 +124,13 @@ describe('changeKeep', () => {
 
   it('a failed import unchecks, reports the error and leaves keep off', async () => {
     const session = makeSession('x');
-    const { deps, refresh } = makeDeps(session, { importResult: { ok: false, error: { kind: 'bad' } } });
+    const { deps, refresh } = makeDeps(session, { importResult: { ok: false, error: { kind: 'storage', message: 'denied' } } });
     const input = document.createElement('input');
     input.checked = true;
     const status = document.createElement('div');
     await changeKeep(deps, status, input);
     expect(input.checked).toBe(false);
-    expect(status.textContent).toBe('Could not write your real save: {"kind":"bad"}');
+    expect(status.textContent).toBe('Could not write your real save. Could not access storage. Your browser may be blocking it, or it may be full.');
     expect(session.options.keepProgress).toBe(false);
     expect(refresh).not.toHaveBeenCalled();
   });

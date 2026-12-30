@@ -19,7 +19,7 @@ import type { FrameData, TrainingPanelState } from './training-panel-model';
 import { CancelWindowTracker, cancelWindowText } from '../hud/cancel-window';
 import { trainingPanel } from './training-panel-view';
 import { destroyGame, type GameHandle } from './game-handle';
-import { MISSING_PART_TEXT, showErrorScreen, showWebglError } from '../boot/error-screen';
+import { showCrashScreen, MISSING_PART_TEXT, showWebglError } from '../boot/error-screen';
 import { SLOW_LOAD_MS } from '../boot/game-guard';
 import { detectWebgl } from '../boot/webgl-check';
 import { getUiFlags } from '../platform/flags';
@@ -70,7 +70,7 @@ function endLoading(arena: HTMLElement): void {
  */
 function failStart(node: HTMLElement, err: unknown): void {
   console.error('training could not start', err);
-  showErrorScreen(node, 'Training could not start', err instanceof Error ? err.message : String(err));
+  showCrashScreen(node, 'Training could not start', err);
 }
 
 const phaserRunner: TrainingRunner = (host) => {

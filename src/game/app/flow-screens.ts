@@ -20,7 +20,7 @@ import { applySaveChoices } from '@ui/screens/settings-sections';
 import { characterDetailsScreen } from '@ui/screens/character-details';
 import { avatarCss, garrisonScreen, showTeamNotice } from '@ui/screens/garrison';
 import type { Screen } from '@ui/screens/screen';
-import { showErrorScreen, showWebglError } from '../boot/error-screen';
+import { showCrashScreen, showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { requestOpenTesterPanel } from '@ui/tester/install';
 import { requestPersistence } from '../platform/storage/idb-save-store';
@@ -124,6 +124,9 @@ function newGameScreen(ctx: FlowCtx): Screen {
     const fail = (message: string): void => {
       if (!life.disposed) showErrorScreen(node, 'Could not start a new game', message);
     };
+    const crash = (e: unknown): void => {
+      if (!life.disposed) showCrashScreen(node, 'Could not start a new game', e);
+    };
     const throwaway = ctx.session.usesThrowawaySlot();
     ctx.deps.store
       .save(newGame(meta, { now: ctx.deps.now }))
@@ -138,9 +141,7 @@ function newGameScreen(ctx: FlowCtx): Screen {
         if (r.ok) ctx.deps.replace('garrison'); // Back must not run the intro, and write another new save, again
         else fail(describeError(r.error));
       })
-      .catch((e: unknown) => {
-        fail(e instanceof Error ? e.message : String(e));
-      });
+      .catch(crash);
   }, (life) => mayReplaceSave(ctx, () => life.disposed));
 }
 
@@ -189,7 +190,7 @@ function cinematicScreen(
         })
         .catch((e: unknown) => {
           if (life.disposed) return;
-          showErrorScreen(mountNode, 'The intro could not start', e instanceof Error ? e.message : String(e));
+          showCrashScreen(mountNode, 'The intro could not start', e);
         });
     },
     unmount: () => {
@@ -227,11 +228,12 @@ function battleScreen(ctx: FlowCtx): Screen {
         return;
       }
       mountNode.append(el('h1', 'heading', 'Loading...'));
-      const fail = (title: string, message: string): void => {
+      const fail = (title: string, message: string, crash?: { cause: unknown }): void => {
         if (life.isDisposed()) return;
         destroyGame(game, undefined);
         game = undefined;
-        showErrorScreen(mountNode, title, message);
+        if (crash) showCrashScreen(mountNode, title, crash.cause);
+        else showErrorScreen(mountNode, title, message);
       };
       void startBattle(ctx, pending, mountNode, life, (g) => (game = g), fail);
     },
@@ -251,7 +253,7 @@ async function startBattle(
   mountNode: HTMLElement,
   life: { isDisposed(): boolean },
   setGame: (g: GameHandle) => void,
-  fail: (title: string, message: string) => void,
+  fail: (title: string, message: string, crash?: { cause: unknown }) => void,
 ): Promise<void> {
   const { flags } = ctx.deps;
   try {
@@ -301,7 +303,7 @@ async function startBattle(
     if (flags.failGame) throw new Error('WebGL unsupported (injected)');
     setGame(createGame(host, launch));
   } catch (e) {
-    fail('The battle could not start', e instanceof Error ? e.message : String(e));
+    fail('The battle could not start', '', { cause: e });
   }
 }
 
@@ -381,7 +383,8 @@ async function finish(ctx: FlowCtx, pending: Pending, setup: CoreSetup, end: Mat
     // Without a result there is nothing to show: report and go back rather than leaving the arena frozen.
     ctx.state.report = undefined;
     ctx.state.opponentName = undefined;
-    ctx.state.saveError = `Could not apply the match result: ${e instanceof Error ? e.message : String(e)}`;
+    console.warn('match result failed', e);
+    ctx.state.saveError = 'Could not apply the match result.';
   }
 }
 

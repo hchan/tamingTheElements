@@ -285,7 +285,7 @@ describe('settingsScreen (DOM)', () => {
     input.dispatchEvent(new Event('change'));
     await flush();
     expect(h.root.querySelector('form')).toBeNull();
-    expect(h.root.querySelector('.settingsTransfer .settingsStatus')?.textContent).toContain('not valid JSON');
+    expect(h.root.querySelector('.settingsTransfer .settingsStatus')?.textContent).toContain('not a save');
   });
 
   it('unmounting before the load resolves renders nothing and a late submit writes nothing', async () => {

@@ -1,7 +1,7 @@
 import { el } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
 import { screenBackdrop } from '@ui/screens/screen-backdrop';
-import { showErrorScreen, showWebglError } from '../boot/error-screen';
+import { showCrashScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { retryLoad } from '../platform/retry-load';
 import type { GameHandle } from './game-handle';
@@ -42,6 +42,6 @@ export function launchBoard(battle: HTMLElement, seed: number, o: { readonly for
       if (g) o.onGame(g);
     })
     .catch((e: unknown) => {
-      if (o.current()) showErrorScreen(battle, 'The board could not start', e instanceof Error ? e.message : String(e));
+      if (o.current()) showCrashScreen(battle, 'The board could not start', e);
     });
 }
