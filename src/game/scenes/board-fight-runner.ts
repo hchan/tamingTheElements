@@ -29,6 +29,8 @@ export interface BoardFightResult {
   readonly defenderHp: number;
   /** The computer conceded the contest; the result card says so. */
   readonly gaveUp?: boolean;
+  /** The Arena ended with no winner, so the defender kept the square; the result card says so. */
+  readonly drawn?: boolean;
 }
 
 /** Runs a board fight and reports it. `attackerSide` is the board side of the moving piece; the player is board side 0. */
@@ -83,7 +85,7 @@ function boardResultFrom(outcome: ArcadeResult['outcome'], [mine, theirs]: reado
   const attackerHp = attackerSide === 0 ? mine : theirs;
   const defenderHp = attackerSide === 0 ? theirs : mine;
   const attackerWins = outcome !== 'draw' && (outcome === 'win' ? 0 : 1) === attackerSide;
-  return { attackerWins, attackerHp, defenderHp };
+  return { attackerWins, attackerHp, defenderHp, ...(outcome === 'draw' ? { drawn: true } : {}) };
 }
 
 /** Health left of the player (entity 0) and the computer (entity 1) in a 1v1 Arena. */

@@ -67,6 +67,8 @@ function inUse(pad: PadSnapshot): boolean {
 interface FightPads {
   readonly seats: PadSeats;
   readonly held: Set<number>;
+  /** Those brought into the fight (`padsAtStart`). */
+  readonly brought: Set<number>;
 }
 
 /** A player's devices: their `n`th pad (`nthPad`), pinned, and the box labels for whichever of pad and keys they used last. */
@@ -91,8 +93,23 @@ function deviceTeller(side: number): (pad: boolean) => void {
   };
 }
 
-function createSeat(n: number, { seats, held }: FightPads, arcade: boolean, local2: boolean, keyHeld: () => boolean = () => false): Seat {
-  const pin = createPinnedPad(n, seats);
+/** Where a seat's pad is. Back under another `Gamepad.index`, it is as much the player's as before, pressed since or not. */
+function followSeat(read: ReturnType<typeof createPinnedPad>, { held, brought }: FightPads): ReturnType<typeof createPinnedPad> {
+  let at: number | undefined;
+  return (pads) => {
+    const p = read(pads);
+    const to = p?.index;
+    if (to === undefined) return p;
+    // A pad still plugged in was left for another, not lost.
+    if (at !== undefined && to !== at && !pads?.[at]) for (const mine of [held, brought]) if (mine.has(at)) mine.add(to);
+    at = to;
+    return p;
+  };
+}
+
+function createSeat(n: number, fight: FightPads, arcade: boolean, local2: boolean, keyHeld: () => boolean = () => false): Seat {
+  const { seats, held } = fight;
+  const pin = followSeat(createPinnedPad(n, seats), fight);
   const settle = createPadSettle();
   // A player alone may take up any pad; two players' seats never move on a button.
   const claim = n === 0 && !local2 ? createPlayerOneClaim(pin) : undefined;
@@ -132,22 +149,21 @@ function createSeat(n: number, { seats, held }: FightPads, arcade: boolean, loca
  * spare one, nor one Player 1 has left for another by pressing it twice (one press may be a bump). `check`, when the fight is
  * ready: one already pulled out (versus splash, loading) pauses it at once, and those brought in count before their first press.
  */
-function pauseOnPadLoss(ctx: ArenaInputContext, dialog: PauseDialog, { seats, held }: FightPads, players: readonly Seat[]): { check: () => void; remove: () => void } {
+function pauseOnPadLoss(ctx: ArenaInputContext, dialog: PauseDialog, { seats, held, brought }: FightPads, players: readonly Seat[]): { check: () => void; remove: () => void } {
   if (typeof window.addEventListener !== 'function') return { check: () => undefined, remove: () => undefined };
   const local2 = ctx.launch.local2 === true;
-  let brought: readonly number[] = [];
   const pause = (): void => { if (!dialog.isOpen) ctx.togglePause(); };
   const lost = (e: GamepadEvent): void => {
     const at = e.gamepad.index;
     if (![...seats.values()].some((s) => s.index === at) && !players.some((p) => p.displaced() === at)) return;
     // Alone, a pad brought in but left for the keys is not missed.
-    if (held.has(at) || (brought.includes(at) && (local2 || lastDevice() === 'pad'))) pause();
+    if (held.has(at) || (brought.has(at) && (local2 || lastDevice() === 'pad'))) pause();
   };
   window.addEventListener('gamepaddisconnected', lost);
   return {
     check: () => {
       const pads = padsAtStart(readPads(), local2 ? playersPads : undefined);
-      brought = pads.here;
+      for (const at of pads.here) brought.add(at);
       for (const player of players) player.sit();
       if (pads.lost) pause();
     },
@@ -226,6 +242,7 @@ function createPause(ctx: ArenaInputContext, seats: readonly PauseKeysSeat[]): P
     ...(launch.onRestart ? { onRestart: launch.onRestart } : {}),
     ...(launch.onConcede ? { onConcede: launch.onConcede } : {}),
     ...(launch.local2 ? { twoPlayers: true } : {}),
+    ...(launch.quitNote === undefined ? {} : { quitNote: launch.quitNote }),
     ...(tester ? { onTester: tester.openPanel } : {}),
   });
 }
@@ -290,7 +307,7 @@ export function mountArenaInput(ctx: ArenaInputContext): ArenaInput {
   const seats = playerTwoSeats();
   if (local2) keepSeats(seats);
   else seats.clear();
-  const pads: FightPads = { seats, held: new Set<number>() };
+  const pads: FightPads = { seats, held: new Set<number>(), brought: new Set<number>() };
   // Filled in below, once the players exist; read when the dialog opens.
   const playing: PauseKeysSeat[] = [];
   const pauseDialog = createPause(ctx, playing);

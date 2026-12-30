@@ -434,7 +434,7 @@ class QuickScreen implements Screen, QuickHost {
     this.pickWait = createPickWait((ms, fn) => deps.after(ms, fn), this.offerNewSearch);
     this.rematch = createQuickRematch({
       now: deps.now, after: (ms, fn) => deps.after(ms, fn), requeue: (note) => { this.requeue(note); },
-      say: (t) => { if (this.state === 'ended') this.set('ended', t); },
+      say: (t, gone) => { if (this.state === 'ended') this.set('ended', t); if (gone) this.chat?.peerAway(true); },
     });
   }
 
