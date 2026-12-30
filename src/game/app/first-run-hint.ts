@@ -386,7 +386,7 @@ export function firstRunHint(
     window.addEventListener('keydown', onInput, true);
     window.addEventListener('pointerdown', onInput, true);
     // Two players with Player 1 on keys: the pads are the other player's.
-    if (!(oneLine && bindings)) watchPadMoves(card, () => ended, fade);
+    if (!(oneLine && bindings)) watchPadMoves(card, () => ended, fade, oneLine);
     // The round ends before the card has timed out: it leaves at once instead of covering the result.
     window.addEventListener(ROUND_OVER_EVENT, fade);
     window.addEventListener(FIGHT_SETTLED_EVENT, onSettled);

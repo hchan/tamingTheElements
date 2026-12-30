@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Cmd, RoundPhase } from '../../core';
+import { Cmd, RoundPhase, SwapBlock } from '../../core';
 import { SwapFeedback } from './swap-feedback';
 import { SWAP_BUSY_LINE, SWAP_BUSY_TICKS } from '../hud/swap-notice';
 
@@ -139,6 +139,23 @@ describe('SwapFeedback pending swap and actions', () => {
     fb.noteAction(Cmd.super);
     expect(fb.current).toBe('Super not ready');
     expect(say).toHaveBeenCalledWith({ key: 'refusal Super not ready', text: 'Super not ready', important: false, transient: true });
+    expect(refuse).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([0, 1] as const)('speaks the busy tag line to side %s as other refusals are', (side) => {
+    const { fb, say, refuse } = makeFull({ side });
+    fb.noteSwap(1, side);
+    fb.checkBusySwap(100 + SWAP_BUSY_TICKS + 1);
+    expect(say).toHaveBeenCalledWith({ key: `refusal ${SWAP_BUSY_LINE}`, text: SWAP_BUSY_LINE, important: false, transient: true });
+    expect(refuse).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([0, 1] as const)('speaks why side %s cannot tag', (side) => {
+    const { fb, arcade, say, refuse } = makeFull({ side });
+    Object.assign(arcade, { swapBlock: () => SwapBlock.stun });
+    fb.noteSwap(1, side);
+    expect(fb.current).not.toBe('');
+    expect(say).toHaveBeenCalledWith({ key: `refusal ${fb.current}`, text: fb.current, important: false, transient: true });
     expect(refuse).toHaveBeenCalledTimes(1);
   });
 

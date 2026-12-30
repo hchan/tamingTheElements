@@ -146,8 +146,7 @@ export class SwapFeedback {
     const downed = (bits & SwapBlock.noTarget) !== 0 && bar.swaps[slot]?.dead === true && bar.swaps.some((w) => !w.dead);
     const line = swapRefusalLine(bits, bar.swapReadyTick - bar.tick, downed);
     if (line !== undefined) {
-      this.show(line, side);
-      this.refuseSound();
+      this.refuse(line, side);
     } else if (this.pendingSwap[side] < 0) {
       // Only `busy` refuses it (block-stun, a dash or its recovery, a charge, hard crowd control, a super, weather
       // recovery), or a dash, charge or weather cast this same press starts will: if no tag-in follows, say so.
@@ -165,8 +164,7 @@ export class SwapFeedback {
     for (const team of [0, 1] as const) {
       if (!busySwapDue(this.pendingSwap[team], gameTick, SWAP_BUSY_TICKS + this.ctx.inputDelay())) continue;
       this.pendingSwap[team] = -1;
-      this.show(SWAP_BUSY_LINE, team);
-      this.refuseSound();
+      this.refuse(SWAP_BUSY_LINE, team);
     }
   }
 

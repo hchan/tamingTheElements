@@ -2,6 +2,8 @@
 import { isPauseDialogOpen } from '../a11y/pause-dialog';
 import { getPadOverrides, padButtonFor } from '../platform/input/pad-bindings';
 import { createPressWatch, withButtonsUp, type PadSnapshot } from '../platform/input/pad-hand';
+import { createPinnedPad } from '../platform/input/pad-select';
+import { playerTwoSeats } from '../platform/input/pad-join';
 
 function readPads(): readonly (PadSnapshot | null)[] {
   try {
@@ -14,15 +16,19 @@ function readPads(): readonly (PadSnapshot | null)[] {
 /**
  * Calls `moved` at a button press or stick push that begins while `card` is on the page. What is already down when it starts
  * does not count, nor does the pause button, nor a press on the pause screen (the one that closes it included).
- * Stops once `ended()` is true or the card has left the page.
+ * Stops once `ended()` is true or the card has left the page. `twoPlayers`: only Player 1's pad counts, the one the fight
+ * seats for them.
  */
-export function watchPadMoves(card: Element, ended: () => boolean, moved: () => void): void {
+export function watchPadMoves(card: Element, ended: () => boolean, moved: () => void, twoPlayers = false): void {
   if (typeof navigator.getGamepads !== 'function' || typeof requestAnimationFrame !== 'function') return;
   const watch = createPressWatch();
   let paused = false;
   const pressed = (): boolean => {
     const pause = padButtonFor(getPadOverrides(), 'pause');
-    return watch(readPads().map((p) => p && withButtonsUp(p, (i) => i === pause))).length > 0;
+    const pads = readPads();
+    // A copy of the seats: reading them here must not move the fight's.
+    const one = twoPlayers ? createPinnedPad(0, playerTwoSeats())(pads)?.index : undefined;
+    return watch(pads.map((p) => (p && (!twoPlayers || p.index === one) ? withButtonsUp(p, (i) => i === pause) : null))).length > 0;
   };
   const frame = (): void => {
     if (ended() || !card.isConnected) return;
