@@ -319,6 +319,25 @@ describe('the joining pad unplugged while the friend picks', () => {
   });
 });
 
+describe('the joining pad unplugged under the pause screen', () => {
+  it('closes the second pad\'s picker once the pause screen has gone, not under it', () => {
+    notePadUsed();
+    pads = [fakePad(0), fakePad(1)];
+    const s = join();
+    tap(1, START);
+    const paused = document.createElement('div');
+    paused.setAttribute('aria-modal', 'true');
+    document.body.append(paused);
+    cleanups.push(() => { paused.remove(); });
+    pads = [fakePad(0)];
+    frame();
+    expect(s.root().textContent).toContain('Pick your hero');
+    paused.remove();
+    frame();
+    expect(s.root().textContent).toContain('Press to join in');
+  });
+});
+
 describe('a player who has used only the mouse', () => {
   it('pauses with Start on the only pad, and is not told the pad can join', () => {
     const s = join();
