@@ -141,6 +141,8 @@ export const REPLAY_PROMPT = 'Choose a .replay.json file. To record your own fig
 interface ViewChoices {
   showInputs: boolean;
   speed: PlaybackSpeed;
+  /** Pause was the last of Pause and Play pressed since this replay was chosen: one still loading starts paused. */
+  paused: boolean;
 }
 
 function buildBar(
@@ -193,11 +195,16 @@ function buildBar(
   };
   const back = el('a', 'menuButton', 'Back');
   back.href = backTarget('replay');
+  const pause = button('replayPause', 'Pause', live((c) => { c.setPaused(true); }));
+  const play = button('replayPlay', 'Play', live((c) => { c.setPaused(false); }, () => { restart.click(); }));
+  // Kept as well: a replay still loading has no controls to take the press yet.
+  pause.addEventListener('click', () => { view.paused = true; });
+  play.addEventListener('click', () => { view.paused = false; });
   bar.append(
     input,
     restart,
-    button('replayPause', 'Pause', live((c) => { c.setPaused(true); })),
-    button('replayPlay', 'Play', live((c) => { c.setPaused(false); }, () => { restart.click(); })),
+    pause,
+    play,
     button('replayHalf', '0.5x', atSpeed(0.5)),
     button('replay1x', '1x', atSpeed(1)),
     button('replay2x', '2x', atSpeed(2)),
@@ -326,6 +333,7 @@ function playbackOptions(ctx: ViewerCtx, replay: ReplayFile): { replay: ReplayFi
       controls.current = c;
       // A new playback starts at 1x.
       if (ctx.view.speed !== 1) c.setSpeed(ctx.view.speed);
+      if (ctx.view.paused) c.setPaused(true);
     },
   };
 }
@@ -406,7 +414,7 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
       root.id = 'replayViewer';
       const controls: ViewerCtx['controls'] = { current: undefined };
       const inputs: ViewerCtx['inputs'] = { current: undefined };
-      const view: ViewChoices = { showInputs: true, speed: 1 };
+      const view: ViewChoices = { showInputs: true, speed: 1, paused: false };
       const current: ViewerCtx['current'] = { replay: undefined };
       const { bar, input, status, progress, restart, toggle } = buildBar(controls, inputs, view, current);
       root.append(bar);
@@ -419,9 +427,15 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
       const ctx: ViewerCtx = { deps, root, bar, status, progress, controls, inputs, view, current, life, session };
       const open: Open = (candidate) => openReplay(ctx, candidate);
 
-      const claim = latestChoice();
+      const latest = latestChoice();
+      // A newly chosen replay starts playing, whatever was pressed on the one before.
+      const claim: Claim = () => {
+        view.paused = false;
+        return latest();
+      };
       wireFileInput(input, status, open, claim);
       restart.addEventListener('click', () => {
+        view.paused = false;
         if (current.replay) safeOpen(status, open, current.replay);
         else status.textContent = NO_REPLAY;
       });

@@ -100,8 +100,12 @@ export function replayRefusal(message: string, candidate: unknown, current: numb
     // A newer replay means this tab is the one from before an update.
     return v > current ? `${why} Reload the page, then open it again.` : why;
   }
-  return message.includes('command bits') ? 'The replay contains inputs this game does not allow.' : message;
+  if (message.includes('command bits')) return 'The replay contains inputs this game does not allow.';
+  return PARSER_DETAIL.test(message) ? 'This replay is damaged, so it cannot be played.' : message;
 }
+
+/** The parser's own reasons name header fields and rule flags: a player is only told the file is damaged. */
+const PARSER_DETAIL = /^(unknown sim flag|The replay )/;
 
 /** The mark a list puts on a saved replay this build will not play as it was: '' for the same (or an unreadable) version. */
 export function versionMark(simVersion: unknown, current: number): '' | 'older version' | 'newer version' {
@@ -132,7 +136,7 @@ export function replayTextRefusal(message: string, json: string, current: number
   try {
     raw = JSON.parse(json);
   } catch {
-    return message;
+    return message === 'The file is not valid JSON.' ? 'This is not a replay file, or it is damaged.' : message;
   }
   return replayRefusal(message, raw, current);
 }
