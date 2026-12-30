@@ -16,7 +16,7 @@ import { isMeta } from '../input/key-map';
 import { readPads } from './arena-faults';
 import { padUsed } from '../platform/input/pad-used';
 import { finishFight } from '../app/board-fight';
-import { holdLine } from '../app/board-controller';
+import { holdLine, pointLine } from '../app/board-controller';
 import { boardLine } from '../app/board-lines';
 import { boardCardLayout, boardResultCard, type BoardCardLayout, fitCard } from '../app/board-result-card';
 import { boardEndCard, boardEndLayout, endChoice, newGameSeed, openMenu } from '../app/board-end-card';
@@ -170,7 +170,10 @@ export class Board extends Phaser.Scene {
 
   create(run: BoardRun): void {
     this.open(run);
-    this.greeting = run.resumed === true ? boardLine({ kind: 'resumed', round: run.state.round, yours: !isAiTurn(run) }) : NEW_GAME_LINE;
+    // Nothing on the board shows the Nexus count, so a resumed game says it (only one side can be on the Nexus).
+    this.greeting = run.resumed === true
+      ? [boardLine({ kind: 'resumed', round: run.state.round, yours: !isAiTurn(run) }), holdLine(run, 0, true) ?? holdLine(run, 1, true)].filter((l) => l !== undefined).join(' ')
+      : NEW_GAME_LINE;
     this.gfx = this.add.graphics();
     this.labels = new PieceLabelPool(this);
     this.flashGfx = this.add.graphics().setDepth(10);
@@ -377,7 +380,7 @@ export class Board extends Phaser.Scene {
       attackerHp: attackerWins ? hp : 0, defenderHp: attackerWins ? 0 : hp, band: fight.stage, ...(gaveUp ? { gaveUp } : {}),
     });
     const won = boardLine({ kind: 'fight-won', winner: card.winner.hero, loser: card.loser.hero, health: card.hpLeft });
-    this.events.emit('board-line', [card.gaveUp ? GAVE_UP_LINE : undefined, won, holdLine(this.model.run, mover.side)].filter((l) => l !== undefined).join(' '));
+    this.events.emit('board-line', [card.gaveUp ? GAVE_UP_LINE : undefined, won, attackerWins ? pointLine(this.points, move, fight.attackerHero) : undefined, holdLine(this.model.run, mover.side)].filter((l) => l !== undefined).join(' '));
     const k = resolutionOf(this);
     this.showCard(boardCardLayout(card, this.scale.width / k, this.scale.height / k, padUsed()));
   }

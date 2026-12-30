@@ -47,9 +47,23 @@ function endLine(run: BoardRun): string | undefined {
 }
 
 /** How long `side` has held the Nexus, while the game is on; a fight advances the count as a step does. */
-export function holdLine(run: BoardRun, side: 0 | 1): string | undefined {
+export function holdLine(run: BoardRun, side: 0 | 1, named = false): string | undefined {
   const turns = run.state.endedBy !== null ? 0 : run.state.hold[side];
-  return turns > 0 ? boardLine({ kind: 'nexus-hold', turns }) : undefined;
+  return turns > 0 ? boardLine({ kind: 'nexus-hold', turns, ...(named && { by: side }) }) : undefined;
+}
+
+/** `hero` arriving on a power point, when `at` is one. */
+export function pointLine(points: readonly BoardPoint[] | undefined, at: { readonly x: number; readonly y: number }, hero: string): string | undefined {
+  const pt = points?.find((q) => q.x === at.x && q.y === at.y);
+  return pt === undefined ? undefined : boardLine({ kind: 'power-point', element: pt.element, hero });
+}
+
+/** Why a confirm did nothing: the picked hero cannot go there, or there is no hero of the player's to pick. */
+function noMoveLine(run: BoardRun, c: BoardCursor): string | undefined {
+  if (run.state.endedBy !== null) return undefined;
+  const picked = run.state.pieces.find((p) => p.id === c.selected);
+  if (picked !== undefined) return boardLine({ kind: 'no-move', hero: picked.hero.id });
+  return boardLine({ kind: 'no-move', theirs: pieceAt(run.state, c.x, c.y) !== undefined });
 }
 
 export function boardInput(input: BoardInput, action: BoardAction): BoardInputResult {
@@ -90,13 +104,12 @@ export function boardInput(input: BoardInput, action: BoardAction): BoardInputRe
         const step = boardLine({ kind: 'step', hero: mover?.hero.id ?? '', band: bandOf(m.x, m.y) });
         const end = endLine(run);
         const hold = mover === undefined ? undefined : holdLine(run, mover.side);
-        const pt = mover === undefined ? undefined : points?.find((q) => q.x === m.x && q.y === m.y);
-        const point = pt === undefined || mover === undefined ? undefined : boardLine({ kind: 'power-point', element: pt.element, hero: mover.hero.id });
+        const point = mover === undefined ? undefined : pointLine(points, m, mover.hero.id);
         const text = [step, point, hold, end].filter((l) => l !== undefined).join(' ');
         return { cursor: cancel(cursor), boardLine: text, ...NONE };
       }
       const sel = select(cursor, run.state);
-      if (sel === cursor) return { cursor, boardLine: undefined, ...NONE };
+      if (sel === cursor) return { cursor, boardLine: noMoveLine(run, cursor), ...NONE };
       const p = run.state.pieces.find((q) => q.id === sel.selected);
       return { cursor: sel, boardLine: boardLine({ kind: 'selected', hero: p?.hero.id ?? '', targets: sel.targets.length }), ...NONE };
     }
