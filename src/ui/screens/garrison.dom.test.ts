@@ -78,7 +78,7 @@ describe('garrison screen in the DOM', () => {
     ];
     for (const extra of failing) {
       const h = await mount(null, extra);
-      expect(h.host.querySelector('#loadStatus[role=status]')?.textContent).toContain('Could not load your heroes');
+      await vi.waitFor(() => { expect(h.host.querySelector('#loadStatus[role=status]')?.textContent).toContain('Could not load your heroes'); });
       expect(h.host.textContent).not.toContain('No heroes yet.');
       expect(h.host.querySelector('a.menuLink')?.getAttribute('href')).toBe('#main');
       h.screen.unmount();

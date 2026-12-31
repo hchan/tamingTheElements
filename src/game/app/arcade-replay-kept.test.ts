@@ -59,6 +59,14 @@ beforeEach(() => {
 });
 
 describe('a finished Versus fight is listed in the replay viewer', () => {
+  // The screen withdraws the join offer here, before the banner ends.
+  it('tells the screen the fight is decided, before any result', () => {
+    let told = 0;
+    const launch = arcadeLaunch(solo, 5, { record: false, replays: { add: () => Promise.resolve(undefined as never) }, onResult: () => undefined, onDecided: () => { told++; } });
+    launch.onDecided?.({ winner: 0, activeSlot: 0, capturedIndices: [] });
+    expect(told).toBe(1);
+  });
+
   // The page can be left or reloaded during the K.O. banner, so `onEnd` (and the results screen) may never come.
   it.each(kinds)('%s: saved when decided, complete, and it plays to its end', async (_name, pick) => {
     const store = createReplayStore(() => 1);

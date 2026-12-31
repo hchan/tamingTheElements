@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-16
 sim: no
 size: S
@@ -38,3 +38,7 @@ Job `g-20261228225136-9fb6` (8 images at 1024: 4 text-to-image, seeds 126101-126
 ## Progress 2026-12-30 (re-queued, blocked until the stray-check fix is deployed)
 
 The queue script is now `tools/assets/icon-gen/hoof-crash-queue.py` (same prompt, seeds and scale; the drawn control is new, the old scratch script is gone). Job `g-20261230104913-d554` started and aborted with `ABORT stray GPU processes: [] ['837 python3 tte-jobs/bin/ctl.py list --owner agent-a0c2eac976b047050-f12647b1']`. The false positive is fixed in the repo; after that fix merges, run `pnpm gpu:setup`, then check the job and resubmit if it has used up its retries. No images yet, no icon installed.
+
+## Outcome
+
+2026-12-30: the last owed icon is installed. Nykra's Hoof Crash wears `hud:ability:hoof_crash` (art-director approved, job `g-20261230104913-d554`, seed 126102, cropped to (64,48)-(944,928), source in `tools/assets/icon-gen/provenance/hoof-crash/`), pinned by `tests/repo/ability-icons-ai.test.ts` and checked on a real-game action-bar screenshot (PC). All 24 action-bar icons of the 12 heroes are mapped; no separate weather or terrain art was owed.

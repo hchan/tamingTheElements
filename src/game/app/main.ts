@@ -66,7 +66,8 @@ async function enterPlay(app: HTMLElement): Promise<void> {
 
 /**
  * The first screen is set up from the localStorage mirror, which stays behind when localStorage is full. The store holds
- * the truth: apply its settings and keys when it is newer. `keepKeys` keeps a key change still being written.
+ * the truth: apply its settings and keys when its save is another one. The later stamp is not the newer save: the device
+ * clock may have been moved back. `keepKeys` keeps a key change still being written.
  * A save the store cannot read is said here.
  */
 function catchUpWithStore(applied: SaveV2, keepKeys: boolean): void {
@@ -77,7 +78,7 @@ function catchUpWithStore(applied: SaveV2, keepKeys: boolean): void {
         if (isDamaged(r.error)) notify(SAVE_UNREADABLE);
         return;
       }
-      if (!(r.value.savedAt > applied.savedAt)) return;
+      if (r.value.savedAt === applied.savedAt) return;
       const save = keepKeys ? withKeyRecord(r.value, applied.keyBindings) : r.value;
       applyA11y(save);
       applyUiScale(save.displaySettings);

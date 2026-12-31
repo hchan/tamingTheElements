@@ -40,6 +40,19 @@ describe('two players, two pads', () => {
     expect([drives(again, 0), drives(again, 1)]).toEqual(['one', 'two']);
   });
 
+  it("does not hand the absent player's seat to a spare pad that was plugged in beside theirs", () => {
+    const spare = first && { ...first, index: 2, buttons: first.buttons.map((b) => ({ ...b })) };
+    rig.pads = [first, second, spare];
+    const f = mounted();
+    expect([drives(f, 0), drives(f, 1)]).toEqual(['one', 'two']);
+    rig.pads = [null, second, spare];
+    const again = mounted();
+    expect(drives(again, 2)).toBe('none');
+    rig.pads = [first, second, spare];
+    again.keyboard.pollPad(); // a frame sees the pad back before its button is pressed
+    expect([drives(again, 0), drives(again, 1), drives(again, 2)]).toEqual(['one', 'two', 'none']);
+  });
+
   it('keeps the sides when a pad came back on another number before the next fight', () => {
     const f = mounted();
     expect([drives(f, 0), drives(f, 1)]).toEqual(['one', 'two']);

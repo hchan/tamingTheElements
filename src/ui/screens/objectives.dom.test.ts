@@ -114,6 +114,17 @@ describe('objectives screen in the DOM', () => {
     expect(document.activeElement?.id).toBe('continueToGarrison');
   });
 
+  it('the focused Continue link reads the Snag notice with it: a status region that arrives filled is not announced', async () => {
+    const h = await mount({ store: store({ ok: true, value: save(1, 5) }), navigate: vi.fn(), captureKey: () => 'Q' });
+    advance(h)?.click();
+    await vi.waitFor(() => {
+      expect(document.activeElement?.id).toBe('continueToGarrison');
+    });
+    const describedBy = document.activeElement?.getAttribute('aria-describedby') ?? '';
+    expect(document.getElementById(describedBy)?.textContent).toContain('Snag unlocked!');
+    expect(document.getElementById(describedBy)?.textContent).toContain('Press Q');
+  });
+
   it('advancing from a later chapter goes straight to the battleground', async () => {
     const s = store({ ok: true, value: chapter2Met() });
     const navigate = vi.fn();
@@ -242,7 +253,7 @@ describe('objectives screen in the DOM', () => {
         const s = store({ ok: true, value: save(2, 0) });
         arrange(s);
         const h = await mountRaw(s);
-        expect(h.querySelector('#loadStatus')?.textContent).toBe('Could not load your progress. Try again.');
+        await vi.waitFor(() => { expect(h.querySelector('#loadStatus')?.textContent).toBe('Could not load your progress. Try again.'); });
         expect(h.querySelector('.objectiveLine')).toBeNull();
         expect(h.querySelector('#captureNotice')).toBeNull();
         expect(h.querySelector('#playerTitle')).toBeNull();

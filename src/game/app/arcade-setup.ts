@@ -172,6 +172,8 @@ export interface ArcadeLaunchOptions {
   /** Only written to when recording; this is the replay store, never the save. */
   readonly replays: Pick<ReplayStore, 'add'>;
   readonly onResult: (r: ArcadeResult) => void;
+  /** At the knockout, a beat before `onResult`. */
+  readonly onDecided?: () => void;
   /** The pause menu's Restart: start the same fight again. */
   readonly onRestart?: () => void;
   /** Tester mode is on: nothing is recorded, as the viewer and the verifiers refuse such a replay. */
@@ -261,7 +263,10 @@ export function arcadeLaunch(pick: ArcadePick, seed: number, o: ArcadeLaunchOpti
     ...(o.onRestart ? { onRestart: o.onRestart } : {}),
     // Give up: a loss for the player who gives up with no sim winner invented, so no replay is attached (a forfeit is never a recorded win).
     onConcede: (side) => { o.onResult({ outcome: side === 1 ? 'win' : 'lose', pick, ...team() }); },
-    onDecided: () => { keepReplay(); },
+    onDecided: () => {
+      keepReplay();
+      o.onDecided?.();
+    },
     onEnd: (end) => {
       const replay = keepReplay();
       const outcome: ArcadeOutcome = end.winner === 0 ? 'win' : end.winner === 1 ? 'lose' : 'draw';

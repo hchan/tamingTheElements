@@ -22,9 +22,9 @@ import { getPadOverrides, padButtonFor, padButtonLabel } from '../../game/platfo
 import type { SaveStore } from '../../game/platform/storage/save-store';
 import { notePendingBindings, withKeyRecord } from '../../game/platform/storage/pending-bindings';
 import { tester } from '../../game/platform/tester/session';
-import { reloadAdvice, reloadButton } from '../../game/platform/reload-advice';
+import { followConnection, reloadAdvice, reloadButton } from '../../game/platform/reload-advice';
 import { retryLoad } from '../../game/platform/retry-load';
-import { asWritten, el, statusEl } from '../dom';
+import { announceLater, asWritten, el, statusEl } from '../dom';
 import { backTarget } from '../keyboard';
 import { watchStoredKey } from '../../game/platform/storage/watch-stored-key';
 import { SAVE_KEY } from '../../game/platform/storage/save-store';
@@ -233,8 +233,13 @@ function captureKey(s: Session, e: KeyboardEvent, id: string): void {
     s.finish(id);
     return;
   }
-  const r = tryBind(s.bindings, s.capture.action, s.capture.slot, e.code);
-  if (r.ok) {
+  const { action, slot } = s.capture;
+  const r = tryBind(s.bindings, action, slot, e.code);
+  // The only key of an action cannot also be its alternate: nothing changes, so do not report a new key.
+  if (r.ok && s.bindings[action].includes(e.code) && r.bindings[action][slot] !== e.code) {
+    s.status.textContent = `${codeLabel(e.code)} is already the key for ${ACTION_LABELS[action]}. Its alternate key is unchanged.`;
+    s.finish(id);
+  } else if (r.ok) {
     s.bindings = r.bindings;
     s.save();
     s.status.textContent = `${ACTION_LABELS[s.capture.action]} is now ${codeLabel(e.code)}.`;
@@ -390,7 +395,11 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
         }, redrawSystem);
         padSlot.append(padSection.node);
       }, () => {
-        padSlot.append(el('p', undefined, reloadAdvice('This part could not load. Reload the page.')), reloadButton());
+        const failed = statusEl('p');
+        const words = 'This part could not load. Reload the page.';
+        announceLater(failed, reloadAdvice(words));
+        followConnection(failed, words);
+        padSlot.append(failed, reloadButton());
       });
 
       page.append(table, sf, ' ', reset, status, assistNote, el('h2', undefined, 'Other controls'), system, padSlot);

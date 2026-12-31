@@ -13,6 +13,20 @@ export function reloadAdvice(message: string): string {
   return navigator.onLine ? message : message.replace(ADVICE, OFFLINE_ADVICE);
 }
 
+/**
+ * Keeps reload advice that stays on a page true: `node` is worded again when the browser goes offline or comes back. A node
+ * that has left the page is let go at the next such change.
+ */
+export function followConnection(node: HTMLElement, message: string): void {
+  if (!asksReload(message)) return;
+  const win = node.ownerDocument.defaultView;
+  const reword = (): void => {
+    if (node.isConnected) node.textContent = reloadAdvice(message);
+    else for (const type of ['online', 'offline']) win?.removeEventListener(type, reword);
+  };
+  for (const type of ['online', 'offline']) win?.addEventListener(type, reword);
+}
+
 /** Sent on `window` just before the game reloads the page, so a screen can carry over what a reload would lose. */
 export const BEFORE_RELOAD_EVENT = 'tte:before-reload';
 

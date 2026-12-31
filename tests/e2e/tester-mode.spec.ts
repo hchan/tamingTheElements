@@ -227,8 +227,8 @@ test.describe('Tester mode', () => {
     // Keep cheat progress writes to the real save (same page: the save from the win above is level-up input).
     await goToHash(page, '#garrison');
     await openPanel(page);
-    page.once('dialog', (d) => void d.accept());
     await page.locator('#tester-opt-keepProgress').check();
+    await page.getByRole('button', { name: 'Overwrite save' }).click();
     await expect(page.locator('#testerBadge')).toContainText('keeping progress');
     await page.locator('#tester-level-level-to-5').click();
     await expect(page.locator('#testerStatus')).toHaveText('Level to 5: done.');

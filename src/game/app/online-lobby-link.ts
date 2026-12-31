@@ -1,5 +1,5 @@
 import { CHARACTERS, SIM_VERSION, type CharacterId } from '@core/index';
-import { el } from '@ui/dom';
+import { announceLater, el } from '@ui/dom';
 import { PROTOCOL_VERSION, type OnlineClient, type OnlineEvent, type OnlineFailure } from '../net/ws/online-client';
 import { pingHintFromRtt } from './lobby-ping';
 import { mountLobby, type LobbyDeps, type LobbyLink, type MountedLobby } from './online-lobby';
@@ -65,8 +65,9 @@ export function startQuickLobby(o: QuickLobbyOptions): QuickLobby {
   const holder = document.createElement('div');
   // The ask button is gone by now and the handshake can take seconds: say so until the list is there.
   const pending = el('div', 'onlineLobby'); // the list's own card, so the line is readable over the art
-  const line = el('p', 'onlineLobbyNote', CONNECTING_TEXT);
+  const line = el('p', 'onlineLobbyNote');
   line.setAttribute('role', 'status');
+  announceLater(line, CONNECTING_TEXT);
   pending.append(line);
   holder.append(pending);
   const c = o.client();

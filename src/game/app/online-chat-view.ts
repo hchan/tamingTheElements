@@ -120,7 +120,9 @@ function isolateDockKeys(dock: HTMLElement, isOpen: () => boolean, onEscape: () 
     // Outside a fight a closed dock has nothing to close: Escape (pad B too) is the screen's Back.
     if (e.key === 'Escape' && dock.dataset['live'] === undefined && !isOpen()) return;
     stop(e);
-    if (e.key === 'Escape') {
+    // Escape that drops an input method's conversion is the input method's, not ours.
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- IME composition reports keyCode 229
+    if (e.key === 'Escape' && !e.isComposing && e.keyCode !== IME_KEYCODE) {
       e.preventDefault();
       onEscape();
     }

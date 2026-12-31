@@ -76,7 +76,7 @@ describe('AppFlow.screens', () => {
     const load = vi.spyOn(r.store, 'load').mockResolvedValue({ ok: false, error: { kind: 'storage', message: 'database busy' } });
     r.screens[k](param).mount(r.host);
     await flush();
-    expect(r.host.textContent).toContain('Could not load your heroes. Try again.');
+    await vi.waitFor(() => { expect(r.host.textContent).toContain('Could not load your heroes. Try again.'); });
     expect(r.host.textContent).not.toMatch(/No heroes yet|Unknown character/);
     load.mockRestore();
     [...r.host.querySelectorAll('button')].find((b) => b.textContent === 'Retry')?.click();

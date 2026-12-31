@@ -25,8 +25,11 @@ export function listedPad(pads: ArrayLike<PadSnapshot | null> | null | undefined
   return connected(pads)[0] ?? null;
 }
 
-/** The pad each side of one fight or picker holds, by side number. Sides that share it never take each other's pad. */
-export type PadSeats = Map<number, { readonly index: number; readonly id: string | undefined }>;
+/**
+ * The pad each side of one fight or picker holds, by side number. Sides that share it never take each other's pad. `beside`:
+ * the indices connected beside it since it was last read, kept here so the next fight's reader (Rematch, Restart) knows them.
+ */
+export type PadSeats = Map<number, { readonly index: number; readonly id: string | undefined; readonly beside?: ReadonlySet<number | undefined> }>;
 
 function connected(pads: ArrayLike<PadSnapshot | null> | null | undefined): PadSnapshot[] {
   return Array.from(pads ?? []).filter((p): p is PadSnapshot => p !== null && p.connected !== false);
@@ -42,8 +45,6 @@ function connected(pads: ArrayLike<PadSnapshot | null> | null | undefined): PadS
  * When Player 1 takes up another pad (only where one person plays), side 0 moves to it and the seats are dealt again.
  */
 export function createPinnedPad(n: number, seats: PadSeats = new Map()): (pads: ArrayLike<PadSnapshot | null> | null | undefined) => PadSnapshot | null {
-  /** Indices connected beside this side's pad since it was last read. */
-  let beside = new Set<number | undefined>();
   let seenMoves = handMoves();
   const others = (): PadSeats => new Map([...seats].filter(([side]) => side !== n));
   // A seat whose number now carries this side's model, not its own, holds nothing there.
@@ -53,8 +54,7 @@ export function createPinnedPad(n: number, seats: PadSeats = new Map()): (pads: 
   };
   const take = (p: PadSnapshot, live: readonly PadSnapshot[]): PadSnapshot => {
     if (typeof p.index === 'number') {
-      seats.set(n, { index: p.index, id: p.id });
-      beside = new Set(live.map((q) => q.index));
+      seats.set(n, { index: p.index, id: p.id, beside: new Set(live.map((q) => q.index)) });
     }
     return p;
   };
@@ -76,7 +76,8 @@ export function createPinnedPad(n: number, seats: PadSeats = new Map()): (pads: 
       p.id !== mine.id && [...others().values()].some((s) => s.id === p.id && (s.index === p.index || !live.some((q) => q.index === s.index)));
     if (own && own.connected !== false && own.index === mine.index && !another(own)) return take(own, live);
     // An index that emptied meanwhile is free for the returning pad too.
-    beside = new Set(live.map((q) => q.index).filter((i) => beside.has(i)));
+    const beside = new Set(live.map((q) => q.index).filter((i) => mine.beside?.has(i)));
+    seats.set(n, { ...mine, beside });
     const alsoLost = [...others().values()].filter((s) => !live.some((q) => q.index === s.index));
     const theirs = (p: PadSnapshot): boolean => p.id !== mine.id && alsoLost.some((s) => s.id === p.id);
     const back = live.find((p) => typeof p.index === 'number' && !beside.has(p.index) && !held(p) && !theirs(p));

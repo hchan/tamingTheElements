@@ -16,7 +16,7 @@ import {
 import { followSave, focusAgain } from './follow-save';
 import type { AbilityDef, AbilityDefB, ChapterNumber, CombatantStats, Element, GarrisonEntry, SaveV2 } from '@core/menu-index';
 import { createSaveStore } from '../../game/platform/storage/create-save-store';
-import { el } from '../dom';
+import { announceLater, el, statusEl } from '../dom';
 import { focusHeading } from '../keyboard';
 import { FIREBALL_START, abilityNote, fireballDamageWords } from './ability-words';
 import { avatarCss } from './garrison';
@@ -190,8 +190,8 @@ export function characterDetailsScreen(deps?: CharacterDetailsDeps): ScreenFacto
         const draw = (save: SaveV2 | LoadFailure | null): void => {
           if (node !== page) return;
           if (save !== null && 'loadFailed' in save) {
-            const status = el('div', undefined, 'Could not load your heroes. Try again.');
-            status.setAttribute('role', 'status');
+            const status = statusEl('div');
+            announceLater(status, 'Could not load your heroes. Try again.');
             const retry = el('button', undefined, 'Retry');
             retry.type = 'button';
             retry.addEventListener('click', () => {

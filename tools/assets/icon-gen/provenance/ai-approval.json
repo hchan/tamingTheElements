@@ -190,5 +190,11 @@
     "reviewer": "art-director",
     "date": "2026-11-23",
     "beats_shipped": true
+  },
+  "hoof_crash": {
+    "approved": "hoof_crash_t2i_126102.png",
+    "reviewer": "art-director",
+    "date": "2026-12-30",
+    "beats_shipped": true
   }
 }

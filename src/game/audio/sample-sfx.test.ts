@@ -53,6 +53,17 @@ describe('sampler', () => {
     expect(s.play('hit', 'water', 1)).toBe(false);
   });
 
+  it('decodes the AAC twin when the browser cannot decode Ogg (Safari before 18.4)', async () => {
+    const { ctx, started } = fakeCtx();
+    const asked: string[] = [];
+    const aacOnly: SampleContext = { ...ctx, decodeAudioData: (d) => (d.byteLength === 2 ? Promise.resolve({ duration: 2 }) : Promise.reject(new Error('EncodingError'))) };
+    const s = createSampler(aacOnly, (url) => { asked.push(url); return bytes(url.endsWith('.m4a') ? 2 : 1); }, ENTRIES);
+    await s.settled;
+    expect(asked).toEqual(['audio/sfx_water_hit.ogg', 'audio/sfx_water_hit.m4a']);
+    expect(s.play('hit', 'water', 1)).toBe(true);
+    expect(started).toHaveLength(1);
+  });
+
   it('asks once more for a sample whose request failed, the next time its cue is wanted', async () => {
     const { ctx, started } = fakeCtx();
     const fetchBytes = vi.fn<(url: string) => Promise<ArrayBuffer>>().mockRejectedValueOnce(new Error('dropped')).mockImplementation(() => bytes(3));

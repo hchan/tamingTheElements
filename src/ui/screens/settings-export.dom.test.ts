@@ -102,6 +102,31 @@ describe('transfer controls local-only note (DOM)', () => {
   });
 });
 
+describe('Export save pressed again while storage is slow (DOM)', () => {
+  it('downloads once, keeps the button focusable, and works again afterwards', async () => {
+    const waiting: ((r: Awaited<ExportResult>) => void)[] = [];
+    const box = transferControls(fakeStore(() => new Promise((resolve) => waiting.push(resolve))), () => undefined);
+    root.append(box);
+    const btn = box.querySelector('button');
+    if (!btn) throw new Error('no Export save button');
+    const answer = async (): Promise<void> => {
+      for (const resolve of waiting.splice(0)) resolve({ ok: true as const, value: JSON.stringify(newEmptyState()) });
+      await flush();
+    };
+    btn.focus();
+    btn.click();
+    btn.click();
+    btn.click();
+    await answer();
+    expect(download).toHaveBeenCalledTimes(1);
+    expect(btn.disabled).toBe(false);
+    expect(document.activeElement).toBe(btn);
+    btn.click();
+    await answer();
+    expect(download).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('import that throws (DOM)', () => {
   it('shows plain words, not the browser message', async () => {
     const box = transferControls(fakeStore(() => Promise.reject(new Error('unused'))), () => undefined);

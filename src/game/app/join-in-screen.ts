@@ -103,30 +103,33 @@ function heroTile(hero: CharacterId, label: string, pick: () => void): HTMLButto
   return tile;
 }
 
-/** Mounts the prompt and hero overlay on the battle host; returns a dispose. `onJoin` gets the confirmed hero. */
+/** The mounted offer: call it to dispose; `decided` withdraws it (a join now would restart the fight and drop its result). */
+export type JoinInMount = (() => void) & { readonly decided: () => void };
+
+/** Mounts the prompt and hero overlay on the battle host. `onJoin` gets the confirmed hero. */
 export function mountJoinIn(
   host: HTMLElement,
   heroes: readonly CharacterId[],
   label: (h: CharacterId) => string,
   onJoin: (hero: CharacterId) => void,
   place: JoinInPlace = 'fight',
-): () => void {
+): JoinInMount {
   let state: JoinInState = JOIN_IN_START;
   const root = el('div');
   root.id = JOIN_IN_ID;
   root.dataset['place'] = place;
   root.style.cssText = `position:absolute;z-index:5;${HINT_CSS};${PLACE[place]};font-size:13px;text-align:center`;
   let returnFocus: Element | null = null;
-  const joinKey = joinKeyFor(getBindings());
+  let joinKey = joinKeyFor(getBindings());
   // Player 1's keys never join, whatever they type (Dvorak types J on the Snag key).
   const p1Codes = new Set(boundCodes(getBindings()));
-  const keys = joinerKeys(getBindings(), joinKey);
+  let keys = joinerKeys(getBindings(), joinKey);
   // Named on the picker for a friend who came by the keyboard; a pad friend reads none.
   let byKey = false;
   let banded = false;
   let padWords = '';
-  // Only the prompt steps aside: the open hero picker keeps its buttons on screen.
-  const show = (): void => { root.style.visibility = banded && state.phase === 'open' ? 'hidden' : ''; };
+  // Only the prompt steps aside: the open hero picker keeps its buttons on screen. A withdrawn offer shows nothing.
+  const show = (): void => { root.style.visibility = state.phase === 'closed' || (banded && state.phase === 'open') ? 'hidden' : ''; };
   const onBand = (e: Event): void => {
     const band = (e as CustomEvent<CutBand | undefined>).detail ?? undefined;
     banded = band !== undefined && band.top < PROMPT_TOP + PROMPT_H && band.bottom > PROMPT_TOP;
@@ -166,7 +169,7 @@ export function mountJoinIn(
     }
   };
   const step = (e: JoinInEvent): void => {
-    if (e.type === 'cancel') cancelPadPick();
+    if (e.type === 'cancel' || e.type === 'fightEnd') cancelPadPick();
     state = joinInStep(state, e);
     const hero = joinedHero(state);
     if (hero) {
@@ -176,10 +179,20 @@ export function mountJoinIn(
     }
     render();
   };
+  // Without a layout map (Firefox, Safari) the layout is learnt press by press, so the letter named can turn out to be one of
+  // Player 1's keys (Dvorak J is Snag): the prompt then moves on to one that joins.
+  const relearn = (): void => {
+    const now = joinKeyFor(getBindings());
+    if (state.phase !== 'open' || now === joinKey) return;
+    joinKey = now;
+    keys = joinerKeys(getBindings(), joinKey);
+    render();
+  };
   const onKey = (e: KeyboardEvent): void => {
     // Under the pause screen the keys are the menu's: J must not open a hidden picker, and Escape only resumes.
     // Ctrl+J and Cmd+J are the browser's, not a join.
     if (isPauseDialogOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
+    relearn();
     const ev = joinInKeyEvent(state, e.key, joinKey, e.code);
     if (!ev || (ev.type === 'press' && p1Codes.has(e.code))) {
       if (state.phase === 'picking' && joinerKey(e, keys, root)) e.preventDefault();
@@ -208,7 +221,7 @@ export function mountJoinIn(
   window.addEventListener(SUPER_BAND_EVENT, onBand);
   host.append(root);
   step({ type: 'fightStart', vsAi: true });
-  return () => {
+  const dispose = (): void => {
     stopPads();
     closeOffer();
     offFighterKeys();
@@ -217,4 +230,5 @@ export function mountJoinIn(
     root.remove();
     state = joinInStep(state, { type: 'fightEnd' });
   };
+  return Object.assign(dispose, { decided: () => { step({ type: 'fightEnd' }); } });
 }

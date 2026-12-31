@@ -30,7 +30,7 @@ export function mountNoticeBanner(doc: Document = document, onReload?: () => voi
   dismiss.type = 'button';
   dismiss.textContent = 'Dismiss';
   dismiss.setAttribute('aria-label', 'Dismiss notice');
-  /** The words on show, keyed by the words as raised: what is shown changes when the browser goes offline. */
+  /** The words on show, keyed by the words as raised: what is shown differs while the browser is offline. */
   const shown = new Map<string, string>();
   // The game screens read Enter and Space on the window: a press meant for a banner button must not also move a piece.
   const keepKeys = (button: HTMLButtonElement): void => {
@@ -70,23 +70,36 @@ export function mountNoticeBanner(doc: Document = document, onReload?: () => voi
   keepKeys(dismiss);
   banner.append(text, ' ', dismiss);
   doc.body.prepend(banner);
+  const render = (): void => {
+    const lines = [...shown.values()].join('\n');
+    // Writing the same words again would have a screen reader say them again.
+    if (text.textContent !== lines) text.textContent = lines;
+    banner.hidden = shown.size === 0;
+    publishHeight(doc, banner);
+  };
   const off = onNotice((message, withdrawn) => {
     if (withdrawn) {
       if (!shown.delete(message)) return;
     } else shown.set(message, reloadAdvice(message));
     if ([...shown.keys()].some(asksReload)) addReload();
     else dropReload();
-    const lines = [...shown.values()].join('\n');
-    // Writing the same words again would have a screen reader say them again.
-    if (text.textContent !== lines) text.textContent = lines;
-    banner.hidden = shown.size === 0;
-    publishHeight(doc, banner);
+    render();
   });
+  // The advice follows the connection: a notice must not go on saying what was true when it was raised.
+  const reworded = (): void => {
+    for (const message of shown.keys()) shown.set(message, reloadAdvice(message));
+    render();
+  };
+  const win = doc.defaultView;
+  win?.addEventListener('online', reworded);
+  win?.addEventListener('offline', reworded);
   // The text rewraps when the window or the text size changes.
   const resized = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => { publishHeight(doc, banner); });
   resized?.observe(banner);
   return () => {
     off();
+    win?.removeEventListener('online', reworded);
+    win?.removeEventListener('offline', reworded);
     resized?.disconnect();
     banner.hidden = true;
     publishHeight(doc, banner);

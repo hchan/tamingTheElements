@@ -3,7 +3,7 @@
 // with optional `--players=idle,masher,easy,hard` and, tour only, `--stages=2,3` to run a part of it and `--curve=easy,...`
 // (nine of `easy|normal|hard[+up|+foeup]`) to try another difficulty curve without editing the model, and `--retry=N` (0 to 3)
 // to play each stage as it is after N continues spent on it. `runs` plays whole tours, continues included, and counts stages cleared.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { register } from 'node:module';
 import { dirname } from 'node:path';
 import { parseIntArg } from './cli-int.mjs';
@@ -59,14 +59,16 @@ if (what !== 'tour' && attacking.length === 0) usage(`${what} needs a player oth
 // Made before the fights, so a new folder cannot lose their rows.
 if (out !== undefined) mkdirSync(dirname(out), { recursive: true });
 const rows: Record<string, unknown>[] = [];
+/** Rows are saved after every fight, so a stopped run keeps what it finished. Renamed into place: a stop cannot cut the file. */
+const save = (): void => {
+  if (out === undefined) return;
+  writeFileSync(`${out}.part`, JSON.stringify(rows));
+  renameSync(`${out}.part`, out);
+};
 const keep = (key: Record<string, unknown>, r: FightStats): FightStats => {
   rows.push({ ...key, ...r });
+  save();
   return r;
-};
-
-/** Rows are saved after every printed line, so a stopped run keeps what it finished. */
-const save = (): void => {
-  if (out !== undefined) writeFileSync(out, JSON.stringify(rows));
 };
 
 function tour(seeds: number): void {
@@ -85,7 +87,6 @@ function tour(seeds: number): void {
         }
       }
       console.log(`${player.padEnd(6)} stage ${String(stage + 1)} foeLife=${String(Math.round(life.reduce((a, b) => a + b, 0) / life.length))} | ${summarizeFights(fights)}`);
-      save();
     }
   }
 }
@@ -99,11 +100,11 @@ function runs(seeds: number): void {
         const stagesCleared = playTour(runFor(team, seed), player);
         cleared.push(stagesCleared);
         rows.push({ mode: 'runs', player, team, seed, cleared: stagesCleared });
+        save();
       }
     }
     const share = Array.from({ length: TOUR_STAGES }, (_, i) => cleared.filter((c) => c > i).length);
     console.log(`runs ${player.padEnd(6)} n=${String(cleared.length)} cleared stage 1..9: ${share.join(' ')}`);
-    save();
   }
 }
 
@@ -143,16 +144,12 @@ function challenges(seeds: number): void {
       }),
     );
     console.log(`daily ${player} | ${summarizeFights(daily)}`);
-    save();
   }
 }
 
 /** Survival alone, over more seeds than the one `challenges` plays. */
 function survivalOnly(seeds: number): void {
-  for (const player of attacking) {
-    survival(player, seeds);
-    save();
-  }
+  for (const player of attacking) survival(player, seeds);
 }
 
 ({ tour, runs, challenges, survival: survivalOnly })[what as 'tour' | 'runs' | 'challenges' | 'survival'](seeds);

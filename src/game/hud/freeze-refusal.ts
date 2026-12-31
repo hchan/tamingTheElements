@@ -19,7 +19,8 @@ export class FreezePresses {
   watch(arcade: RenderArcade, bar: RenderActionBar, team: 0 | 1, magic: number | undefined): void {
     const e = bar.elemental;
     if (!e || magic === undefined || elementalSpell(e.kind) !== MagicSpell.Freeze) return;
-    this.pending[team] ??= { at: arcade.gameTick, hero: arcade.active(team), readyTick: e.readyTick, blocked: false };
+    // A waiting press already lost to a stun or the like gets no line, so it must not swallow this one.
+    if (this.pending[team]?.blocked !== false) this.pending[team] = { at: arcade.gameTick, hero: arcade.active(team), readyTick: e.readyTick, blocked: false };
   }
 
   /** After every sim tick: the line for `team`'s press once it is certainly refused, else undefined. */

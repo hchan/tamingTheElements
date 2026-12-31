@@ -21,7 +21,7 @@ interface PanelDeps {
   readonly session: TesterSession;
   readonly store: TesterAwareStore;
   readonly now: () => number;
-  readonly confirm: (message: string) => boolean;
+  readonly confirm: (message: string) => boolean | Promise<boolean>;
   /** Re-renders the current screen after a save edit. */
   readonly refresh: () => void;
   /** Applies the Full cheat preset as soon as the panel opens (the menu's first Cheats click). */
@@ -255,6 +255,8 @@ export function openTesterPanel(deps: PanelDeps): void {
   void reload();
 
   const onKey = (e: KeyboardEvent): void => {
+    // A question over the panel (in-page-dialog.ts) has its own Escape and Tab.
+    if (document.querySelector('.askBackdrop') !== null) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();

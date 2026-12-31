@@ -9,7 +9,8 @@ import { padInHand } from '../platform/input/pad-used';
 import { screenCovered } from '../platform/input/screen-cover';
 import { watchPadMoves } from './first-run-pad';
 import { P2_BINDINGS } from '../input/local-two';
-import { isPauseDialogOpen, readingTimer } from '../a11y/pause-dialog';
+import { isPauseDialogOpen } from '../a11y/pause-dialog';
+import { uncoveredTimer } from './uncovered-timer';
 import { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT } from '../platform/battle-window-events';
 import { actionKeyLabel, actionKeyOrUnbound as key, codeLabel, getBindings, type Bindings, type GameAction } from '../platform/input/bindings';
 import { followKeys } from '@ui/screens/follow-save';
@@ -300,36 +301,6 @@ function watchBusy(busy: () => boolean, ended: () => boolean, fadeNow: () => voi
     else afterMs(watch, IDLE_POLL_MS);
   };
   afterMs(watch, IDLE_POLL_MS);
-}
-
-/** `readingTimer` that also stands still under a covering notice: once the notice goes, the full `ms` starts again. Returns cancel. */
-function uncoveredTimer(fn: () => void, ms: number): () => void {
-  let stop = (): void => undefined;
-  let covered = true;
-  let poll = 0;
-  const check = (): void => {
-    const now = screenCovered();
-    if (now !== covered) {
-      covered = now;
-      stop();
-      if (!now) {
-        stop = readingTimer(() => {
-          // Covered since the last poll: the next uncovered one starts the time again.
-          if (screenCovered()) covered = true;
-          else {
-            window.clearTimeout(poll);
-            fn();
-          }
-        }, ms);
-      }
-    }
-    poll = afterMs(check, IDLE_POLL_MS);
-  };
-  check();
-  return () => {
-    window.clearTimeout(poll);
-    stop();
-  };
 }
 
 /** The card, or null when it was already seen. */

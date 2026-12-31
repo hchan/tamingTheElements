@@ -118,3 +118,65 @@ describe('a localStorage copy that cannot be read either', () => {
     expect(mirror.getItem(DAMAGED_KEY)).toBeNull();
   });
 });
+
+describe('a full localStorage keeps an old copy, and the device clock was moved back', () => {
+  /** Chapter 1 reaches both, then chapter 3 reaches only the database, under earlier time stamps. */
+  async function leftBehind(saves = 1) {
+    const mirror = createMemoryStorage();
+    let time = 500;
+    const s = createIdbSaveStore(mirror, () => time, { channel: null, notify: () => undefined });
+    await s.save(save(1, 0));
+    const set = mirror.setItem.bind(mirror);
+    mirror.setItem = () => {
+      throw new Error('quota');
+    };
+    for (let i = 0; i < saves; i += 1) {
+      time = 100 + i;
+      await s.save(save(3, 0));
+    }
+    mirror.setItem = set;
+    return { s, mirror };
+  }
+  const recordBecomes = async (record: unknown): Promise<void> => {
+    const d = await openDB('tte');
+    if (record === undefined) await d.delete('saves', 'main');
+    else await d.put('saves', record, 'main');
+    d.close();
+  };
+
+  it.each([
+    ['missing', undefined],
+    ['not a save', NOT_A_SAVE],
+    ['partly lost', LOSSY],
+    ['beyond repair', BEYOND_REPAIR],
+  ])('loads the newer backup, not the old copy, when the record is %s', async (_, record) => {
+    const { s } = await leftBehind();
+    await recordBecomes(record);
+    expect(await chapterOf(s)).toBe(3);
+  });
+
+  it('does so after more saves than the backups hold', async () => {
+    const { s } = await leftBehind(7);
+    await recordBecomes(NOT_A_SAVE);
+    expect(await chapterOf(s)).toBe(3);
+  });
+
+  it('repairs a partly lost record rather than take the old copy when there is no backup', async () => {
+    const { s } = await leftBehind();
+    await damage({ ...LOSSY, savedAt: 100 }, []);
+    expect(await chapterOf(s)).toBe(0);
+  });
+
+  it('still takes the old copy when it is all that is left', async () => {
+    const { s } = await leftBehind();
+    await damage(NOT_A_SAVE, []);
+    expect(await chapterOf(s)).toBe(1);
+  });
+
+  it('trusts the copy again once a save has reached it', async () => {
+    const { s } = await leftBehind();
+    await s.save(save(4, 0));
+    await damage(NOT_A_SAVE, [save(1, 10)]);
+    expect(await chapterOf(s)).toBe(4);
+  });
+});

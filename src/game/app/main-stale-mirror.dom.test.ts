@@ -53,7 +53,13 @@ describe('a mirror behind the save at start-up', () => {
     expect((await boot()).getBindings().dash[0]).toBe('KeyH');
   });
 
-  it('keeps the mirror when the store is not newer', async () => {
+  it('applies the keys from the store when the device clock was moved back since the mirror was written', async () => {
+    window.localStorage.setItem(SAVE_KEY, JSON.stringify(withDash('KeyG', 5)));
+    h.stored = withDash('KeyH', 2);
+    expect((await boot()).getBindings().dash[0]).toBe('KeyH');
+  });
+
+  it('keeps the mirror when the store holds the same save', async () => {
     window.localStorage.setItem(SAVE_KEY, JSON.stringify(withDash('KeyG', 2)));
     h.stored = withDash('KeyH', 2);
     expect((await boot()).getBindings().dash[0]).toBe('KeyG');

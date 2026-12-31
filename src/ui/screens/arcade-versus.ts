@@ -30,7 +30,7 @@ function p1Keys(b: Bindings): readonly (readonly [string, string])[] {
   return [
     ['Move', (['up', 'left', 'down', 'right'] as const).map(last).join(' ')], ['Attack', last('slot1')], ['2nd attack', last('slot2')],
     ['Dash', first('dash')], ['Guard', first('guard')], ['Super', first('super')], ['Weather', first('weather')],
-    ['Charge', first('charge')], ['Trap', first('trap')], ['Element', first('elemental')], ['Cleanse', first('cleanse')], ['Run', first('run')], ['Bench Heal', first('benchHeal')],
+    ['Charge', first('charge')], ['Trap', first('trap')], ['Element', first('elemental')], ['Cleanse', key(b.cleanse[0] ?? b.slot5[0])], ['Run', b.run.length === 0 ? 'Tab' : first('run')], ['Bench Heal', first('benchHeal')],
     ['Tag', first('slot3')], ['Tag 2', first('slot4')],
   ];
 }
@@ -110,7 +110,8 @@ export function select(name: string, label: string, options: readonly { value: s
     opt.selected = o.value === value;
     input.append(opt);
   }
-  if (value !== '') input.value = value;
+  // A word the list does not offer (a damaged stored pick) would leave it blank: the first option stays instead.
+  if (value !== '' && options.some((o) => o.value === value)) input.value = value;
   if (heroes) {
     // A hero picker voices its clicks as the picked hero's element (ui-sfx reads the nearest data-element).
     const tag = (): void => {

@@ -450,6 +450,20 @@
         "beats_shipped": true,
         "file": "tools/assets/icon-gen/provenance/ai-approval.json"
       }
+    },
+    "hoof_crash": {
+      "url": "img/hud/ability-icons-ai/hoof_crash.png",
+      "w": 128,
+      "h": 128,
+      "sha256": "899538aab8aa0da4fec77d953241ef8b6a2e591de6cf4c970ed9e0d3874d3cb4",
+      "source": "hoof_crash_t2i_126102.png",
+      "approval": {
+        "approved": "hoof_crash_t2i_126102.png",
+        "reviewer": "art-director",
+        "date": "2026-12-30",
+        "beats_shipped": true,
+        "file": "tools/assets/icon-gen/provenance/ai-approval.json"
+      }
     }
   }
 }

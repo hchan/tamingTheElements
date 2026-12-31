@@ -26,9 +26,11 @@ function spotLine(a: Pick<RenderArcade, 'stage' | 'patchCount' | 'traps'>): stri
 export class TrapPresses {
   private readonly pending: [Press | undefined, Press | undefined] = [undefined, undefined];
 
-  /** A press to watch; a second press while one is waiting adds no second answer. */
+  /** A press to watch; a second press adds no second answer, but one made free replaces one made to wait by a stun or the like. */
   watch(arcade: RenderArcade, bar: RenderActionBar, team: 0 | 1): void {
-    if (bar.trap) this.pending[team] ??= { at: arcade.gameTick, hero: arcade.active(team), readyTick: bar.trap.readyTick, busy: false };
+    const waiting = this.pending[team];
+    const free = (arcade.swapBlock(team) & (SwapBlock.busy | SwapBlock.stun)) === 0;
+    if (bar.trap && (!waiting || (waiting.busy && free))) this.pending[team] = { at: arcade.gameTick, hero: arcade.active(team), readyTick: bar.trap.readyTick, busy: false };
   }
 
   forget(team: 0 | 1): void { this.pending[team] = undefined; }

@@ -1,11 +1,11 @@
 import { FIRE_BLAST_FALLOFF, FIRE_BLAST_NAME, SNAG_NAME } from '@core/menu-index';
-import { asWritten, el } from '../dom';
+import { announceLater, asWritten, el, statusEl } from '../dom';
 import { installTabWrap } from '../tab-wrap';
 import { SNAG_WORDS } from '../../game/platform/cleanse-info';
 import { getPrefs } from '../../game/platform/a11y/prefs';
 import { getTutorialDone } from '../../game/platform/tutorial-setting';
 import { getBindings, type Bindings } from '../../game/platform/input/bindings';
-import { reloadAdvice, reloadButton } from '../../game/platform/reload-advice';
+import { followConnection, reloadAdvice, reloadButton } from '../../game/platform/reload-advice';
 import { retryLoad } from '../../game/platform/retry-load';
 import { dismissKeysMovedNote, keysMovedNoteDue, keysMovedText } from '../../game/platform/input/keys-moved-note';
 import { assistKeyFree, controlSections, gamepadNote } from './help-controls';
@@ -264,7 +264,13 @@ function boardSection(): HTMLElement {
   const body = el('div');
   void retryLoad(() => import('./help-board')).then(
     (m) => { body.append(...m.helpBoardBody()); },
-    () => { body.append(el('p', undefined, reloadAdvice('This part could not load. Reload the page.')), reloadButton()); },
+    () => {
+      const failed = statusEl('p');
+      const words = 'This part could not load. Reload the page.';
+      announceLater(failed, reloadAdvice(words));
+      followConnection(failed, words);
+      body.append(failed, reloadButton());
+    },
   );
   return collapsible('helpPanel helpBoard', 'helpBoardHeading', 'The Board', false, [body]);
 }

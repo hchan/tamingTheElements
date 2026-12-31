@@ -1,4 +1,4 @@
-import { reloadAdvice, reloadButton } from '../game/platform/reload-advice';
+import { followConnection, reloadAdvice, reloadButton } from '../game/platform/reload-advice';
 import { backLink, el, navigateHash } from './dom';
 import { installDoubleClickGuard } from './double-click';
 import { entryState } from './history-entry';
@@ -33,7 +33,6 @@ export const ROUTE_NAMES = [
   'loading',
   'victory',
   'defeat',
-  'exit',
   'race',
   'gameMaster',
   'character',
@@ -132,7 +131,6 @@ const ROUTE_TITLES: Readonly<Record<RouteName, string>> = {
   loading: 'Battle',
   victory: 'Results',
   defeat: 'Defeat',
-  exit: 'Exit',
   race: 'Race Details',
   gameMaster: 'Game Master',
   character: 'Character Details',
@@ -168,7 +166,6 @@ export function defaultScreens(): ScreenTable {
     loading: placeholderScreen('Loading'),
     victory: victoryScreen,
     defeat: defeatScreen,
-    exit: placeholderScreen('Exit'),
     race: raceScreen,
     // Statically removed from production builds; the route is also unreachable there (see PLAIN_ROUTES).
     gameMaster:
@@ -199,7 +196,9 @@ function failedPage(): HTMLElement {
   node.setAttribute('role', 'alert');
   const back = backLink('#main', 'menuButton');
   back.textContent = 'Back to menu';
-  node.append(el('h1', 'heading', SCREEN_FAILED_TITLE), el('p', undefined, reloadAdvice(SCREEN_FAILED_TEXT)), reloadButton(), back);
+  const words = el('p', undefined, reloadAdvice(SCREEN_FAILED_TEXT));
+  followConnection(words, SCREEN_FAILED_TEXT);
+  node.append(el('h1', 'heading', SCREEN_FAILED_TITLE), words, reloadButton(), back);
   return node;
 }
 
