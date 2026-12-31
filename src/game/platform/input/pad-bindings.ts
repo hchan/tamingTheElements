@@ -141,11 +141,13 @@ export function readPadOverrides(store: Store | undefined = defaultStore()): Pad
   }
 }
 
-export function writePadOverrides(o: PadOverrides, store: Store | undefined = defaultStore()): void {
+/** False when nothing was written. */
+export function writePadOverrides(o: PadOverrides, store: Store | undefined = defaultStore()): boolean {
   try {
     store?.setItem(PAD_BINDINGS_KEY, JSON.stringify(o));
+    return store !== undefined;
   } catch {
-    // Private mode or quota: the choice just lasts until reload.
+    return false; // private mode or quota: the choice just lasts until reload
   }
 }
 
@@ -157,10 +159,10 @@ export function getPadOverrides(): PadOverrides {
   return current;
 }
 
-/** Makes `o` the active overrides; `persist` also writes them to the device store. */
-export function setPadOverrides(o: PadOverrides, persist = false): void {
+/** Makes `o` the active overrides; `persist` also writes them to the device store. False when that write failed. */
+export function setPadOverrides(o: PadOverrides, persist = false): boolean {
   current = o;
-  if (persist) writePadOverrides(o);
+  return !persist || writePadOverrides(o);
 }
 
 /** Stick deadzone choices (fraction of full deflection). The default is DEFAULT_PAD's 0.4 (gamepad.test.ts pins that). */
@@ -184,11 +186,13 @@ export function readPadDeadzone(store: Store | undefined = defaultStore()): numb
   }
 }
 
-export function writePadDeadzone(v: number, store: Store | undefined = defaultStore()): void {
+/** False when nothing was written. */
+export function writePadDeadzone(v: number, store: Store | undefined = defaultStore()): boolean {
   try {
     store?.setItem(PAD_DEADZONE_KEY, JSON.stringify(clampDeadzone(v)));
+    return store !== undefined;
   } catch {
-    // Private mode or quota: the choice just lasts until reload.
+    return false; // private mode or quota: the choice just lasts until reload
   }
 }
 
@@ -200,9 +204,9 @@ export function getPadDeadzone(): number {
   return currentDeadzone;
 }
 
-export function setPadDeadzone(v: number, persist = false): void {
+export function setPadDeadzone(v: number, persist = false): boolean {
   currentDeadzone = clampDeadzone(v);
-  if (persist) writePadDeadzone(currentDeadzone);
+  return !persist || writePadDeadzone(currentDeadzone);
 }
 
 /** A second tab's change: forget the cached choice, so it is read again and this tab's next rebind starts from it. */

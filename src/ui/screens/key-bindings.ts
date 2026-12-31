@@ -28,7 +28,7 @@ import { announceLater, asWritten, el, statusEl } from '../dom';
 import { backTarget } from '../keyboard';
 import { watchStoredKey } from '../../game/platform/storage/watch-stored-key';
 import { SAVE_KEY } from '../../game/platform/storage/save-store';
-import { bindingTable, relabelRows } from './binding-table';
+import { bindingTable, relabelRows, NOT_SAVED_NOTE } from './binding-table';
 import { assistKeyFree } from './help-controls';
 import { loadSave } from './main-menu';
 import type { PadSection } from './pad-bindings-section';
@@ -73,7 +73,7 @@ export function assistGNote(): string {
   return `${g} is bound to an action, so ${g} no longer calls your partner (Assist) on the keyboard.`;
 }
 
-export const NOT_SAVED_NOTE = ' Not saved: it applies this session only.';
+export { NOT_SAVED_NOTE };
 
 /** True when the bindings were written; false when storage failed (they still apply this session). */
 async function persist(store: SaveStore | undefined, bindings: Bindings): Promise<boolean> {

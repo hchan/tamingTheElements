@@ -1,5 +1,8 @@
 import { el } from '../dom';
 
+/** Appended to a controls status line when storage refused the change. */
+export const NOT_SAVED_NOTE = ' Not saved: it applies this session only.';
+
 /**
  * A `keyBindingTable` with a screen-reader-only caption and, when `headers` is given, a `<thead>` row of
  * `scope="col"` headers. Shared leaf: key-bindings and the lazily loaded pad-bindings-section must not import each other.
