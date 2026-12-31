@@ -51,7 +51,7 @@ describe('a checkpoint still unsent when the match ends', () => {
     // The service's answers are still on their way.
     const emit = ws.emit.bind(ws);
     const later: Array<Parameters<typeof emit>> = [];
-    ws.emit = ((...args: Parameters<typeof emit>) => { later.push(args); return true; }) as typeof ws.emit;
+    ws.emit = ((...args: Parameters<typeof emit>) => { later.push(args); return true; });
     click(a, 'quickAgain');
     await r.h.flush();
     const before = frames(ws, HASH);
