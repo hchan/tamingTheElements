@@ -70,7 +70,7 @@ async function ghostPixels(page: Page, region = { x: 700, y: 10, w: 460, h: 20 }
 for (const [width, height] of [[1280, 720]] as const) {
   test.describe(`${String(width)}x${String(height)}`, () => {
     test.use({ viewport: { width, height } });
-    test.setTimeout(180_000); // four SwiftShader screenshots at about 11 s each plus the hit search
+    test.setTimeout(300_000); // hit the limit in the long rest run (2026-12-31); four SwiftShader screenshots at about 11 s each plus the hit search
     for (const two of [false, true]) {
       test(`ghost segment after a hit (${two ? '2v2' : '1v1'})`, async ({ page }, info) => {
         const errors = collectErrors(page);
@@ -94,7 +94,7 @@ for (const [width, height] of [[1280, 720]] as const) {
 
 // Bench chip ghost: a hero hit and then tagged out keeps its lost-life segment on the mini bar under its bench portrait (team 0, chip 0: x 434-502, y 131).
 test('bench chip keeps the ghost trail after a tag-out', async ({ page }, info) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000); // hit the limit in the long rest run (2026-12-31)
   const errors = collectErrors(page);
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByLabel('Team').selectOption('2');
