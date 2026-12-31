@@ -62,6 +62,8 @@ export default defineConfig({
   },
   build: {
     target: 'es2022',
+    // The bundled dependencies' MIT and ISC licences require their notices to ship with the build.
+    license: { fileName: 'third-party-licenses.md' },
     rolldownOptions: {
       output: {
         codeSplitting: {
