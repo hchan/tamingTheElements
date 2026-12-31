@@ -21,6 +21,7 @@ async function start(page: Page): Promise<void> {
 
 for (const [w, h] of [[1280, 720]] as const) {
   test(`hover tooltip at ${String(w)}x${String(h)}`, async ({ page }) => {
+    test.slow(); // about 30 s alone; hit the 60 s limit in the long rest run (2026-12-31)
     if (SHOTS) mkdirSync(SHOTS, { recursive: true });
     const errors = collectErrors(page);
     await page.setViewportSize({ width: w, height: h });

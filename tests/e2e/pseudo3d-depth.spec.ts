@@ -42,6 +42,7 @@ const stepOne = async (page: Page): Promise<void> => {
 };
 
 test('Fiara super: drops, dollies in, then releases', async ({ page }) => {
+  test.slow(); // about 30 s alone; hit the 60 s limit in the long rest run (2026-12-31)
   const errors = collectErrors(page);
   await setup(page, '&p1=fiara');
   const before = (await mine(page))?.bodyHeight ?? 0;
