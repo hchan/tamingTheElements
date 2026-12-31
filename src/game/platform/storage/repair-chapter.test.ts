@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyMatchResult, newEmptyState, objectivesMet, seedSfc32, type SaveV2 } from '@core/index';
+import { applyMatchResult, newEmptyState, objectivesMet, seedSfc32, type ResultSave, type SaveV2 } from '@core/index';
 import { toCoreSetup } from '../../app/flow-helpers';
 import { createLocalSaveStore } from './local-save-store';
 import { SAVE_KEY, createMemoryStorage } from './save-store';
@@ -25,7 +25,7 @@ async function loadDamaged(stored: Record<string, unknown>): Promise<SaveV2> {
 function win(save: SaveV2): SaveV2 {
   const setup = toCoreSetup({ mode: 'battle', heroes: save.garrison.slice(0, 1), opponents: save.garrison.slice(0, 1) }, save, 1);
   const outcome = { winner: 0, practice: false, activeIndex: 0, capturedIndices: [] };
-  return applyMatchResult(save, setup, outcome, seedSfc32(1, 'meta'), { now: () => 70 }).save;
+  return applyMatchResult(save as SaveV2 & ResultSave, setup, outcome, seedSfc32(1, 'meta'), { now: () => 70 }).save;
 }
 
 describe('a damaged chapter is put back to one that fits the heroes', () => {
