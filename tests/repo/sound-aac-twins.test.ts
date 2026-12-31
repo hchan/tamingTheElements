@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { soundUrls } from '../../src/game/assets/load-list';
 import manifest from '../../src/game/assets/manifest.generated.json';
 
-/** Safari before 18.4 plays none of the Ogg sounds: each needs its AAC twin (tools/assets/snd-m4a.sh). */
+/** Safari before 18.4 plays none of the Ogg sounds: each needs its AAC twin (tools/assets/sound-gen). */
 describe('AAC twins of the fight sounds', () => {
   it('ships an MP4 audio file at every second address', () => {
     for (const s of manifest.sounds) {

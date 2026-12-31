@@ -26,7 +26,7 @@ export interface LegacyManifest {
   mapSprites: Record<string, SpriteEntry>;
   backgrounds: Record<string, SpriteEntry>;
   sounds: SoundEntry[];
-  /** Repo-only AI-generated effect samples (tools/audio-gen); not loaded by Phaser, played by src/game/audio/sample-sfx.ts. */
+  /** Repo-only effect samples (tools/assets/sound-gen); not loaded by Phaser, played by src/game/audio/sample-sfx.ts. */
   sfxSamples: SoundEntry[];
 }
 
@@ -108,7 +108,7 @@ const EXTRA_MAP_SPRITES: Readonly<Record<string, SpriteEntry>> = Object.fromEntr
     { url: `img/map/${h}.png`, coords: [0, 0, 80, 80], urlLarge: `img/map/${h}Large.png`, leftFrames: MAP_FRAMES, rightFrames: MAP_FRAMES } as SpriteEntry,
   ]),
 );
-/** Repo-only sampled cues, `<element>_<kind>` (tools/audio-gen writes public/assets/audio/sfx_<id>.ogg). */
+/** Repo-only sampled cues, `<element>_<kind>` (tools/assets/sound-gen writes public/assets/audio/sfx_<id>.ogg). */
 const SFX_SAMPLE_IDS = ['air_cleanse', 'air_hit', 'earth_cleanse', 'earth_hit', 'fire_cleanse', 'fire_hit', 'water_cleanse', 'water_hit'];
 /** Classic arena floors redrawn by stage-gen/batch-h-floors.py (1280x720 in img/floor); they replace the legacy img/background photos. */
 const FLOOR_REDRAWN = new Set(['fire', 'water', 'earth', 'air']);
