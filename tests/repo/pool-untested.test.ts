@@ -90,4 +90,14 @@ describe('pool-untested (split from pool-check-next)', () => {
     expect([...untestedSkipSlugs(top, ['untested-claimed', 'other'])].sort())
       .toEqual(['untested-claimed', 'untested-playthrough', 'untested-tour-opening-damage']);
   });
+
+  it('untestedToolFiles counts a test that spawns a tools/sim script by name through tool-cli-run runTool', () => {
+    const files = new Map([
+      ['tools/sim/level-order-cli.ts', longBody],
+      ['tools/sim/gap-cli.ts', longBody],
+      ['tests/sim/a.test.ts', "import { runTool } from './tool-cli-run';\nrunTool('level-order-cli.ts', []);"],
+      ['tests/sim/b.test.ts', "const note = 'gap-cli.ts'; // no runTool import\nrunTool('gap-cli.ts', []);"],
+    ]);
+    expect(untestedToolFiles(files)).toEqual(['tools/sim/gap-cli.ts']);
+  });
 });

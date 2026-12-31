@@ -53,4 +53,11 @@ describe('Space pressed while a key is being chosen', () => {
     releaseSpace();
     expect(releaseSpace()).toBe(false);
   });
+
+  it('a release lost to a window switch does not swallow the next Space press', () => {
+    btn('bind-slot1-1').click();
+    press('Space'); // its keyup goes to the other window
+    press('Space');
+    expect(releaseSpace()).toBe(false);
+  });
 });

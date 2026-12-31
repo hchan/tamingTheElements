@@ -103,6 +103,7 @@ function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => vo
     handicapDifficulty: (h) => (HANDICAP_DIFFICULTY as Readonly<Record<string, number>>)[h] ?? 1,
     p1Bindings: playerOneForLocalTwo(getBindings()),
     p1Lost: keysLostToPlayerTwo(getBindings()),
+    p1Live: () => playerOneForLocalTwo(getBindings()),
   });
   // A second tab: the key sheet follows a rebind, the Board line the saved game.
   followKeys(view, () => { redrawKeysFold(view, playerOneForLocalTwo(getBindings()), keysLostToPlayerTwo(getBindings())); });
