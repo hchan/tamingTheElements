@@ -183,11 +183,19 @@ export class OnlineClient {
       event: (e) => { this.onEvent(e); },
       welcomeBytes: (b) => { this.welcome = b; },
       errorFailure: (code, sec) => this.errorFailure(code, sec),
-      accepted: (ws, v) => { this.hub.cur = ws; this.inMatch &&= v.resumed; if (!v.resumed) this.leftMatch = undefined; this.caps = v.caps; }, // Not resumed: the old match is gone.
+      accepted: (ws, v) => { this.hub.cur = ws; this.caps = v.caps; if (!v.resumed) this.forgetMatch(); },
       closed: (ws, code) => { this.onClose(ws, code); },
       message: (ws, data) => { this.onMessage(ws, data); },
       resumeAbandoned: () => { this.abandonedResumes++; },
     }, url, resume, signal);
+  }
+
+  /** Not resumed: the old match is gone. A RESULT or BATCH still repeated for it would draw a closing ERROR from the service. */
+  private forgetMatch(): void {
+    this.inMatch = false;
+    this.leftMatch = undefined;
+    this.transport.endMatch();
+    this.result.reset(); // A held Play again goes too: the screen asks for its search again on this link.
   }
 
   private errorFailure(code: number, retryAfterSec: number): OnlineFailure {

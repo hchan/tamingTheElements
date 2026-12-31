@@ -67,7 +67,7 @@ export class WebSocketTransport implements Transport {
   private lastBatch: Uint8Array | undefined;
   private seq = 0;
   private nonce = 0;
-  /** The match is over (`endMatch`): late BATCH and PAUSE from a session that is still shutting down are dropped, not sent as a bad frame for the next lobby state. */
+  /** The match is over (`endMatch`): late BATCH, PAUSE and HASH from a session that is still shutting down are dropped, not sent as a bad frame for the next lobby state. */
   private ended = false;
 
   constructor(
@@ -123,6 +123,7 @@ export class WebSocketTransport implements Transport {
 
   /** Server-bound checkpoint frames (seq 0: only BATCH and PAUSE are numbered). DESYNC and RESULT are repeated until `stopRetry`. */
   sendHash(matchId: number, tick: number, hash: number): void {
+    if (this.ended) return; // The last checkpoint waits its turn past the end: after a queue frame it draws a closing ERROR.
     this.raw({ t: 'hash', seq: 0, matchId, tick, hash });
   }
 
