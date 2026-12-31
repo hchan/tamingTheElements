@@ -52,6 +52,11 @@ if (import.meta.main) {
       if (!existsSync(resolve(outDir, url))) throw new Error(`generated asset missing (run tools/assets/fx-gen): ${url}`);
       continue;
     }
+    // Sounds are original, synthesised in the repo: the legacy files are never copied over them.
+    if (url.startsWith('snd/')) {
+      if (!existsSync(resolve(outDir, url))) throw new Error(`generated sound missing (run tools/assets/sound-gen): ${url}`);
+      continue;
+    }
     if (isRoster24Url(url)) {
       if (!existsSync(resolve(outDir, url))) throw new Error(`roster24 asset missing (tools/assets/roster24-art): ${url}`);
       continue;

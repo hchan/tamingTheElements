@@ -3,7 +3,7 @@ import manifest from '../assets/manifest.generated.json';
 import type { SfxKind } from './element-sfx';
 
 /**
- * Sampled elemental cues (AI-generated, tools/audio-gen; see tools/audio-gen/LICENSE.txt). A lazy chunk beside
+ * Sampled elemental cues (synthesised ahead of time by tools/assets/sound-gen). A lazy chunk beside
  * `element-sfx`: `sfx.ts` loads it on the first gesture, then it fetches and decodes each `sfxSamples` file once.
  * `play` returns false for a cue with no sample (or one still decoding, or failed), and the caller falls back to the
  * synth voice, so the game is never silent where a sample is missing.
