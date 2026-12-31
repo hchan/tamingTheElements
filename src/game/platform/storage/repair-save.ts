@@ -3,6 +3,7 @@
  * good save holding one stored value, so the rules live in core alone.
  */
 import {
+  CHAPTERS,
   SAVE_LIMITS,
   migrate,
   newEmptyState,
@@ -119,14 +120,26 @@ function repairLadder(stored: unknown, passes: Passes): Fields {
   return ladder;
 }
 
+/**
+ * The first chapter whose experience limit holds every hero: a win in an earlier one would cut a hero down to its limit,
+ * and chapter 0 is never finished. 0 only when there is no hero to go by.
+ */
+function chapterFor(out: Fields): number {
+  const heroes = out.garrison as SaveV2['garrison']; // already repaired
+  if (heroes.length === 0) return 0;
+  const last = CHAPTERS.length;
+  if (out.completeTime != null) return last;
+  const top = Math.max(...heroes.map((h) => h.experience));
+  return CHAPTERS.find((c) => c.maxXp !== null && c.maxXp >= top)?.chapter ?? last - 1;
+}
+
 /** True when something was lost. */
 function repairProgress(out: Fields, passes: Passes, reset: string[]): boolean {
   const before = reset.length;
-  if (!passes('chapter', out.chapter)) {
-    out.chapter = 0;
-    reset.push('chapter');
-  }
+  const chapterLost = !passes('chapter', out.chapter);
+  if (chapterLost) reset.push('chapter');
   const heroesLost = repairGarrison(out, passes, reset);
+  if (chapterLost) out.chapter = chapterFor(out);
   if (!passes('ladder', out.ladder)) {
     out.ladder = repairLadder(out.ladder, passes);
     reset.push('online rating');
