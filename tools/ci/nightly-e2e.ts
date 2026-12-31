@@ -109,11 +109,7 @@ export function submit(d0: Deps, tier: NightlyTier = 'full', opts: { allowStale?
   const stale = opts.allowStale || resume ? undefined : staleTarget(target, tin.commitsBehind, inWindow);
   if (stale?.action === 'skip') { d.out(`nightly: skipped: ${stale.line}; wait for the PC gate on main (--allow-stale overrides)\n`); return fail(target.sha, null, stale.reason); }
   if (stale) { target = chooseTarget({ ...tin, mode: 'tip' }); d.out(`nightly: ${stale.line}; window fallback to tip ${target.sha.slice(0, 7)} (PC gate frozen 22:30-07:00)\n`); }
-  // The PC gate is frozen in the window, so an already-tested green never moves on: test the tip main has since (missed 2026-12-30).
-  if (target.skip && inWindow && target.sha !== tip) {
-    d.out(`nightly: ${target.sha.slice(0, 7)} already tested, main is ahead; window fallback to tip ${tip.slice(0, 7)}\n`);
-    target = chooseTarget({ ...tin, mode: 'tip' });
-  }
+  if (target.skip && inWindow && target.sha !== tip) { d.out(`nightly: ${target.sha.slice(0, 7)} already tested, main is ahead; window fallback to tip ${tip.slice(0, 7)}\n`); target = chooseTarget({ ...tin, mode: 'tip' }); } // gate frozen: the green never moves on
   let sha = target.sha;
   if (target.skip) {
     const prev = readStatus(d.statusDir);
