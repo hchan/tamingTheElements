@@ -1,0 +1,21 @@
+Copyright (c) 2026 Henry Chan. All rights reserved.
+
+No permission is granted to use, copy, modify, merge, publish, distribute,
+sublicense or sell this software, its art, its sounds or its other content,
+in whole or in part, without prior written permission from the copyright
+holder. Playing the game as published by the copyright holder is allowed.
+
+Third-party material
+
+The notice above does not apply to the following, which stays under its own
+licence:
+
+- "Painterly Spell Icons" by J. W. Bjerk (eleazzaar), www.jwbjerk.com/art,
+  via opengameart.org, CC BY 3.0, adapted.
+  See public/assets/img/hud/ability-icons/CREDITS.txt.
+- game-icons.net glyphs "Triple scratches" by Lorc and "Deer Track" by
+  Delapouite, CC BY 3.0, adapted.
+  See public/assets/img/hud/ability-icons-ai/CREDITS.txt.
+- Phaser (MIT), Valibot (MIT) and idb (ISC), used as libraries.
+
+CC BY 3.0: https://creativecommons.org/licenses/by/3.0/

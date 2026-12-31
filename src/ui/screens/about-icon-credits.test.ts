@@ -14,6 +14,12 @@ describe('About credits the third-party ability icons', () => {
     expect(owed.length).toBeGreaterThanOrEqual(2);
   });
 
+  it('names the adapted Painterly Spell Icons author with the licence', () => {
+    const lines = aboutModel({}).credits.filter((c) => c.includes('"Painterly Spell Icons" by J. W. Bjerk'));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('CC BY 3.0');
+  });
+
   it.each(owed)('names "%s" by %s with its licence', (glyph, author) => {
     const lines = aboutModel({}).credits.filter((c) => c.includes(`"${glyph}" by ${author}`));
     expect(lines).toHaveLength(1);
