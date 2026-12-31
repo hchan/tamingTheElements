@@ -1,4 +1,5 @@
 ---
+added: 2026-12-30
 title: pool:check --next lists CLI tools as untested although tests spawn them via runTool
 status: done
 priority: low
