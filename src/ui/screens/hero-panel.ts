@@ -1,6 +1,7 @@
 import { CHARACTERS, RACE_SUPERS, getCharacter, type CharacterId } from '@core/menu-index';
 import { applyBackdrop } from '../../game/platform/splash-art';
 import { isHeroLessonDone } from '../../game/platform/hero-lesson-done';
+import { getBindings, type Bindings } from '../../game/platform/input/bindings';
 import { asWritten, el } from '../dom';
 import { ELEMENT_MARKS } from '../element-marks';
 import { iconSvg } from './guide-icons';
@@ -143,7 +144,7 @@ export function heroAbilityList(abilities: HeroProfileData['abilities'], trap?: 
 
 /** The focused-hero panel. `show` rebuilds it for a hero (cheap: a handful of nodes); `onAdd` adds the "Add to team" button. */
 /** `lifeOf` gives the life a hero starts a match with (the HUD number); without it the raw data value shows. */
-export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => number, roster?: readonly CharacterId[]): HeroPanel {
+export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => number, roster?: readonly CharacterId[], keys: () => Bindings = getBindings): HeroPanel {
   const rosterIds = roster ?? CHARACTERS.filter((c) => ELEMENT_ORDER.includes(c.element)).map((c) => c.id);
   const rosterLives = (): number[] => rosterIds.map((r) => lifeOf?.(r) ?? getCharacter(r).maxHealth);
   const node = el('section', 'heroPanel');
@@ -158,7 +159,7 @@ export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => numb
   let shownId: CharacterId | undefined;
   const show = (id: CharacterId): void => {
     shownId = id;
-    const p = heroProfile(id, lifeOf?.(id), heroFacts(id));
+    const p = heroProfile(id, lifeOf?.(id), heroFacts(id), keys());
     node.textContent = '';
     node.dataset['element'] = p.element;
     void applyBackdrop(node, 'hero', p.element); // decoration only: a failed index fetch leaves the plain panel
@@ -182,7 +183,7 @@ export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => numb
       for (const q of quirks) quirkList.append(el('li', 'heroQuirk', q));
     }
     const abil = heroAbilityList(p.abilities, p.trap);
-    const lesson = heroLessonBlock(id);
+    const lesson = heroLessonBlock(id, keys());
     const top = el('div', 'heroTop');
     top.append(face, head);
     // MENU-B: stats stay in view; abilities and the lesson sit behind a "Details" disclosure so the picker stays the main thing.
@@ -197,9 +198,9 @@ export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => numb
   // A second tab's rebind: only the key names are rewritten, so Details and the keyboard stay.
   followKeys(node, () => {
     if (shownId === undefined) return;
-    const p = heroProfile(shownId, lifeOf?.(shownId), heroFacts(shownId));
+    const p = heroProfile(shownId, lifeOf?.(shownId), heroFacts(shownId), keys());
     swapEach(node, heroAbilityList(p.abilities, p.trap), '.heroKey');
-    const lesson = heroLessonBlock(shownId);
+    const lesson = heroLessonBlock(shownId, keys());
     if (lesson) swapEach(node, lesson, '.heroLessonName');
   });
   const setAction = (label: string): void => {

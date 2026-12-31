@@ -91,6 +91,8 @@ interface PickViewOptions {
   readonly handicapDifficulty?: (handicap: string) => number;
   /** Player 1's keys in a two-player fight (those Player 2 owns dropped); absent: the bindings in use. */
   readonly p1Bindings?: Bindings;
+  /** `p1Bindings` read afresh, for the hero panel. */
+  readonly p1Live?: () => Bindings;
   /** Names of Player 1's keys that are off in a two-player fight because Player 2 uses them. */
   readonly p1Lost?: readonly string[];
 }
@@ -389,6 +391,7 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
     sides: SIDE_NAMES,
     assistFields: ['assistLead', 'assistPartner', 'assistPartner2'],
     panelAfterPick: true,
+    ...(o.p1Live ? { localKeys: o.p1Live } : {}),
     ...(o.mine ? { mine: o.mine } : {}),
     ...(o.assist ? { assist: o.assist } : {}),
     difficulty: (side) => (side === 0 && !sel(f, 'handicap').disabled ? (o.handicapDifficulty?.(sel(f, 'handicap').value) ?? 1) : 1),

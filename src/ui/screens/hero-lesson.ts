@@ -1,6 +1,6 @@
 import type { CharacterId } from '@core/menu-index';
 import { isHeroLessonDone, markHeroLessonDone } from '../../game/platform/hero-lesson-done';
-import { getBindings } from '../../game/platform/input/bindings';
+import { getBindings, type Bindings } from '../../game/platform/input/bindings';
 import { getPadOverrides } from '../../game/platform/input/pad-bindings';
 import { el, navigateHash } from '../dom';
 import { lessonsFor, promptFor } from './ability-lessons';
@@ -13,12 +13,11 @@ export const HERO_TILE_DONE_CLASS = 'heroTileDone';
  * "Learn this hero": a collapsed block under the hero panel's abilities with the try-it tip for each ability box (from
  * `ability-lessons.ts`). Opening it marks the lesson done (a "Done" chip, kept in localStorage). Offered, never forced: it is a closed <details>. Returns undefined when the hero has no lesson text.
  */
-export function heroLessonBlock(id: CharacterId): HTMLElement | undefined {
+export function heroLessonBlock(id: CharacterId, bindings: Bindings = getBindings()): HTMLElement | undefined {
   const lessons = lessonsFor(id);
   const names = heroProfile(id).abilities;
   const rows = lessons.flatMap((lesson, i) => (lesson ? [{ lesson, name: names[i]?.name ?? lesson.abilityId, slot: i === 0 ? (0 as const) : (1 as const) }] : []));
   if (rows.length === 0) return undefined;
-  const bindings = getBindings();
   const pad = getPadOverrides();
   const box = el('details', 'heroLesson');
   const summary = el('summary', 'heroLessonTitle', 'Learn this hero');
