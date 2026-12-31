@@ -19,7 +19,7 @@ import { claimPad } from '../../game/platform/input/pad-owner';
 import { watchStoredKey } from '../../game/platform/storage/watch-stored-key';
 import { percentWords } from '../../game/platform/text';
 import { el, statusEl } from '../dom';
-import { bindingTable, relabelRows } from './binding-table';
+import { bindingTable, NOT_SAVED_NOTE, relabelRows } from './binding-table';
 
 export interface PadSection {
   readonly node: HTMLElement;
@@ -117,8 +117,12 @@ function deadzoneBox(status: HTMLElement): { readonly node: HTMLElement; readonl
   };
   showDz(getPadDeadzone());
   dz.addEventListener('input', () => {
-    setPadDeadzone(Number(dz.value), true);
+    const saved = setPadDeadzone(Number(dz.value), true);
     showDz(getPadDeadzone());
+    // A slider fires many times: the line is written only when it has to change, so it is announced once.
+    const note = NOT_SAVED_NOTE.trim();
+    if (!saved && status.textContent !== note) status.textContent = note;
+    else if (saved && status.textContent === note) status.textContent = '';
   });
   const dzHelp = el(
     'p',
@@ -131,9 +135,9 @@ function deadzoneBox(status: HTMLElement): { readonly node: HTMLElement; readonl
   dzReset.type = 'button';
   dzReset.id = 'resetPadDeadzone';
   dzReset.addEventListener('click', () => {
-    setPadDeadzone(PAD_DEADZONE_DEFAULT, true);
+    const saved = setPadDeadzone(PAD_DEADZONE_DEFAULT, true);
     showDz(getPadDeadzone());
-    status.textContent = `Stick deadzone reset to ${percentWords(PAD_DEADZONE_DEFAULT * 100)}.`;
+    status.textContent = `Stick deadzone reset to ${percentWords(PAD_DEADZONE_DEFAULT * 100)}.${saved ? '' : NOT_SAVED_NOTE}`;
   });
   dzLabel.append(dz, dzText);
   const dzBox = el('div');
@@ -205,9 +209,10 @@ export function padBindingsSection(onCaptureStart?: () => void, onChange?: () =>
   const { table, body } = buildTable();
 
   // Never a copy kept here: a second tab may have changed the buttons since this screen opened.
-  const save = (next: PadOverrides): void => {
-    setPadOverrides(next, true);
+  const save = (next: PadOverrides): string => {
+    const saved = setPadOverrides(next, true);
     onChange?.();
+    return saved ? '' : NOT_SAVED_NOTE;
   };
 
   const rows = (): HTMLElement[] =>
@@ -270,9 +275,9 @@ export function padBindingsSection(onCaptureStart?: () => void, onChange?: () =>
         return;
       }
       const r = padBind(getPadOverrides(), id, hit);
-      save(r.overrides);
+      const note = save(r.overrides);
       const name = padButtonLabel(hit);
-      status.textContent = boundStatus(label, name, r.swappedWith);
+      status.textContent = boundStatus(label, name, r.swappedWith) + note;
       finish(btn.id);
     }, POLL_MS);
     window.addEventListener('keydown', onKey, true);
@@ -289,8 +294,8 @@ export function padBindingsSection(onCaptureStart?: () => void, onChange?: () =>
   reset.type = 'button';
   reset.id = RESET_PAD_BINDINGS_ID;
   reset.addEventListener('click', () => {
-    save({});
-    status.textContent = 'Gamepad buttons reset to defaults.';
+    const note = save({});
+    status.textContent = `Gamepad buttons reset to defaults.${note}`;
     onCaptureStart?.();
     finish(null);
   });
