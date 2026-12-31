@@ -13,7 +13,7 @@ import type { SampleContext, Sampler } from './sample-sfx';
  * synth is the lazy `element-sfx` chunk, fetched on the first gesture. Nothing is created before a user gesture
  * (autoplay policy): until then `playSfx` is a silent no-op, and the first pointer, key or touch creates and resumes
  * the AudioContext and loads the synth (that gesture's own cue is skipped). Honours the saved mute flag and the
- * Settings sound-effect volume. A cue with a generated sample (`sample-sfx.ts`, a second lazy chunk, tools/audio-gen) plays
+ * Settings sound-effect volume. A cue with a generated sample (`sample-sfx.ts`, a second lazy chunk, tools/assets/sound-gen) plays
  * that; every other cue, and any cue whose sample failed to load, falls back to the synth voice. This context lives as
  * long as the page, so it also plays the battle's match-end sound (`sharedTail`), which outlasts the battle's own.
  */
