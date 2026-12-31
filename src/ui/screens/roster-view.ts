@@ -1,4 +1,5 @@
 import type { CharacterId } from '@core/index';
+import { getBindings, type Bindings } from '../../game/platform/input/bindings';
 import { el } from '../dom';
 import { heroGrid, heroPanel, type HeroPanel } from './hero-panel';
 import * as model from './pick-model';
@@ -36,6 +37,8 @@ interface RosterOptions {
   panelAfterPick?: boolean;
   /** The sim difficulty a side's life is shown at (a Versus handicap changes the first side's); absent = 1. */
   readonly difficulty?: (side: 0 | 1) => number;
+  /** Player 1's keys in a two-player fight, read when the hero panel draws; absent: the bindings in use. */
+  readonly localKeys?: () => Bindings;
   /** Random source for the Random key (tests inject a seeded one). */
   readonly rng?: () => number;
   /** DOM id of a stack row by select name (default `roster-<name>`; the tour keeps `tourSlotN`). */
@@ -212,10 +215,11 @@ function refresh(c: Ctx): void {
   const difficulty = String(c.o.difficulty?.(c.aim) ?? 1);
   // A Team-size or handicap change shows another life for the same hero, so it redraws too.
   const data = c.panel.node.dataset;
-  if (shown && (data['hero'] !== shown || data['teamSize'] !== size || data['difficulty'] !== difficulty)) {
+  if (shown && (data['hero'] !== shown || data['teamSize'] !== size || data['difficulty'] !== difficulty || data['local'] !== String(isLocal(c)))) {
     data['hero'] = shown;
     data['teamSize'] = size;
     data['difficulty'] = difficulty;
+    data['local'] = String(isLocal(c));
     c.panel.show(shown);
   }
 }
@@ -409,7 +413,8 @@ export function rosterView(o: RosterOptions): RosterView {
   const node = el('div', 'rosterPick vsStage');
   const live = el('p', 'srOnly');
   live.setAttribute('role', 'status');
-  const panel = heroPanel(undefined, (id) => heroLife(id, Math.max(1, openOf(c, 0).length), o.difficulty?.(c.aim) ?? 1));
+  const panel = heroPanel(undefined, (id) => heroLife(id, Math.max(1, openOf(c, 0).length), o.difficulty?.(c.aim) ?? 1), undefined,
+    () => (isLocal(c) ? o.localKeys?.() : undefined) ?? getBindings());
   const stacks: [TeamStack, TeamStack] = [teamStack(BLANK), teamStack(BLANK)];
   stacks[0].el.classList.add('vsSide', 'vsSide1');
   stacks[1].el.classList.add('vsSide', 'vsSide2');
