@@ -32,23 +32,25 @@ export function mountStage(scene: Phaser.Scene, view: RenderView, arcade: boolea
 
 /** Sounds Phaser already decoded, played through the AudioManager (Ctrl-M mute, unlock on the first gesture). */
 export function createSceneAudio(scene: Phaser.Scene): ArenaAudio | undefined {
-  const mgr = scene.sound as unknown as { context?: HeldContext };
+  const mgr = scene.sound as unknown as HeldManager;
   const arena = createArenaAudio({
     ctx: mgr.context,
     buffer: (id): unknown => scene.cache.audio.get(`snd:${id}`) as unknown,
     gestures: counted(window),
     storage: safeLocalStorage(),
   });
-  return arena && mgr.context ? holdWhenShownUnfocused(holdUntilFocus(arena, mgr.context), mgr.context) : arena;
+  return arena && mgr.context ? holdWhenShownUnfocused(holdUntilFocus(arena, mgr.context, mgr), mgr.context) : arena;
 }
 
 type HeldContext = AudioContextLike & { suspend?(): Promise<void> };
+/** Phaser's sound manager: unless `gameLostFocus`, it resumes a suspended context on every game step. */
+type HeldManager = { context?: HeldContext; gameLostFocus?: boolean };
 
 /**
  * Phaser holds the sound on blur, but a fight that opens in a window already out of focus (an online match found, a
- * rematch) gets no blur: hold it here until the focus comes.
+ * rematch) gets no blur: hold it here until the focus comes, and tell Phaser so its game steps leave it held.
  */
-function holdUntilFocus(arena: ArenaAudio, ctx: HeldContext): ArenaAudio {
+function holdUntilFocus(arena: ArenaAudio, ctx: HeldContext, mgr: HeldManager): ArenaAudio {
   if (typeof document === 'undefined' || document.hasFocus()) return arena;
   const target = counted(window);
   let listening = true;
@@ -58,9 +60,11 @@ function holdUntilFocus(arena: ArenaAudio, ctx: HeldContext): ArenaAudio {
   };
   const release = (): void => {
     off();
+    mgr.gameLostFocus = false;
     void ctx.resume().catch(() => undefined); // refused without a gesture: the next one unlocks
   };
   target.addEventListener('focus', release);
+  mgr.gameLostFocus = true;
   void ctx.suspend?.().catch(() => undefined);
   return { audio: arena.audio, dispose: () => { off(); arena.dispose(); } };
 }
