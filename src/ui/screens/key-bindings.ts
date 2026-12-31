@@ -209,6 +209,19 @@ function offerMove(s: Session, e: KeyboardEvent, withAction: GameAction, id: str
   move.focus();
 }
 
+/**
+ * Firefox clicks on Space's keyup whatever became of the keydown, and the focus moves on the keydown: the release must not
+ * press the button that now has it (the capture again, or "Move Space to ..." before the player chose it).
+ */
+function cancelSpaceRelease(): void {
+  const onUp = (e: KeyboardEvent): void => {
+    if (e.code !== 'Space') return;
+    e.preventDefault();
+    window.removeEventListener('keyup', onUp, true);
+  };
+  window.addEventListener('keyup', onUp, true);
+}
+
 function captureKey(s: Session, e: KeyboardEvent, id: string): void {
   // Tab leaves capture mode and moves focus on as usual, so the capture is never a keyboard trap.
   if (e.code === 'Tab') {
@@ -221,6 +234,7 @@ function captureKey(s: Session, e: KeyboardEvent, id: string): void {
   e.preventDefault();
   e.stopPropagation();
   if (e.repeat || s.capture === null) return;
+  if (e.code === 'Space') cancelSpaceRelease();
   if (e.code === 'Escape') {
     s.status.textContent = CANCELLED;
     s.finish(id);
