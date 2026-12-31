@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { applyMatchResult, newEmptyState, objectivesMet, seedSfc32, type ResultSave, type SaveV2 } from '@core/index';
-import { toCoreSetup } from '../../app/flow-helpers';
-import { createLocalSaveStore } from './local-save-store';
-import { SAVE_KEY, createMemoryStorage } from './save-store';
+import { toCoreSetup } from './flow-helpers';
+import { createLocalSaveStore } from '../platform/storage/local-save-store';
+import { SAVE_KEY, createMemoryStorage } from '../platform/storage/save-store';
 
 const withXp = (...xp: number[]): SaveV2 => ({
   ...newEmptyState(),

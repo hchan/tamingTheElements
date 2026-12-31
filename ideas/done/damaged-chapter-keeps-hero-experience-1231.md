@@ -17,7 +17,7 @@ hero with 60 experience down to 5, and the Objectives screen never offered the n
 ## Files
 
 - `src/game/platform/storage/repair-save.ts`
-- `src/game/platform/storage/repair-chapter.test.ts`
+- `src/game/app/repair-chapter.test.ts`
 - `src/game/platform/storage/repair-save.test.ts`
 
 ## Outcome
@@ -26,6 +26,6 @@ A damaged chapter is now put back to the first chapter whose experience limit ho
 completed game, 0 only when no hero is left). The real chapter cannot be known, so a player may have a chapter to play again,
 but keeps all experience.
 
-Test: `src/game/platform/storage/repair-chapter.test.ts`.
+Test: `src/game/app/repair-chapter.test.ts`.
 
 A save already repaired to chapter 0 by the old code is not changed: it reads as a good save.
