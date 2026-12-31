@@ -11,6 +11,8 @@ export interface GuardedGame {
   /** Set by `destroy` until the next frame runs the teardown (not in Phaser's typings, hence optional). */
   readonly pendingDestroy?: boolean;
   readonly canvas: HTMLCanvasElement | null;
+  /** Phaser notes a lost context here from the moment the renderer exists. */
+  readonly renderer?: object | null;
   readonly events: { once(event: string, fn: () => void): unknown; emit(event: string): unknown };
   readonly loop: { stop(): unknown };
   destroy(removeCanvas: boolean): void;
@@ -177,6 +179,7 @@ export function guardGame(game: GuardedGame, host: HTMLElement, opts: GuardOptio
   game.events.once('ready', () => {
     game.canvas?.addEventListener('webglcontextlost', onLost);
     game.canvas?.addEventListener('webglcontextrestored', dropNotice);
+    if ((game.renderer as { readonly contextLost?: boolean } | null | undefined)?.contextLost === true) onLost(); // lost before we were listening
   });
   game.events.once('destroy', () => {
     gone = true;
