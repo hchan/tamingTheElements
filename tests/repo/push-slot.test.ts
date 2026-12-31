@@ -37,7 +37,7 @@ const nightly = (red = false): NightlyStatus => {
 };
 
 interface Call { cmd: string[]; cwd: string }
-interface Opts { pushCode?: number; lock?: boolean; waited?: number[]; precheckAppearsAfterWait?: boolean; shaOnOrigin?: boolean }
+interface Opts { pushCode?: number; lock?: boolean; waited?: number[]; precheckAppearsAfterWait?: boolean; shaOnOrigin?: boolean; nothingAhead?: boolean }
 function mk(calls: Call[], o: Opts = {}, st: NightlyStatus | undefined = nightly()): SlotDeps {
   const t = { v: NOW };
   const push: PushDeps = {
@@ -50,7 +50,7 @@ function mk(calls: Call[], o: Opts = {}, st: NightlyStatus | undefined = nightly
       if (cmd === 'git' && a[0] === 'merge-base') return ok('', (a[2] === SHA || a[2] === OLD) && a[3] === 'origin/main' && o.shaOnOrigin !== true ? 1 : 0);
       if (cmd === 'git' && a[0] === 'rev-parse') return ok('', 1);
       if (cmd === 'git' && a[0] === 'push') return ok('', o.pushCode ?? 0);
-      if (cmd === 'git' && a[0] === 'rev-list') return ok('2\n');
+      if (cmd === 'git' && a[0] === 'rev-list') return ok(o.nothingAhead ? '0\n' : '2\n');
       return ok();
     },
   };
@@ -165,6 +165,19 @@ describe('pushSlot 23', () => {
     expect(gh(calls)).toBe(0);
     expect(forced(calls)).toBe(false);
     expect(readPushStatus(dir)?.blockers.join(' ')).toContain('not forced');
+  });
+});
+
+describe('nothing ahead of origin', () => {
+  it('finishes at once in every slot: no wait, no push, no Pages, no blocker', () => {
+    for (const slot of ['23', '02', '05'] as const) {
+      const calls: Call[] = [];
+      const waited: number[] = [];
+      pushSlot(mk(calls, { nothingAhead: true, waited }), slot, NOW);
+      expect(waited).toEqual([]);
+      expect(pushes(calls)).toBe(0); expect(gh(calls)).toBe(0);
+      expect(readPushStatus(dir)).toMatchObject({ pushed: true, blockers: [], slot });
+    }
   });
 });
 

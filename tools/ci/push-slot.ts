@@ -210,6 +210,13 @@ function attempt23(d: SlotDeps, waitNote: string): number {
   return 0;
 }
 
+/** origin/main already contains local main. Any git failure answers false, so the normal path (and its blockers) still runs. */
+function nothingAhead(p: PushDeps): boolean {
+  p.run('git', ['fetch', 'origin', 'main'], p.repo, p.env);
+  const r = p.run('git', ['rev-list', '--count', 'origin/main..refs/heads/main'], p.repo, p.env);
+  return r.code === 0 && r.stdout.trim() === '0';
+}
+
 /** One push attempt for `slot`. Returns 0 (the outcome is in the slot-tagged status and ledger row). */
 export function pushSlot(d: SlotDeps, slot: PushSlot, startMs: number): number {
   const rc = pushSlotInner(d, slot, startMs);
@@ -219,6 +226,12 @@ export function pushSlot(d: SlotDeps, slot: PushSlot, startMs: number): number {
 
 function pushSlotInner(d: SlotDeps, slot: PushSlot, startMs: number): number {
   const p = d.push;
+  // Nothing to push: do not wait up to 100 min for a precheck (none is written when tonight's full run is skipped as already tested).
+  if (!d.lockLive() && nothingAhead(p)) {
+    const sha = p.run('git', ['rev-parse', 'origin/main'], p.repo, p.env).stdout.trim();
+    record(p, slot, 'green', sha, true, []);
+    return 0;
+  }
   // A PC-green candidate ends the wait too: waiting for a precheck that the PC freeze never produces cost the 23:00 slot.
   const precheckDone = (): boolean => precheckIsTonight(readPrecheckOnly(p.statusDir), p.now().getTime()) || precheckCorrupt(p.statusDir) !== undefined || (slot === '23' && 'sha' in pick23(p));
   const t0 = p.now().getTime();
