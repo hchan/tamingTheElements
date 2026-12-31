@@ -83,6 +83,7 @@
     "queue:chain": "tsx tools/ci/auto-queue-chain.ts",
     "push:nudge": "tsx tools/ci/push-nudge.ts",
     "ci:local": "tsx tools/ci/local-ci.ts",
+    "check": "tsx tools/ci/local-ci.ts --fast",
     "e2e:durations": "tsx tools/ci/e2e-durations.ts",
     "builder:result": "tsx tools/ci/builder-result.ts",
     "gate:commit": "tsx tools/ci/cpu-slot.ts -- tsx tools/ci/gate.ts commit",

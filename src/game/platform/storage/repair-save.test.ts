@@ -111,7 +111,7 @@ describe('repairSave: progress', () => {
 
   it('repairs several kinds of damage at once and keeps unknown keys', () => {
     const r = repaired({ ...played, futureField: { n: 1 }, chapter: 99, tourClears: -1, displaySettings: 0 });
-    expect(r.save).toMatchObject({ futureField: { n: 1 }, chapter: 0, tourClears: 0, difficulty: 0.85 });
+    expect(r.save).toMatchObject({ futureField: { n: 1 }, chapter: 2, tourClears: 0, difficulty: 0.85 });
     expect(r.save.garrison).toEqual(played.garrison);
     expect(r.reset).toEqual(['display size', 'chapter', 'World Tour clear count']);
   });

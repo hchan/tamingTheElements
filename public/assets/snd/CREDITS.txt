@@ -1,0 +1,2 @@
+The sounds in this folder are original. They are synthesised from scratch (oscillators, noise, filters,
+envelopes) by tools/assets/sound-gen/generate.ts, with no third-party material.

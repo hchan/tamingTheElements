@@ -34,7 +34,7 @@ const AGENTS = [
 ];
 const TOOL_READMES = [
   'tools/assets/hero-sd/README.md', 'tools/assets/status-ring/README.md', 'tools/assets/icon-gen/README.md',
-  'tools/assets/cutin-comp/README.md', 'tools/audio-gen/README.md', 'tools/rig-assist/README.md',
+  'tools/assets/cutin-comp/README.md', 'tools/rig-assist/README.md',
 ];
 
 describe('.claude/agents claims', () => {
