@@ -16,6 +16,7 @@ Start with [README.md](README.md), then [docs/REPO-MAP.md](docs/REPO-MAP.md) (a 
 
 ## Rules
 
+- **Solo-owner mode (owner, 2026-12-31; overrides anything below or in `.claude/rules/` about agent pools, push slots, scheduled jobs or pushing without asking):** one owner working with Claude. No agent pool and no self-started recurring work. Commit small changes when the work is done; **ask before every push**. The coordinator and multiplayer loop rules are dormant.
 - **Trunk-based** ([docs/BRANCHING.md](docs/BRANCHING.md)): `main` is always green by the local gate; Pages is rebuilt and deployed by GitHub Actions once a day (cron), on manual `workflow_dispatch`, or by the 23:00, 02:00 or 05:00 push slot dispatching it after a successful push, never on push itself (owner, 2026-11-17; dispatch added 2026-11-22, the repo is public so minutes are free). Small branches or small commits, one
   work package each, `git merge --no-ff` with subject `Merge <what> (<WP id>)`. Re-run the gate after every merge (conflict
   markers and silent collateral deletions have slipped through merges before; `git grep -nE '^(<<<<<<<|>>>>>>>) '`).

@@ -4,6 +4,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Version-update pull requests are off (owner, 2026-12-31); security updates still open.
+    open-pull-requests-limit: 0
     groups:
       npm-minor-patch:
         update-types: [minor, patch]
@@ -11,6 +13,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Version-update pull requests are off (owner, 2026-12-31); security updates still open.
+    open-pull-requests-limit: 0
     groups:
       actions:
         patterns: ["*"]
