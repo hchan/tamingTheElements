@@ -1,6 +1,7 @@
 # Historical findings only (one old commit that imported legacy .svn metadata; plaintext credentials
 # from the legacy login config live in git history). Fingerprints only, no secret values.
-# See SECURITY.md. Do NOT add entries for new findings: rotate/remove them instead.
+# See SECURITY.md. Do NOT add entries for a real
+# finding: rotate/remove it instead. Confirmed false positives below are exact fingerprints.
 9fdf7febaccbf1b6af0406738470de5b3b1b05cb:.svn/pristine/03/03dccb7aab58d962aac37d8a8e5bbed0c1b8a98b.svn-base:generic-api-key:140
 9fdf7febaccbf1b6af0406738470de5b3b1b05cb:.svn/pristine/03/03dccb7aab58d962aac37d8a8e5bbed0c1b8a98b.svn-base:generic-api-key:175
 9fdf7febaccbf1b6af0406738470de5b3b1b05cb:.svn/pristine/03/03dccb7aab58d962aac37d8a8e5bbed0c1b8a98b.svn-base:generic-api-key:195
@@ -41,3 +42,39 @@
 9fdf7febaccbf1b6af0406738470de5b3b1b05cb:.svn/pristine/fd/fdf5516398a87c556128dfe8cf9998802cc6a4f5.svn-base:generic-api-key:636
 9fdf7febaccbf1b6af0406738470de5b3b1b05cb:.svn/pristine/fd/fdf5516398a87c556128dfe8cf9998802cc6a4f5.svn-base:generic-api-key:665
 9fdf7febaccbf1b6af0406738470de5b3b1b05cb:.svn/pristine/ff/ff10659cc6a7fe9286ce708b97053a5c93e337f2.svn-base:generic-api-key:28
+
+# False positive: Dummy job tokens in the e2e router tests (fixed fake string, no real service).
+5780fada24e4fdac0f123d96010fa39316fbef68:tests/repo/e2e-route-ran-on-reused-job.test.ts:generic-api-key:9
+db1c28ff7467944e58f4bbd705eedfc0a147cbde:tests/repo/e2e-route-fresh-job-id.test.ts:generic-api-key:11
+1c59bb6e40bf253091ae45cf229754f32ec6039f:tests/repo/e2e-router-ssh-connect-retry.test.ts:generic-api-key:57
+a13091f981a9f3510477eecefd1ef9745f564fe6:tests/repo/e2e-route-queue-short.test.ts:generic-api-key:9
+2cdf9ed6f9b8ec46c5d6f23edf0958e618188465:tests/repo/e2e-route-queue-short-default.test.ts:generic-api-key:9
+ba1a5f239a3aa73de172faa7796b60c3d7879123:tests/repo/e2e-route-queue-short.test.ts:generic-api-key:9
+9079fca3d1e5d728f0918580b302556f67aa7ed1:tests/repo/e2e-route-queue-short.test.ts:generic-api-key:9
+5263c179d2f74722b4cc61082ed893e904ea20ef:tests/repo/e2e-route-queue-short.test.ts:generic-api-key:29
+bfd9018dd73016acd21c5ac914de32865f6d765b:tests/repo/e2e-route-queue.test.ts:generic-api-key:31
+9ae17d761f1033b36c4a3c718420829bf040ab84:tests/repo/e2e-route.test.ts:generic-api-key:461
+tests/repo/e2e-route-ran-on-reused-job.test.ts:generic-api-key:9
+tests/repo/e2e-route-fresh-job-id.test.ts:generic-api-key:11
+tests/repo/e2e-route-queue-short-default.test.ts:generic-api-key:9
+tests/repo/e2e-router-ssh-connect-retry.test.ts:generic-api-key:57
+tests/repo/e2e-route-queue.test.ts:generic-api-key:31
+tests/repo/e2e-route-queue-short.test.ts:generic-api-key:9
+
+# False positive: Announcer message key in an a11y test (an event name, not a credential).
+196199d1d3739db8a88395fa4cb87bf9c05b5d98:src/game/a11y/announcer-gaps.test.ts:generic-api-key:37
+42dfe9e543881f03c28e17f9c4c4a8a65300da41:src/game/a11y/announcer-gaps.test.ts:generic-api-key:37
+src/game/a11y/announcer-gaps.test.ts:generic-api-key:37
+
+# False positive: Sentinel string a test uses to prove secrets are not echoed.
+86132ff1627b73acb68b3fe402aa0e5f1832b314:tests/repo/nightly-fix-claude-auth.test.ts:generic-api-key:62
+tests/repo/nightly-fix-claude-auth.test.ts:generic-api-key:62
+
+# False positive: Idea slugs in a blocked-by line.
+8f2903d747751709902e4f5d1ed2ba6ce1787442:ideas/brainstorm/board-menu-go-live-1224.md:generic-api-key:7
+ideas/done/board-menu-go-live-1224.md:generic-api-key:7
+
+# False positive: theme_token in saved third-party licence pages (that site's anonymous page token, not ours).
+c6cd116a67652687ee68b1c8914d1bca86f8eaee:imgWorkArea/third-party/bjerk-painterly-spell-icons/evidence/licence-page-part2.html:generic-api-key:87
+c6cd116a67652687ee68b1c8914d1bca86f8eaee:imgWorkArea/third-party/bjerk-painterly-spell-icons/evidence/licence-page-part3.html:generic-api-key:87
+c6cd116a67652687ee68b1c8914d1bca86f8eaee:imgWorkArea/third-party/bjerk-painterly-spell-icons/evidence/licence-page-part1.html:generic-api-key:87
