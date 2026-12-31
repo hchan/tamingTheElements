@@ -56,6 +56,8 @@ describe('nightly submit target', () => {
   let dir: string;
   let calls: string[][];
   let gitDir: string;
+  // Local 22:15: just before the nightly window in every time zone (CI runs in UTC, where 23:00Z is inside it).
+  const EVENING = new Date(2026, 10, 30, 22, 15);
   const ok = (stdout = '', stderr = ''): RunResult => ({ code: 0, stdout, stderr });
   const fakeRun = (cmd: string, args: readonly string[]): RunResult => {
     calls.push([cmd, ...args]);
@@ -65,8 +67,8 @@ describe('nightly submit target', () => {
     if (cmd === 'corepack') return ok('detached: pnpm e2e:remote -- --pc-attach raw-9 | --pc-cancel raw-9\n', 'queued raw-9 in cpu-full\n');
     return ok();
   };
-  const deps = (env: Record<string, string> = {}): Deps => ({ env, repo: join(dir, 'repo'), statusDir: gitDir, now: () => new Date('2026-11-30T23:00:00Z'), run: (c, a) => fakeRun(c, a), out: () => undefined, err: () => undefined });
-  const gate = (): void => { writeFileSync(join(gitDir, 'pc-gate-status.json'), JSON.stringify({ state: 'pass', sha: GREEN, lastGreenSha: GREEN, updatedAt: '2026-11-30T20:00:00Z' })); };
+  const deps = (env: Record<string, string> = {}): Deps => ({ env, repo: join(dir, 'repo'), statusDir: gitDir, now: () => EVENING, run: (c, a) => fakeRun(c, a), out: () => undefined, err: () => undefined });
+  const gate = (): void => { writeFileSync(join(gitDir, 'pc-gate-status.json'), JSON.stringify({ state: 'pass', sha: GREEN, lastGreenSha: GREEN, updatedAt: new Date(EVENING.getTime() - 3 * 3_600_000).toISOString() })); };
   const prevNight = (sha: string, state = 'pass'): void => { writeFileSync(join(gitDir, 'nightly-status.json'), JSON.stringify({ schema: 1, state, sha, rawId: 'raw-1', startedAt: '2026-11-29T23:00:00Z', finishedAt: '2026-11-30T01:00:00Z', exit: 0, ranOn: 'pc', failed: [], flaky: [], unrecorded: [], reason: '' })); };
   const checkedOut = (): string[] => calls.filter((c) => c[0] === 'git' && (c[1] === 'worktree' || c[1] === 'checkout')).map((c) => c[c.length - 1] ?? '');
   const prechecked = (): boolean => calls.some((c) => c.includes('gate:commit'));
@@ -105,7 +107,7 @@ describe('nightly submit target', () => {
     expect(calls.some((c) => c[0] === 'corepack')).toBe(false);
     const rows = readLedger(join(gitDir, LEDGER_FILE));
     expect(rows).toMatchObject([{ kind: 'e2e-nightly', sha: GREEN, skipped: true, next: 'none' }]);
-    expect(overdueLines({ nowMs: Date.parse('2026-12-01T07:00:00Z'), runs: rows }).join('\n')).not.toContain('nightly e2e has no record');
+    expect(overdueLines({ nowMs: new Date(2026, 11, 1, 7, 0).getTime(), runs: rows }).join('\n')).not.toContain('nightly e2e has no record');
     // the previous result stays the one the 02:00 push reads
     expect((JSON.parse(readFileSync(join(gitDir, 'nightly-status.json'), 'utf8')) as { state: string }).state).toBe('pass');
   });
