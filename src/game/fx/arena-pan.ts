@@ -148,7 +148,15 @@ export function mountArenaPan(scene: Phaser.Scene, view: RenderView, alpha: () =
   let lastRound = 0;
   limitShake(scene.cameras.main, arcadePlayfield().w);
   const update = (_time: number, delta: number): void => {
-    if (s.hold) return;
+    if (s.hold) {
+      // The super owns the camera, but a window widened meanwhile must not show past the walls (the next free frame still snaps).
+      const wide = viewWidth(scene);
+      if (wide !== lastW) {
+        s.zoom = Math.max(zoomFloor(arcadePlayfield().w, wide), s.zoom);
+        s.centerX = clampCenter(s.centerX, s.zoom, arcadePlayfield().w, wide);
+      }
+      return;
+    }
     mid.n1 = mid.n2 = 0;
     mid.reach = 40;
     mid.lo = Infinity;
