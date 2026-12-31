@@ -33,7 +33,8 @@ Known and left on purpose:
 
 - The older story mode keeps some legacy bugs that Versus fixes ([known bugs](docs/legacy/KNOWN-BUGS.md)).
 - Phones are not supported.
-- Online play needs a build with a relay address (`VITE_ONLINE_URL`).
+- The live site has Online while its hosted relay runs; other builds need a relay address at build time
+  (`VITE_ONLINE_URL`).
 - The playtest sign-off of the legacy parity checklist was never recorded ([docs/PARITY.md](docs/PARITY.md)).
 - Old credentials remain in git history; changing them is the owner's task ([SECURITY.md](SECURITY.md)).
 
@@ -60,13 +61,15 @@ corepack pnpm preview  # serve the production build until Ctrl-C
 To test:
 
 ```sh
-corepack pnpm gate:commit                                       # types, unit tests, build, lint of your changes; no browser
+corepack pnpm check                                             # the maintainer's default check; no browser
+corepack pnpm gate:commit                                       # the automation's gate; no browser
 corepack pnpm exec playwright install chromium firefox webkit   # once (on Linux add --with-deps)
 corepack pnpm e2e                                               # Playwright, long; e2e -- <spec> runs one file
 corepack pnpm test:browser                                      # same sim hashes in three browser engines
 ```
 
-`gate:commit` lints only the files that differ from `main`, so on an untouched clone it lints nothing
+`check` (`ci:local --fast`) runs lint, typecheck, dependency rules, the core, repo, DOM and legacy tests, the build
+and `size:check`. `gate:commit` is what the scheduled jobs run; it lints only the files that differ from `main`, so on an untouched clone it lints nothing
 (`corepack pnpm gate:commit --full` lints everything). On a busy machine it can stop with exit 75 and
 `command NOT run`: `TTE_CPU_LOAD_WAIT=1` waits a few minutes first, `TTE_CPU_SLOTS=0` runs it regardless.
 
@@ -100,15 +103,16 @@ Run as `pnpm <name>` (or `corepack pnpm <name>`).
 | `test:browser` | Vitest `browser` project: cross-engine determinism check (runs via `tools/ci/browser-slot.ts`) |
 | `e2e` | Playwright end-to-end tests through the router `tools/ci/e2e-route.ts run`: runs locally when no PC remote is configured; with one, PC only, never falling back to the Mac unless `TTE_ALLOW_MAC_E2E=1` |
 | `e2e:pages` | The router's `pages` step: Playwright smoke test of the build served under the Pages subpath |
+| `check` | The maintainer's default check (`ci:local --fast`, no browser) |
 | `gate:fast` | Per-merge check (changed-file lint, typecheck, depcruise, dom, affected tests); see [docs/TESTING.md](docs/TESTING.md) |
-| `gate:commit` | Full local gate before a push (risky changes, hourly PC run); see [docs/TESTING.md](docs/TESTING.md) |
+| `gate:commit` | The automation's gate (risky changes, hourly PC run); see [docs/TESTING.md](docs/TESTING.md) |
 | `depcruise` | dependency-cruiser layer boundaries for `src/` |
 | `golden:record` | Re-record the golden replay after an intended sim change |
 | `sim:match` | Headless AI-vs-AI matches for balance work |
 | `sim:net` | Headless networked bot match over the fake lockstep link ([docs/NETCODE.md](docs/NETCODE.md)) |
 | `fun:report` | Fun metrics of Arcade matches (round length, combos, race win rates); report only, see [docs/BALANCE.md](docs/BALANCE.md) |
 | `balance:compare` / `balance:record` | Diff or re-record the balance baselines in `tests/fixtures/balance` (`--ruleset arcade`, `--team-size 2`) |
-| `assets:build` | Copy manifest images and sounds from the restored legacy tree (`oracle:restore`) into `public/` |
+| `assets:build` | Copy manifest images from the restored legacy tree (`oracle:restore`) into `public/`; sounds come from `tools/assets/sound-gen/` |
 | `docs:gen` | Regenerate the generated tables in `docs/GAME-DESIGN.md` |
 | `format` | Placeholder, exits 1 ("not yet") |
 
