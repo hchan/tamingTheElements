@@ -22,6 +22,7 @@ for (const size of [{ w: 1280, h: 720 }, { w: 1920, h: 1080 }]) {
     test.use({ viewport: { width: size.w, height: size.h } });
 
     test('name cards fill the intro, clear before FIGHT!, and the K.O. banner is big', async ({ page }, info) => {
+      test.slow(); // about 30 s alone; hit the 60 s limit in the long rest run (2026-12-31)
       const errors = collectErrors(page);
       await versus(page);
       await step(page, 30);
