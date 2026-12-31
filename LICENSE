@@ -16,6 +16,7 @@ licence:
 - game-icons.net glyphs "Triple scratches" by Lorc and "Deer Track" by
   Delapouite, CC BY 3.0, adapted.
   See public/assets/img/hud/ability-icons-ai/CREDITS.txt.
-- Phaser (MIT), Valibot (MIT) and idb (ISC), used as libraries.
+- Phaser (MIT), eventemitter3 (MIT, bundled inside Phaser), Valibot (MIT) and
+  idb (ISC), used as libraries.
 
 CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
