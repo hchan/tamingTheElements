@@ -1,5 +1,6 @@
 import { SNAG_RANGE_PX, SNAG_WIDTH_PX, SUPER_CHORD_TICKS, SUPER_COST } from '../../data/arcade';
 import { SUPER_BURST, SUPER_QUAKE_RING_PX, SUPER_SPECS, SuperShape, quakeRingSide } from '../../data/arcade-supers';
+import type { Aabb } from '../../math/aabb';
 import { Cmd, type Command } from '../../sim/commands';
 import type { ArcadeView, FighterView, ObservationView, RockView } from '../agent';
 
@@ -126,7 +127,7 @@ export const stepOf = (cmd: Command): readonly [number, number] => [
 ];
 
 /** The first rock on the straight line between the two centres (sampled at LINE_SAMPLES + 1 points), or undefined. */
-export function rockOnLine(self: FighterView, opp: FighterView, rocks: readonly RockView[]): RockView | undefined {
+export function rockOnLine(self: Aabb, opp: Aabb, rocks: readonly RockView[]): RockView | undefined {
   const cx = self.x + self.w / 2;
   const cy = self.y + self.h / 2;
   const dx = opp.x + opp.w / 2 - cx;

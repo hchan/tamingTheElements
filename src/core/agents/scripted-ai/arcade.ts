@@ -25,7 +25,7 @@ import { devilPlantWanted } from './arcade-devil';
 import { minionHpAtFloor, minionPlantWanted } from './arcade-minion';
 import { benchHeal, elemental, cleanse, kitUse } from './arcade-kit';
 import { FRESH, Mem, type Memory } from './arcade-memory';
-import { snagApart, standStillFixes, withBuffWalk, type StandStillFixes } from './arcade-stand-still';
+import { buffDetour, snagApart, standStillFixes, withBuffWalk, type StandStillFixes } from './arcade-stand-still';
 import { clinchStrike, closeForShot, dropMisses, lineStep, sharperFixes, type SharperFixes } from './arcade-sharper';
 import { firstMove } from './arcade-first-move';
 import { gemWalk } from './arcade-gems';
@@ -162,7 +162,11 @@ export class ArcadeTactics {
   private applyInner(view: ObservationView, given: Command, shot: Command): Command {
     const a = view.arcade;
     if (a === undefined) return given;
-    const base = this.fixes.buffWalk && view.self !== undefined && view.opponent !== undefined ? withBuffWalk(a.selfHero, view.self, view.opponent, given) : given;
+    // A press that cannot hit is dropped before the buff walk looks for one; with no step to add, the command stays as given.
+    const live = dropMisses(view, a, given, this.mem[Mem.hpChangeAt], this.sharper.strikeReach, this.sharper.shotReach);
+    const walked = this.fixes.buffWalk && view.self !== undefined && view.opponent !== undefined ? withBuffWalk(a.selfHero, view.self, view.opponent, live, a.rocks) : live;
+    const base = walked !== live ? walked : given;
+    const detour = walked !== live && view.self !== undefined && view.opponent !== undefined && buffDetour(a.selfHero, view.self, view.opponent, a.rocks);
     // Easy opening grace (SIM_VERSION 97): starts on each round's first fight tick, ends early when the AI hero is hit.
     if (a.phase !== RoundPhase.fight) this.mem[Mem.openAt] = view.tick + 1;
     else if (view.self !== undefined && view.self.hp < this.mem[Mem.lastHp]) this.mem[Mem.openAt] = -1000;
@@ -171,7 +175,7 @@ export class ArcadeTactics {
     const cmd = avoidTraps(this.level, this.mem, view, a, on.firstMove ? firstMove(this.level, view, a, kitted) : kitted);
     const out = avoidChord(a, a.rocks.length === 0 || view.self === undefined || view.opponent === undefined ? cmd : this.slide(view.tick, view.self, view.opponent, a.rocks, cmd, a.partnerPm >= 0));
     const quietSince = this.mem[Mem.hpChangeAt];
-    let walk = zone(this.level, this.mem, view, a, out);
+    let walk = detour ? out : zone(this.level, this.mem, view, a, out); // the zoning would undo a walk round a rock
     if (on.shotReach) walk = closeForShot(this.level, quietSince, view, a, out, walk);
     if (on.lineStep) walk = lineStep(this.level, quietSince, view, a, walk);
     const held = wallHoldStep(this.level, this.mem, view, a, footsies(this.level, this.mem, view, a, walk, this.hardMoveOff), this.hardMoveOff, this.fixes.wallReach);
