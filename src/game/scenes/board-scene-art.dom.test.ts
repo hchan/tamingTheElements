@@ -100,12 +100,12 @@ describe('Board scene art', () => {
     scene.update(16);
     gfx.clear.mockClear();
     over.clear.mockClear();
-    over.fillCircle.mockClear();
     over.strokeRect.mockClear();
+    over.strokeEllipse.mockClear();
     scene.resolveFight(true);
     expect(gfx.clear).toHaveBeenCalledTimes(1);
     expect(over.clear).toHaveBeenCalledTimes(1);
-    expect(over.fillCircle).not.toHaveBeenCalled();
+    expect(over.strokeEllipse).not.toHaveBeenCalled(); // the contest badge; hero element marks stay
     expect(over.strokeRect).not.toHaveBeenCalled();
   });
 });

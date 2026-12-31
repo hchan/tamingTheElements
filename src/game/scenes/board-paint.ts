@@ -237,8 +237,17 @@ export function paintItems(g: Graphics, items: readonly DrawItem[], selected = -
   for (const it of items) if (it.kind === 'cursor') paintCursor(g, it, u);
 }
 
-/** The marks that sit above tokens and cursor, in their own Graphics (cleared first): the picked square and each contest badge. */
-export function paintOverlay(g: Graphics, items: readonly DrawItem[], selected = -1): void {
+/** The hero's element silhouette on an ink disc at the token's lower right, over the portrait. */
+function paintHeroMark(g: Graphics, l: PieceLabel): void {
+  const cx = l.cx + l.size * 0.36;
+  const cy = l.cy + l.size * 0.36;
+  g.fillStyle(INK, 1);
+  g.fillCircle(cx, cy, l.size * 0.18);
+  drawMark(g, l.element, cx, cy, l.size * 0.12, BONE, 1);
+}
+
+/** The marks that sit above tokens and cursor, in their own Graphics (cleared first): each hero's element, the picked square and each contest badge. */
+export function paintOverlay(g: Graphics, items: readonly DrawItem[], selected = -1, labels: readonly PieceLabel[] = []): void {
   g.clear();
   const u = unit(items);
   const taken = squares(items, 'piece');
@@ -246,6 +255,7 @@ export function paintOverlay(g: Graphics, items: readonly DrawItem[], selected =
     if (it.kind === 'piece' && it.pieceId === selected) paintSelection(g, it, u);
     else if (it.kind === 'target' && taken.has(at(it))) paintContest(g, it, u);
   }
+  for (const l of labels) paintHeroMark(g, l);
 }
 
 /** Pooled token faces and fallback letters: objects are made once and reused each frame; extras are hidden until `destroy`. */
