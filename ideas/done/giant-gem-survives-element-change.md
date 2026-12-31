@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-30
 priority: low
 ---
@@ -16,3 +16,7 @@ If the arena changes element while the Giant gem is active, the fire hero stays 
 - Smallest change (estimate): in the gem tick (`arcade/gems.ts`), call `endGemBuff` for a team with a grown fighter when the stage is not fire; about 3 lines plus a test. This forfeits the rest of the buff, also if fire returns. Shrinking and regrowing instead keeps it, but needs the grown hero remembered and a wall clamp on regrow (about 15-25 lines).
 - Impact (estimate, goldens and baselines not run): SIM_VERSION 193 to 194, no state layout change. Hashes should change only for Arcade matches with a stage swap during Giant; check goldens and balance baselines for that.
 - Recommendation: fix with the 3-line version once the balance recordings have finished.
+
+## Outcome
+
+Closed without a fix on 2026-12-30 (coordinator decision, delegated by the owner). It is rare, lasts at most 12 s, and fixing it changes the sim, which would need new balance baselines the day before the year-end wrap-up. Reopen with the 3-line change above if sim work resumes.
