@@ -146,7 +146,7 @@ export async function boardArenaLaunch(
 
 /** Plays the contest in the Arena of the Board's own game: the Board shows its split flash, sleeps under the fight and wakes with the result. */
 export function arenaFightRunner(board: Phaser.Scene): BoardFightRunner {
-  return async (req, attackerSide, decided) => {
+  const fight: BoardFightRunner = async (req, attackerSide, decided) => {
     let report: (result: BoardFightResult) => void = () => undefined;
     const result = new Promise<BoardFightResult>((resolve) => { report = resolve; });
     const launch = await boardArenaLaunch(req, attackerSide, getUiFlags(window.location.search), (r) => {
@@ -168,6 +168,16 @@ export function arenaFightRunner(board: Phaser.Scene): BoardFightRunner {
       board.scene.add(key, Used);
     }
     return fought;
+  };
+  // The Board's Back to menu link (board-open.ts) is off the screen for the whole contest: a click must not throw the fight away.
+  return async (...contest) => {
+    const back = document.querySelector<HTMLElement>('[data-board-back]');
+    if (back) back.hidden = true;
+    try {
+      return await fight(...contest);
+    } finally {
+      if (back) back.hidden = false;
+    }
   };
 }
 
