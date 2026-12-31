@@ -163,7 +163,7 @@ function bindChatKeys(view: ChatView, getState: () => QuickState, keys: () => Bi
   const input = (): HTMLInputElement | null => view.root.querySelector<HTMLInputElement>('#chatInput');
   const onDockKey = (e: KeyboardEvent): void => {
     const el = input();
-    if (e.key === 'Enter' && getState() === 'playing' && el !== null && e.target === el && el.value.trim() === '' && !e.isComposing) el.blur();
+    if (e.key === 'Enter' && !e.repeat && getState() === 'playing' && el !== null && e.target === el && el.value.trim() === '' && !e.isComposing) el.blur();
   };
   const onDocKey = (e: KeyboardEvent): void => {
     if (view.root.hidden || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || isTextTarget(e.target)) return;
