@@ -1,3 +1,7 @@
+---
+paths:
+  - ".claude/agent-pool.on"
+---
 # Coordinator loop (pool = cpu slots + 5, owner 2026-12-01 (was 15, 10, 5 before))
 
 Applies to the coordinator session when `.claude/agent-pool.on` is on. Details: [docs/OPTIMISTIC-CI.md](../../docs/OPTIMISTIC-CI.md). The Stop hook `.claude/hooks/stop-agent-pool.sh` is opt-in: it does nothing unless the coordinator session runs `touch .claude/agent-pool.on` (gitignored) or starts with `TTE_AGENT_POOL=1`.

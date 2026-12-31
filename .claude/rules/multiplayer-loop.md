@@ -1,3 +1,7 @@
+---
+paths:
+  - ".claude/agent-pool.on"
+---
 # Multiplayer testing loop (owner, 2026-11-21, permanent)
 
 The owner caught the coordinator sitting idle ("waiting for nothing"), announcing the next step instead of doing it, and stopping while a backlog existed.
