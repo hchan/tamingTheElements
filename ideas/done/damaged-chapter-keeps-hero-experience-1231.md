@@ -19,6 +19,8 @@ hero with 60 experience down to 5, and the Objectives screen never offered the n
 - `src/game/platform/storage/repair-save.ts`
 - `src/game/app/repair-chapter.test.ts`
 - `src/game/platform/storage/repair-save.test.ts`
+- `docs/QA-REGRESSIONS.md`
+- `docs/qa-regressions/2026-12-31-damaged-chapter-cuts-hero-experience.md`
 
 ## Outcome
 
