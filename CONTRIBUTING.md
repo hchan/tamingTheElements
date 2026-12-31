@@ -7,13 +7,16 @@ Workflow details are in [docs/BRANCHING.md](docs/BRANCHING.md): trunk-based, one
 
 1. Branch from current `main`.
 2. Make small commits: imperative subject, blank line, then the body.
-3. Run the checks before asking for review:
+3. Run the checks before asking for review. The maintainer's default check is `pnpm check` (`ci:local --fast`: no
+   browser). `pnpm gate:commit` is the automation's gate (scheduled jobs and risky changes). The full chain, browsers
+   included:
 
    ```sh
    pnpm lint && pnpm typecheck && pnpm depcruise && pnpm test && pnpm exec vitest run --project dom && pnpm test:legacy && pnpm build && pnpm e2e
    ```
 
-   `pnpm size:check` (after `build`) enforces the bundle-size budgets; to raise one deliberately see [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+   `pnpm size:check` (after `build`) checks the structure of `dist/` (lazy Phaser and sim chunks, no test hook); there
+   are no byte budgets, see [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
    Or run `pnpm ci:local` (everything CI runs, with a summary; `--fast` skips browsers). The owner can deploy Pages without
    Actions via `pnpm deploy:pages` ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 
