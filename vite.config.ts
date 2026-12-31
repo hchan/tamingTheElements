@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import { SIM_VERSION } from './src/core/version';
@@ -43,8 +43,27 @@ export function simVersionFile(): Plugin {
   };
 }
 
+/** Vite's licence file lists our direct dependencies only; Phaser's ESM build also inlines its dependency eventemitter3. */
+export function embeddedLicensesFile(): Plugin {
+  return {
+    name: 'tte-embedded-licenses-file',
+    apply: 'build',
+    generateBundle() {
+      // Beside Phaser's real directory, so both pnpm's store and a hoisted node_modules resolve to the copy Phaser uses.
+      const dir = `${realpathSync(src('./node_modules/phaser'))}/../eventemitter3`;
+      const { version } = JSON.parse(readFileSync(`${dir}/package.json`, 'utf8')) as { version: string };
+      const source = [
+        '# Licenses of code bundled inside dependencies',
+        `## eventemitter3 - ${version} (MIT), inside Phaser`,
+        readFileSync(`${dir}/LICENSE`, 'utf8'),
+      ].join('\n\n');
+      this.emitFile({ type: 'asset', fileName: 'third-party-licenses-embedded.md', source });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [simVersionFile()],
+  plugins: [simVersionFile(), embeddedLicensesFile()],
   // Pages serves under /tamingTheElements/ (set VITE_BASE there); everything else is served from the root.
   base: process.env.VITE_BASE ?? '/',
   define: {
