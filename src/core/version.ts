@@ -559,5 +559,9 @@
  *    Re-record reason: earth-stage fights with a run near a rock change on purpose; every golden also changes its version header.
  *    Also 193 (hard-weaker-than-normal-1229): the Hard footsies jitter hold is for melee heroes only. Held to its old step for up to 7 ticks, a Hard ranged hero could neither line up nor leave a shot's line and fired behind itself; lavax won 30 % and zephra 41 % against
  *    their own Normal selves, now 53 and 52 % (32 seeds, sides swapped). Easy and Normal play bit-identically.
+ *
+ * 194: Arcade only (Classic hashes unchanged). Computer opponents no longer stand still or swing at nothing (computer-opponents-stand-still): a press that cannot hit is dropped before the buff walk looks for a step, the walk of a
+ *    buff hero goes round a rock across its line (and then skips the zoning). No state layout change.
+ *    Re-record reason: the computer plays differently, on purpose; goldens where none of these rules acts change only in the simVersion header.
  */
-export const SIM_VERSION = 193;
+export const SIM_VERSION = 194;
