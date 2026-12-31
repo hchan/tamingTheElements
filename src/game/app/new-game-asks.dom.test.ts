@@ -137,6 +137,36 @@ describe('#newGame with a save to lose', () => {
   });
 });
 
+describe('a save imported or started in another tab while the intro plays', () => {
+  const imported = async (): Promise<string> => {
+    await store.save({ ...freshSave(), createdTime: 77, chapter: 5, tourClears: 2 });
+    return storage.getItem(SAVE_KEY) ?? '';
+  };
+
+  it.each([['a save', true], ['no save', false]])('is asked about before it is replaced (%s at first)', async (_name, seeded) => {
+    if (seeded) await seedProgress();
+    await open();
+    if (seeded) await answer('askAction');
+    const other = await imported();
+    await endIntro();
+    expect(dialog()?.textContent).toContain('Start a new save?');
+    expect(storage.getItem(SAVE_KEY)).toBe(other);
+    await answer('askSafe');
+    expect(window.location.hash).toBe('#main');
+    expect(storage.getItem(SAVE_KEY)).toBe(other);
+  });
+
+  it('is replaced once the player says so', async () => {
+    await open();
+    await imported();
+    await endIntro();
+    await answer('askAction');
+    expect(window.location.hash).toBe('#garrison');
+    const r = await store.load();
+    expect(r.ok && r.value.chapter).toBe(1);
+  });
+});
+
 describe('#newGame with no save', () => {
   it('goes straight into the intro', async () => {
     await open();

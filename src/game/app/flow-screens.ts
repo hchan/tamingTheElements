@@ -99,14 +99,19 @@ export function flowScreens(ctx: FlowCtx): ScreenTable {
   };
 }
 
+/** Which game is stored; 0 for none, or one that cannot be read. */
+const gameOf = (r: Awaited<ReturnType<FlowCtx['deps']['store']['load']>> | undefined): number =>
+  r?.ok && r.value.savedAt !== 0 ? (r.value.createdTime ?? 0) : 0;
+
 /**
  * `#newGame` is an address (typed, bookmarked, Back/Forward), and its new save replaces the old one: ask first whenever
  * there is one to lose. A save nothing has written was never stamped, and is empty: a repaired save can have lost only its
  * stamp. One that cannot be read may still be recoverable.
  */
-async function mayReplaceSave(ctx: FlowCtx, left: () => boolean): Promise<boolean> {
+async function mayReplaceSave(ctx: FlowCtx, left: () => boolean, seen: (game: number) => void): Promise<boolean> {
   const r = await ctx.deps.store.load().catch(() => undefined);
   if (left()) return false;
+  seen(gameOf(r));
   if (r?.ok) {
     const { savedAt, chapter, garrison, tourClears } = r.value;
     if (savedAt === 0 && chapter === 0 && garrison.length === 0 && tourClears === 0) return true;
@@ -119,6 +124,9 @@ async function mayReplaceSave(ctx: FlowCtx, left: () => boolean): Promise<boolea
 
 /** Legacy order: the intro chain plays first and the new save is written when it ends or is skipped. */
 function newGameScreen(ctx: FlowCtx): Screen {
+  let asked = 0;
+  const mayStart = (life: { disposed: boolean }): Promise<boolean> =>
+    mayReplaceSave(ctx, () => life.disposed, (game) => { asked = game; });
   return cinematicScreen(ctx, 'New game', (life, node) => {
     const meta = seedSfc32(ctx.deps.now() >>> 0, 'meta');
     const fail = (message: string): void => {
@@ -128,9 +136,14 @@ function newGameScreen(ctx: FlowCtx): Screen {
       if (!life.disposed) showCrashScreen(node, 'Could not start a new game', e);
     };
     const throwaway = ctx.session.usesThrowawaySlot();
+    // Another tab may have imported or started a game while the intro played: that one is asked about too.
     ctx.deps.store
-      .save(newGame(meta, { now: ctx.deps.now }))
-      .then((r) => {
+      .load()
+      .catch(() => undefined)
+      .then(async (stored) => {
+        const game = gameOf(stored);
+        if (game !== 0 && game !== asked && !(await mayStart(life))) return;
+        const r = await ctx.deps.store.save(newGame(meta, { now: ctx.deps.now }));
         if (r.ok) {
           applySaveChoices(r.value);
           withdraw(SAVE_UNREADABLE); // the save that could not be read is gone
@@ -142,7 +155,7 @@ function newGameScreen(ctx: FlowCtx): Screen {
         else fail(describeError(r.error));
       })
       .catch(crash);
-  }, (life) => mayReplaceSave(ctx, () => life.disposed));
+  }, mayStart);
 }
 
 /** Plays the story chain in a Phaser game that lives only as long as the screen, once `mayStart` allows; `onEnd` runs once. */
