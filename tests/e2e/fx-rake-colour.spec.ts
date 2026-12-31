@@ -22,7 +22,7 @@ async function brightMean(page: Page, b64: string): Promise<{ n: number; r: numb
 }
 
 test('vortigal talon rake reads bone, not cyan', async ({ page }, info) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000); // about 100 s alone; hit the limit in the long rest run (2026-12-31)
   const errors: string[] = [];
   page.on('console', (m) => { if (m.type() === 'error' && !isIgnoredConsoleError(m.text())) errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));

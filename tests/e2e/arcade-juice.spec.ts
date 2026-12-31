@@ -123,6 +123,7 @@ interface Box { x: number; y: number; w: number; h: number }
 const overlaps = (a: Box, b: Box): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 for (const [vw, vh] of [[1280, 720]] as const) test(`Arcade ${String(vw)}x${String(vh)}: a grey damage number never prints over a live white pop, call-out or another number (DMGNUM-1)`, async ({ page }) => {
+  test.slow(); // about 35 s alone; hit the 60 s limit in the long rest run (2026-12-31)
   await page.setViewportSize({ width: vw, height: vh });
   const errors = collectErrors(page);
   const foe = await openDemo(page, 'arenaDemo,arcade');

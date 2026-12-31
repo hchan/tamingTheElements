@@ -58,6 +58,7 @@ test.describe('full motion', () => {
   test.use({ reducedMotion: 'no-preference' });
   for (const [element, hero] of FULL_MOTION) {
     test(`${element}: plain hit renders its element mark`, async ({ page }, info) => {
+      test.slow(); // about 35 s alone; hit the 60 s limit in the long rest run (2026-12-31)
       const errors = collectErrors(page);
       await open(page, hero);
       const foeHp = (): Promise<number> => page.evaluate<number>(`window.__TTE__.arena.characters()[1].hp`);

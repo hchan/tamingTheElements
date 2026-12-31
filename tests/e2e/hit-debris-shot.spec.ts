@@ -20,6 +20,7 @@ const hpOf = (page: Page, id: number): Promise<number> =>
 
 for (const [element, foe] of CASES) {
   test(`defender debris frames (${element} victim)`, async ({ page }, info) => {
+    test.slow(); // about 35 s alone; hit the 60 s limit in the long rest run (2026-12-31)
     const errors = collectErrors(page);
     await page.goto(`/?ff=arenaDemo,arcade&manual=1&seed=7&p1=curomo&foe=${foe}`);
     await page.locator('#game canvas').waitFor();
