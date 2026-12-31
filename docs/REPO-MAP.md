@@ -37,7 +37,7 @@ ADR index: [docs/adr/README.md](adr/README.md)
 | `.claude/` | Claude Code project config: `settings.json`, `.claude/agents/` (reviewers, analysts), `.claude/skills/` (slash commands), `.claude/hooks/` (includes the warn-mode `pre-tool-pc-guard.sh`, pinned by `tests/repo/pc-guard-hook.test.ts`), `.claude/rules/` (`gpu-pc.md`: submit PC jobs through `pnpm gpu:submit`), `.claude/workflows/full-review.js`; see [CLAUDE-SETUP.md](CLAUDE-SETUP.md), pinned by `tests/repo/claude-setup.test.ts` |
 | `src/` | New TypeScript port (see below) |
 | `package.json`, `pnpm-lock.yaml`, `tsconfig*.json`, `vite.config.ts`, `vitest.config.ts`, `playwright.config.ts`, `playwright.pages.config.ts` | pnpm, TypeScript, Vite, Vitest and Playwright project config |
-| `CLAUDE.md`, `README.md`, `CONTRIBUTING.md`, `.gitignore` | Agent instructions, readme, contributing guide, ignore rules |
+| `CLAUDE.md`, `README.md`, `CONTRIBUTING.md`, `LICENSE`, `.gitignore` | Agent instructions, readme, contributing guide, licence, ignore rules |
 
 ## New code (`src/` and `tests/`)
 

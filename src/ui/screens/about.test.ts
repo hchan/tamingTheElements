@@ -12,6 +12,7 @@ describe('aboutModel', () => {
     expect(m.credits).toEqual([
       'Game design and code: Henry Chan',
       'Built with Phaser, TypeScript and Vite',
+      'Some ability icons adapted from "Painterly Spell Icons" by J. W. Bjerk, CC BY 3.0',
       'Talon Rake icon glyph "Triple scratches" by Lorc, game-icons.net, CC BY 3.0',
       'Bristle Stomp icon glyph "Deer Track" by Delapouite, game-icons.net, CC BY 3.0',
     ]);

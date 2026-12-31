@@ -35,7 +35,6 @@ Known and left on purpose:
 - Phones are not supported.
 - Online play needs a build with a relay address (`VITE_ONLINE_URL`).
 - The playtest sign-off of the legacy parity checklist was never recorded ([docs/PARITY.md](docs/PARITY.md)).
-- No licence has been chosen.
 - Old credentials remain in git history; changing them is the owner's task ([SECURITY.md](SECURITY.md)).
 
 Open ideas are files in `ideas/brainstorm/`, grouped by theme in `ideas/epics/`; finished ones are in `ideas/done/`
@@ -163,4 +162,4 @@ Trunk-based development with small branches ([docs/BRANCHING.md](docs/BRANCHING.
 
 ## License
 
-To be decided. No license file exists yet.
+All rights reserved. See [LICENSE](LICENSE), which also lists the third-party material and its licences.
