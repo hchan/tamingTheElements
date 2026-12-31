@@ -44,20 +44,27 @@ export function bonusStageView(o: BonusStageOptions): { readonly view: HTMLEleme
   page.id = 'bonusStage';
   page.dataset['element'] = o.element;
   const status = el('p', 'bonusStatus');
-  status.setAttribute('role', 'status');
+  // The line on screen changes every second; a screen reader hears only this one.
+  const spoken = el('p', 'srOnly');
+  spoken.setAttribute('role', 'status');
   const field = el('div', 'bonusField');
   field.tabIndex = -1;
   const how = el('p', undefined, 'Smash every barrel and crystal before time runs out.');
   how.id = 'bonusStageHow';
-  page.append(el('h1', 'heading', `Bonus Stage: ${theme.name}`), how, status, field);
+  page.append(el('h1', 'heading', `Bonus Stage: ${theme.name}`), how, status, spoken, field);
 
   let finished = false;
   /** A stage that opens out of focus gets no blur. Looked at on the first tick, when the card is on screen and can keep the focus. */
   let looked = false;
+  const secondsLeft = (): number => Math.ceil(state.ticksLeft / BONUS_TICKS_PER_SECOND);
+  const clockLine = (): string => `Time ${String(secondsLeft())} s, score ${String(state.score)}`;
   const render = (): void => {
-    writeWords(status, `Time ${String(Math.ceil(state.ticksLeft / BONUS_TICKS_PER_SECOND))} s, score ${String(state.score)}${pause.paused ? ', paused' : ''}`);
+    writeWords(status, `${clockLine()}${pause.paused ? ', paused' : ''}`);
   };
-  const pause = bonusStagePause(() => { render(); });
+  const pause = bonusStagePause(() => {
+    render();
+    writeWords(spoken, pause.paused ? `Paused, ${String(secondsLeft())} seconds left` : clockLine());
+  });
   const finish = (): void => {
     if (finished) return;
     finished = true;
@@ -76,6 +83,7 @@ export function bonusStageView(o: BonusStageOptions): { readonly view: HTMLEleme
         b.disabled = true;
         state = bonusStageSmash(state, t.kind);
         render();
+        writeWords(spoken, `Score ${String(state.score)}`);
         // A disabled button drops focus to body; hand it to the next live target (or the field) so keyboard play continues.
         const next = [...field.querySelectorAll<HTMLButtonElement>('.bonusTarget')].find((x) => !x.disabled);
         (next ?? field).focus();
@@ -92,6 +100,8 @@ export function bonusStageView(o: BonusStageOptions): { readonly view: HTMLEleme
     if (pause.paused || document.hidden) return;
     state = bonusStageTick(state);
     render();
+    const left = state.ticksLeft / BONUS_TICKS_PER_SECOND;
+    if (left === 10 || left === 5) writeWords(spoken, `${String(left)} seconds left`);
     if (bonusStageDone(state)) finish();
   });
   return { view: page, stop: () => { finished = true; stopTimer(); pause.destroy(); } };
