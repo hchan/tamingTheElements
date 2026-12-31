@@ -211,15 +211,24 @@ function offerMove(s: Session, e: KeyboardEvent, withAction: GameAction, id: str
 
 /**
  * Firefox clicks on Space's keyup whatever became of the keydown, and the focus moves on the keydown: the release must not
- * press the button that now has it (the capture again, or "Move Space to ..." before the player chose it).
+ * press the button that now has it (the capture again, or "Move Space to ..." before the player chose it). A release lost to
+ * a window switch never comes, so a new press of Space ends the wait.
  */
 function cancelSpaceRelease(): void {
+  const done = (): void => {
+    window.removeEventListener('keyup', onUp, true);
+    window.removeEventListener('keydown', onDown, true);
+  };
   const onUp = (e: KeyboardEvent): void => {
     if (e.code !== 'Space') return;
     e.preventDefault();
-    window.removeEventListener('keyup', onUp, true);
+    done();
+  };
+  const onDown = (e: KeyboardEvent): void => {
+    if (e.code === 'Space' && !e.repeat) done();
   };
   window.addEventListener('keyup', onUp, true);
+  window.addEventListener('keydown', onDown, true);
 }
 
 function captureKey(s: Session, e: KeyboardEvent, id: string): void {
