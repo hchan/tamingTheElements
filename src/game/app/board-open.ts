@@ -1,7 +1,7 @@
 import { el } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
 import { screenBackdrop } from '@ui/screens/screen-backdrop';
-import { showCrashScreen, showWebglError } from '../boot/error-screen';
+import { menuLink, showCrashScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { retryLoad } from '../platform/retry-load';
 import type { GameHandle } from './game-handle';
@@ -17,6 +17,11 @@ export async function openBoard(battle: HTMLElement, seed: number, fresh = false
   if (!current()) return undefined;
   const host = el('div');
   host.id = 'game';
+  // A mouse has nothing else to leave by: the Board itself is worked by keyboard or pad. The fight runner puts it away.
+  const back = menuLink();
+  back.dataset['boardBack'] = '';
+  back.style.cssText = 'position:fixed;bottom:12px;right:12px;z-index:6';
+  host.append(back);
   battle.replaceChildren(host);
   const run = openBoardRun(seed, fresh);
   return createGame(host, false, false, run.resumed || !level ? run : { ...run, level });

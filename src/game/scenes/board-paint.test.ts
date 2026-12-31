@@ -58,7 +58,19 @@ function fakeGfx() {
   return { g: g as unknown as Phaser.GameObjects.Graphics, m: g, calls };
 }
 
-const label = (id: number, text: string, color: string): PieceLabel => ({ pieceId: id, cx: 10 * id, cy: 20 * id, text, color, side: 0, ring: 0x112233, size: 40 });
+const label = (id: number, text: string, color: string): PieceLabel => ({ pieceId: id, cx: 10 * id, cy: 20 * id, text, color, side: 0, element: 'fire', ring: 0x112233, size: 40 });
+
+describe('hero element mark', () => {
+  it('draws a different shape per element in one colour, so the token never rests on colour alone', () => {
+    const shapes = (['fire', 'water', 'air', 'earth'] as const).map((element) => {
+      const { g, calls } = fakeGfx();
+      paintOverlay(g, [], -1, [{ ...label(1, 'AAA', '#fff'), element }]);
+      return calls.join(';');
+    });
+    expect(new Set(shapes).size).toBe(4);
+    for (const s of shapes) expect(s).toContain('fillCircle(24.4,34.4,');
+  });
+});
 
 describe('PieceLabelPool', () => {
   it('reuses Text objects across frames', () => {

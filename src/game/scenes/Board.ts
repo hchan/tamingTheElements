@@ -303,8 +303,9 @@ export class Board extends Phaser.Scene {
     if (this.model === undefined || this.gfx === undefined || this.overGfx === undefined) return;
     const { selected } = this.model.cursor;
     paintItems(this.gfx, items, selected);
-    paintOverlay(this.overGfx, items, selected);
-    this.labels?.sync(this.gfx, pieceLabels(items, this.model.run.state.pieces, selected));
+    const labels = pieceLabels(items, this.model.run.state.pieces, selected);
+    paintOverlay(this.overGfx, items, selected, labels);
+    this.labels?.sync(this.gfx, labels);
     this.heldText?.setText((held ?? '').replace(': ', ':\n'));
   }
 
