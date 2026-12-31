@@ -14,6 +14,8 @@ export interface PieceLabel {
   readonly side: 0 | 1;
   /** CSS colour of the text. */
   readonly color: string;
+  /** The hero's element: the token's corner mark, so it never rests on the ring colour alone. */
+  readonly element: BoardElement;
   /** Element colour (0xRRGGBB). */
   readonly ring: number;
   /** Token diameter. */
@@ -60,7 +62,7 @@ export function pieceLabels(items: readonly DrawItem[], pieces: BoardState['piec
     const portrait = heroPortrait(p.hero.id)?.key;
     out.push({
       pieceId: it.pieceId, cx: it.rect.x + it.rect.w / 2, cy: it.rect.y + it.rect.h / 2, side: it.side,
-      text: heroAbbrev(p.hero.id), color: labelColor(it.side), ring: elementRingColor(p.hero.element), size: Math.min(it.rect.w, it.rect.h) * 0.9 * tokenScale(it.side, it.pieceId === selected),
+      text: heroAbbrev(p.hero.id), color: labelColor(it.side), element: p.hero.element, ring: elementRingColor(p.hero.element), size: Math.min(it.rect.w, it.rect.h) * 0.9 * tokenScale(it.side, it.pieceId === selected),
       ...(portrait === undefined ? {} : { portrait }),
     });
   }
